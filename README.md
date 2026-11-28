@@ -239,14 +239,22 @@ Designite found in a repo, in one session, and then checks the result once:
 
 1. The agent works in a temporary git worktree at the analyzed commit. It gets
    every smell (Designite's finding, participating classes and their files),
-   the smells' definitions and what a component and a dependency are (from
-   `prompts/arch_smells.md`). With `--with-explanation` it also gets the RQ2
-   explanation of how each smell emerged (`output/explanations/`), so the two
-   variants show whether that context helps. The system prompt is
-   `prompts/refactor_smell.md`: goals, method (find the causes, plan across the
-   smells since they often share a cause, apply and build step by step, check),
-   a catalog of refactorings and rules (keep behaviour and tests, remove
-   dependencies instead of hiding them).
+   the smells' definitions (from `prompts/arch_smells.md`), and Designite's
+   namespace dependency graph at the analyzed commit (from the
+   `Designite_*_NamespaceMetrics.csv` of `analyze.sh`: per namespace its
+   afferent and efferent coupling counted in types and its instability, per
+   dependency the types behind it, and the average degree). With
+   `--with-explanation` it also gets the RQ2 explanation of how each smell
+   emerged (`output/explanations/`), so the two variants show whether that
+   context helps. The system prompt is `prompts/refactor_smell.md`: goals, what
+   Designite counts as a component, a dependency and a class and how it detects
+   each smell, method (find the causes, plan across the smells since they often
+   share a cause, apply and build step by step, check), a catalog of
+   refactorings and rules (keep behaviour and tests, remove dependencies
+   instead of hiding them). The agent does not get the unit of analysis of
+   `prompts/arch_smells.md`: RQ1 counts only dependencies within a project,
+   while Designite counts them across the whole solution, test projects
+   included.
 2. The agent reads and edits the code with `list_files`, `read_file`, `grep`,
    `edit_file`, `write_file` and `delete_file`, and can call `build` and, if the
    solution has a test project, `run_tests`. It cannot run Designite. It ends

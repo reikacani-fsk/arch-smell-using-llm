@@ -1,11 +1,14 @@
 """Asks an LLM agent to refactor all architectural smells Designite found in a repo, and checks the result (RQ3).
 One agent session per repo, for all its smells at once, in a git worktree at the analyzed commit. The agent gets every
-smell (Designite's finding, participating classes and the files declaring them), the smells' definitions and what a
-component and a dependency are (prompts/arch_smells.md), and with --with-explanation also how each smell emerged (RQ2,
-scripts/explain.py). It reads and edits the code with list_files, read_file, grep, edit_file, write_file and
-delete_file, can call build and, if the solution has test projects, run_tests, and ends with submit_refactoring: a
-summary, and per smell the refactorings applied, the steps and a rationale. prompts/refactor_smell.md is the system
-prompt. Designite is not available to the agent.
+smell (Designite's finding, participating classes and the files declaring them), the smells' definitions
+(prompts/arch_smells.md, without its unit of analysis: RQ1 counts only dependencies within a project, Designite counts
+them across the solution), Designite's namespace dependency graph at the analyzed commit (Designite_*_NamespaceMetrics.csv
+of scripts/analyze.sh: per namespace Ca, Ce and I in types, per dependency the types behind it), and with
+--with-explanation also how each smell emerged (RQ2, scripts/explain.py). It reads and edits the code with list_files,
+read_file, grep, edit_file, write_file and delete_file, can call build and, if the solution has test projects,
+run_tests, and ends with submit_refactoring: a summary, and per smell the refactorings applied, the steps and a
+rationale. prompts/refactor_smell.md is the system prompt; it also says what Designite counts as a component, a
+dependency and a class, and how it detects each smell. Designite is not available to the agent.
 Its changes are committed in the worktree and checked once:
   1. builds          dotnet build of the solution succeeds
   2. tests_pass      dotnet test succeeds; no_tests if the solution has no test project, failing_before if the tests
@@ -37,15 +40,14 @@ import subprocess
 
 import anthropic
 
-from compare import designite
-from explain import DEFINITIONS, PAGE_LINES, START, class_files, definition, explore, git, page, smell_files, tool
+from compare import DESIGNITE, designite, read as read_csv
+from explain import PAGE_LINES, START, class_files, definition, explore, git, page, smell_files, tool
 from llm_analyze import EFFORT, MODEL, ROOT, projects
 from verify import DESIGNITE_DIR, key, remove_worktree, smells_at
 
 OUT = ROOT / "output" / "refactoring"
 EXPLANATIONS = ROOT / "output" / "explanations"
 SYSTEM = (ROOT / "prompts" / "refactor_smell.md").read_text(encoding="utf-8")
-UNIT = re.search(r"^# Unit of analysis\n(.*?)(?=^#)", DEFINITIONS, re.M | re.S).group(1).strip()
 MAX_STEPS = 200             # model turns per session; a session that has not submitted by then fails
 DOTNET_TIMEOUT = 20 * 60    # seconds per dotnet build or test
 TEST_PROJECT = re.compile(r"Microsoft\.NET\.Test\.Sdk|<IsTestProject>\s*true|xunit|nunit|mstest", re.I)
@@ -201,7 +203,55 @@ def has_tests(sln):
 
 # --- the session and its checks ----------------------------------------------------------------------------------
 
-def first_message(smells, sln, tests):
+def dependency_graph(name):
+    """Designite's namespace dependency graph at the analyzed commit, as text, from the Designite_*_NamespaceMetrics.csv
+    of scripts/analyze.sh: per namespace Ca, Ce and I counted in types (as for Unstable Dependency), per dependency the
+    types on both sides, and the average degree (as for Dense Structure, which counts every namespace Designite lists,
+    also those without dependencies). Empty if there are no namespace metrics."""
+    rows = [r for f in sorted((DESIGNITE / name).glob("Designite_*_NamespaceMetrics.csv")) for r in read_csv(f)]
+    if not rows:
+        return ""
+    longest_first = sorted({r["Namespace"] for r in rows}, key=len, reverse=True)
+
+    def types(value):
+        """[(namespace, simple name)] of the fully qualified types in a "Ca types" or "Ce types" cell."""
+        result = []
+        for t in dict.fromkeys(t.strip() for t in value.split("'")):
+            if t:
+                base = t.split("<")[0]   # e.g. JsonDictionaryStore<T>
+                ns = next((n for n in longest_first if base.startswith(n + ".")), base.rpartition(".")[0])
+                result.append((ns, t[len(ns) + 1:]))
+        return result
+
+    ca = {(r["Project"], r["Namespace"]): types(r["Ca types"]) for r in rows}
+    ce = {(r["Project"], r["Namespace"]): types(r["Ce types"]) for r in rows}
+    users_of = {}   # namespace -> the types of other namespaces that use it
+    for (_, ns), used_by in ca.items():
+        users_of.setdefault(ns, []).extend(used_by)
+
+    lines, edges = [], set()
+    for r in rows:
+        k, ns = (r["Project"], r["Namespace"]), r["Namespace"]
+        head = f"{ns} (project {r['Project']}): "
+        if not ca[k] and not ce[k]:
+            lines.append(head + "no dependencies")
+            continue
+        lines.append(head + f"Ca {len(ca[k])}, Ce {len(ce[k])}, I {len(ce[k]) / (len(ca[k]) + len(ce[k])):.2f}")
+        for target in sorted({n for n, _ in ce[k]}):
+            edges.add((ns, target))
+            used = ", ".join(sorted(t for n, t in ce[k] if n == target))
+            users = sorted(t for n, t in users_of.get(target, []) if n == ns)
+            verb = "uses" if len(users) == 1 else "use"
+            lines.append(f"  -> {target}: " + (f"{', '.join(users)} {verb} {used}" if users else f"uses {used}"))
+    lines.append(f"{len(rows)} namespaces and {len(edges)} dependencies: average degree "
+                 f"2 * {len(edges)} / {len(rows)} = {2 * len(edges) / len(rows):.2f}")
+    intro = ("Designite's namespace dependency graph of the whole solution at the analyzed version. For each namespace: "
+             "Ca and Ce counted in types and I = Ce / (Ca + Ce), as for Unstable Dependency; then each of its "
+             "dependencies, with the types of the namespace that use the other namespace and the types they use there.")
+    return "\n".join([intro, ""] + lines)
+
+
+def first_message(smells, sln, tests, graph=""):
     parts = ["<smells>"]
     for s in smells:
         d, how = s["designite"], s.get("explanation")
@@ -221,7 +271,8 @@ def first_message(smells, sln, tests):
         # without the reporting rules for detection ("Report one instance ...")
         parts.append(f"## {name}\n{definition(name).split(chr(10) + 'Report')[0].strip()}")
     parts.append("</definitions>")
-    parts.append(f"<components_and_dependencies>\n{UNIT}\n</components_and_dependencies>")
+    if graph:
+        parts.append(f"<dependency_graph>\n{graph}\n</dependency_graph>")
     parts.append(f"The solution is {sln}. It has {'test projects' if tests else 'no test projects'}.")
     parts.append("Refactor the code so that the smells above are removed.")
     return "\n".join(parts)
@@ -372,8 +423,12 @@ def main(selected, with_explanation, dry_run):
             smells.append({"id": len(smells) + 1, "designite": d, "files": files, "explanation": explained.get(key(d)),
                            "reproduced": True})
         tests = has_tests(slns[0])
+        graph = dependency_graph(name)
+        if not graph:
+            print("    no Designite namespace metrics, given without the dependency graph")
         if dry_run:
-            (out / "prompt.md").write_text(first_message(smells, sln_path.as_posix(), tests) + "\n", encoding="utf-8")
+            (out / "prompt.md").write_text(first_message(smells, sln_path.as_posix(), tests, graph) + "\n",
+                                           encoding="utf-8")
             print(f"    {len(smells)} smells -> {(out / 'prompt.md').relative_to(ROOT).as_posix()}")
             continue
 
@@ -393,7 +448,7 @@ def main(selected, with_explanation, dry_run):
             tests = dotnet(worktree, "test", sln)[0] if tests else None
             for s in smells:
                 s["reproduced"] = key(s["designite"]) in before
-            text = first_message([s for s in smells if s["reproduced"]], sln_path.as_posix(), tests is not None)
+            text = first_message([s for s in smells if s["reproduced"]], sln_path.as_posix(), tests is not None, graph)
             (out / "prompt.md").write_text(text + "\n", encoding="utf-8")
             print(f"    {sum(s['reproduced'] for s in smells)}/{len(smells)} smells reproduced, refactoring them")
             rows, session = refactor(client, smells, text, worktree, commit, sln, tests, before, cache, out)
