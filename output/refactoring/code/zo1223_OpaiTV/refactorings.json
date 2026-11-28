@@ -31,10 +31,10 @@
           "Move Class"
         ],
         "steps": [
-          "Changed MainWindow.xaml x:Class to OrionTV.Desktop.App.Views.MainWindow and moved MainWindow.xaml.cs (with its nested SectionNavigationState) into namespace OrionTV.Desktop.App.Views. Replaced `using OrionTV.Desktop.App.Views` with `using OrionTV.Desktop.App.AiImport`.",
-          "Kept App.xaml's StartupUri=\"MainWindow.xaml\" (a file path, not a type reference); the App class stays in the root namespace."
+          "Moved `OrionTV.Desktop.App.MainWindow` (with its nested `SectionNavigationState`) to `OrionTV.Desktop.App.Views.MainWindow`: Views/MainWindow.xaml(.cs), x:Class updated, the `using OrionTV.Desktop.App.Views` directive removed.",
+          "Changed App.xaml StartupUri to `Views/MainWindow.xaml`."
         ],
-        "rationale": "MainWindow was the only root type that used Views (it creates every page), and this is what closed the cycle App \u2192 Views \u2192 App. MainWindow is the shell that hosts the views, so it now lives with them. Views \u2192 App remains; App \u2192 Views is gone, so the cycle is broken. Navigation logic is untouched, and tests reference MainWindow through the existing `using OrionTV.Desktop.App.Views`."
+        "rationale": "The only App \u2192 Views edge was MainWindow, which creates every view. MainWindow is itself a view (the navigation window), so it now lives in Views and uses App's IAppHost/AppServices/AppPage from there. Dependencies now run only Views \u2192 App, which breaks the cycle. Behaviour is the same: same class body and same XAML, only the namespace and folder changed. PlayerNavigationSurfaceTests already imported the Views namespace."
       },
       "checks": {
         "builds": "yes",
@@ -69,10 +69,10 @@
           "Move Class"
         ],
         "steps": [
-          "Removed App \u2192 Views by moving MainWindow into OrionTV.Desktop.App.Views (see smell 1).",
-          "Moved enum PlaybackState out of App/PlaybackController.cs into the new file Core/PlaybackState.cs (namespace OrionTV.Desktop.Core), and added `using OrionTV.Desktop.Core` to LocalPlayback/MpvLocalEngine.cs."
+          "Same MainWindow move as smell 1, which removes App \u2192 Views.",
+          "Moved the enum `PlaybackState` from PlaybackController.cs (namespace App) to the new file OrionTV.Desktop.Core/PlaybackState.cs (namespace Core); added `using OrionTV.Desktop.Core` to MpvLocalEngine."
         ],
-        "rationale": "The cycle App \u2192 Views \u2192 LocalPlayback \u2192 App had two closing edges: App \u2192 Views (MainWindow) and LocalPlayback \u2192 App (MpvLocalEngine using PlaybackState). Both are gone. PlaybackState is shared by the LibVLC and mpv engines, so it belongs in the shared Core library. LocalPlayback now depends only on Core."
+        "rationale": "The cycle was App \u2192 Views \u2192 LocalPlayback \u2192 App. Both App \u2192 Views (MainWindow) and LocalPlayback \u2192 App (MpvLocalEngine's use of PlaybackState) are gone. PlaybackState is a plain enum shared by the libVLC and mpv engines, and it belongs with Core's playback types (PlaybackStartupSignal and the other playback policies). LocalPlayback now depends only on the stable Core namespace. Enum values are unchanged."
       },
       "checks": {
         "builds": "yes",
@@ -118,17 +118,15 @@
       "answer": {
         "smell_id": 3,
         "refactorings": [
-          "Move Class",
-          "Extract Component"
+          "Move Class"
         ],
         "steps": [
-          "Moved MainWindow and SectionNavigationState to OrionTV.Desktop.App.Views.",
-          "Extracted AiCliTool, AiCliLauncher (with nested AiCliTaskMode) and AiCliLaunchResult into the new component OrionTV.Desktop.App.AiImport. Updated AiImportDialog, MainWindow and AiCliLauncherTests.",
-          "Moved ImageLoader to OrionTV.Desktop.App.Controls, where VideoCardControl uses it; added `using OrionTV.Desktop.App.Controls` to DetailView.",
-          "Moved the view-only helpers LiveChannelViewModel, OsdController, PlayerKeyboardHook (with KbdLlHookStruct), VodCacheLookup, LocalCachePlaybackCatalog and EmptyStringToVisibilityConverter to OrionTV.Desktop.App.Views; App.xaml's `local` xmlns now points to the Views namespace.",
-          "Moved PlaybackState to Core."
+          "Moved MainWindow and SectionNavigationState to Views (see smell 1).",
+          "Moved `INavigationAware` and `INavigationVisibilityAware` from Navigation.cs to Views/NavigationContracts.cs. The pages implement them and MainWindow calls them.",
+          "Moved PlaybackState to Core (see smell 2).",
+          "Moved OsdController, PlayerKeyboardHook (with KbdLlHookStruct), LiveChannelViewModel, VodCacheLookup, LocalCachePlaybackCatalog and AiSourceWatcher (with ChangeKind) into Views/. Only Views classes use them (LiveView, PlayerView, DetailView, HomeView, LocalVideoView, MainWindow). Updated the two tests' `using` directives."
         ],
-        "rationale": "The isolated groups in the root namespace were view helpers and the AI launcher, which do not belong to the application services. Each now sits with the classes that use it: the view helpers connect to the views that hold or call them, and ImageLoader connects to VideoCardControl. The root keeps App, the navigation contracts and the AppServices graph (update service, playback controller, VOD cache and downloads, source health probing), which are all connected through AppServices. That leaves about 5 groups among 28 classes, LCC \u2248 0.18 by my estimate. Behaviour is unchanged; only namespaces moved."
+        "rationale": "Most of the isolated groups in the root namespace were helpers used only by views, so nothing in App connected to them. The navigation interfaces became isolated once MainWindow left. They now sit with the classes that use them. By my count the root keeps 29 classes in 5 groups: the AppServices / update / VOD cache / download / source-health / PlaybackController / IAppHost group, the App class, the AiCli trio, EmptyStringToVisibilityConverter and ImageLoader. That gives LCC = 5/29 \u2248 0.17, below 0.2. No code changed, so behaviour is the same."
       },
       "checks": {
         "builds": "yes",
@@ -174,13 +172,12 @@
       "answer": {
         "smell_id": 4,
         "refactorings": [
-          "Move Class",
-          "Extract Component"
+          "Move Class"
         ],
         "steps": [
-          "Same moves as smell 3: MainWindow and SectionNavigationState, the AiImport classes, ImageLoader, the six view helpers and PlaybackState left the root namespace."
+          "Same moves as smell 3: 13 classes left the root namespace (MainWindow, SectionNavigationState, INavigationAware, INavigationVisibilityAware, PlaybackState, OsdController, PlayerKeyboardHook, KbdLlHookStruct, LiveChannelViewModel, VodCacheLookup, LocalCachePlaybackCatalog, AiSourceWatcher, ChangeKind)."
         ],
-        "rationale": "The root namespace drops from 42 to 28 classes, under the threshold of 30. Every class went to a component with a matching responsibility: the shell and view helpers to Views, a UI helper to Controls, the AI CLI integration to AiImport, and a shared enum to Core. Views grows to 26 classes and AiImport has 3."
+        "rationale": "Shell and view-helper classes now live in Views, and the shared engine enum lives in Core. That takes OrionTV.Desktop.App from 42 to 29 classes, under the limit of 30. Views grows to 29 classes, also under the limit, and stays one connected group."
       },
       "checks": {
         "builds": "yes",
@@ -218,9 +215,9 @@
           "Move Class"
         ],
         "steps": [
-          "Moved MainWindow into OrionTV.Desktop.App.Views (see smell 1). It was the only root type that used Views."
+          "Moved MainWindow into OrionTV.Desktop.App.Views (see smell 1)."
         ],
-        "rationale": "The root App namespace no longer depends on Views at all, so it no longer depends on the less stable component. The remaining edge, Views \u2192 App, points from the unstable UI layer to the more stable services layer."
+        "rationale": "The dependency on the less stable Views namespace existed only because MainWindow creates the views. With MainWindow in Views, the root App namespace depends only on Core (I = 0). The remaining edge Views \u2192 App points from the less stable namespace to the more stable one."
       },
       "checks": {
         "builds": "yes",
@@ -250,9 +247,9 @@
           "Move Class"
         ],
         "steps": [
-          "Moved enum PlaybackState from OrionTV.Desktop.App (PlaybackController.cs) to OrionTV.Desktop.Core (new file PlaybackState.cs). PlaybackController and MpvLocalEngine now get it from Core."
+          "Moved `PlaybackState` to `OrionTV.Desktop.Core` (Core/PlaybackState.cs) and updated MpvLocalEngine's usings."
         ],
-        "rationale": "LocalPlayback's only outgoing dependency was PlaybackState in the less stable App namespace. Its only dependency is now Core, the most stable component (I \u2248 0). The enum values are identical, so behaviour is unchanged."
+        "rationale": "LocalPlayback's only outgoing dependency was the App enum PlaybackState. It now depends only on Core, which has I = 0, so it no longer depends on anything less stable than itself."
       },
       "checks": {
         "builds": "yes",
@@ -290,10 +287,10 @@
           "Move Class"
         ],
         "steps": [
-          "Moved MainWindow and SectionNavigationState into OrionTV.Desktop.App.Views; MainWindow creates and holds every page.",
-          "Moved LiveChannelViewModel, OsdController, PlayerKeyboardHook, VodCacheLookup and LocalCachePlaybackCatalog into Views, next to the pages that hold or call them."
+          "MainWindow (which creates and holds every page and the AiImportDialog) and the page interfaces INavigationAware / INavigationVisibilityAware, which the pages implement, now live in Views.",
+          "The view helpers OsdController, PlayerKeyboardHook, LiveChannelViewModel, VodCacheLookup, LocalCachePlaybackCatalog and AiSourceWatcher moved to Views, next to the views that use them."
         ],
-        "rationale": "The 9 independent page groups existed because the class that composes the pages lived in another namespace. With the shell inside Views, every page is connected through MainWindow, and the moved helpers connect to the pages that use them. I estimate about 2 groups among 26 classes (LCC \u2248 0.08); the only isolated class is the converter, which is used only from XAML."
+        "rationale": "The pages were separate groups because nothing in Views tied them together. The navigation shell that composes them, and the contracts they implement, were in another namespace. Now MainWindow uses every page, and the pages inherit from the shared navigation interfaces, so Views forms one connected group. That gives LCC \u2248 1/29, well below 0.2."
       },
       "checks": {
         "builds": "yes",
@@ -327,14 +324,16 @@
       "answer": {
         "smell_id": 8,
         "refactorings": [],
-        "steps": [],
-        "rationale": "Left unchanged. Page methods coordinate AppServices and Core models; that is what a presentation layer does, and removing it would mean wrapping each Core call in an App-level facade, which mainly hides dependencies. The new namespaces may change which components Designite names for the Views methods, but the concern is unchanged."
+        "steps": [
+          "No change aimed at this smell. Some Views methods that used App helpers (LiveChannelViewModel, OsdController, VodCacheLookup, LocalCachePlaybackCatalog) now use Views-local types instead."
+        ],
+        "rationale": "Left as it is. The page code-behind methods have to combine the app services container (AppServices / IAppHost in App) with Core domain types. Removing this would mean a facade per page, or duplicating Core logic in App, which would only push the scattering into App. Moving the view helpers into Views reduced the number of App + Core combinations but did not remove them."
       },
       "checks": {
         "builds": "yes",
         "tests_pass": "failing_before",
-        "smell_removed": "yes",
-        "verdict": "fixed"
+        "smell_removed": "no",
+        "verdict": "not_fixed"
       }
     },
     {
@@ -355,14 +354,16 @@
       "answer": {
         "smell_id": 9,
         "refactorings": [],
-        "steps": [],
-        "rationale": "Left unchanged. The page methods that fill CardGrid with Core catalog results are the intended UI composition. ImageLoader now lives in Controls instead of App, which removes the Controls \u2192 App edge but does not change this scattering."
+        "steps": [
+          "No change."
+        ],
+        "rationale": "Left as it is. A page that shows Core catalog items in the shared CardGrid control has to use both the Controls and Core namespaces. Moving CardGrid into Views or Core would put a UI control in the wrong layer, or create a Controls \u2194 Views cycle, because VideoCardControl and CardGrid are also used from XAML."
       },
       "checks": {
         "builds": "yes",
         "tests_pass": "failing_before",
-        "smell_removed": "yes",
-        "verdict": "fixed"
+        "smell_removed": "no",
+        "verdict": "not_fixed"
       }
     },
     {
@@ -386,8 +387,10 @@
       "answer": {
         "smell_id": 10,
         "refactorings": [],
-        "steps": [],
-        "rationale": "Left unchanged. LiveView coordinates the LibVLC PlaybackController (App) and LiveTranslationController (LiveTranslation) through the host's services. Merging these components would mix playback services with the translation engine, so I did not do it."
+        "steps": [
+          "No change aimed at this smell. PlaybackState moved to Core (see smell 2), so methods that use it now use Core instead of App for that type."
+        ],
+        "rationale": "Left as it is. LiveView combines the libVLC PlaybackController and AppServices (App) with the LiveTranslationController (LiveTranslation), because it coordinates playback and live translation. Removing this would need a new coordinator, and that coordinator would itself use both components, so the smell would only move to another namespace."
       },
       "checks": {
         "builds": "yes",
@@ -415,14 +418,16 @@
       "answer": {
         "smell_id": 11,
         "refactorings": [],
-        "steps": [],
-        "rationale": "Left unchanged. The translation protocol helpers now live in OrionTV.Desktop.Core.Translation, so Designite will likely name that component instead of Core. LiveView and SettingsView still combine those protocol constants with the LiveTranslation credential store and controller. Fixing it would mean reworking both views' provider and credential handling, which is outside this refactoring."
+        "steps": [
+          "No change."
+        ],
+        "rationale": "Left as it is. The settings and live pages configure translation (Core protocol names and options) and use the LiveTranslation controller and credential store. Moving the protocols out of Core into LiveTranslation would make LiveTranslation's tests and other users depend on a less stable namespace."
       },
       "checks": {
         "builds": "yes",
         "tests_pass": "failing_before",
-        "smell_removed": "yes",
-        "verdict": "fixed"
+        "smell_removed": "no",
+        "verdict": "not_fixed"
       }
     },
     {
@@ -447,8 +452,10 @@
       "answer": {
         "smell_id": 12,
         "refactorings": [],
-        "steps": [],
-        "rationale": "Left unchanged. PlayerView switches between the mpv engine (LocalPlayback) and the LibVLC PlaybackController (App), and that orchestration is a UI responsibility. The related unstable LocalPlayback \u2192 App dependency was removed (smell 6)."
+        "steps": [
+          "No change aimed at this smell. MpvLocalEngine no longer depends on App, because PlaybackState moved to Core."
+        ],
+        "rationale": "Left as it is. PlayerView switches between the mpv engine (LocalPlayback) and the libVLC PlaybackController and services (App). Merging PlaybackController into LocalPlayback would create a 5-class namespace in 3 unconnected groups (MpvHost and PotPlayerLauncher are isolated), which is a new Feature Concentration smell. A separate Playback namespace would add new combinations to scatter over."
       },
       "checks": {
         "builds": "yes",
@@ -495,25 +502,17 @@
       "reproduced": true,
       "answer": {
         "smell_id": 13,
-        "refactorings": [
-          "Split Component",
-          "Move Class"
-        ],
+        "refactorings": [],
         "steps": [
-          "Created OrionTV.Desktop.Core.VodCatalog: AppleCms.cs (AppleCmsUrlBuilder, AppleCmsEpisodeParser, AppleCmsMapper, AppleCmsClient), IVodSourceClient.cs (IVodSourceClient, VodSourceClientFactory, UnsupportedVodSourceClient), MacCmsJsonClient, MacCmsXmlClient, CatalogService, DoubanClient, HomeCategoryMatcher, and AppleCmsVodItem (moved from Models.cs to the new file AppleCmsVodItem.cs).",
-          "Kept the models shared by all components in the root: SearchResultSources moved out of AppleCms.cs into the new root file SearchResultSources.cs, and the CatalogItem record moved from CatalogService.cs into CatalogModels.cs.",
-          "Created OrionTV.Desktop.Core.StreamHealth (ChannelHealthProbe.cs: ChannelHealth, MediaProbeStatus, ChannelHealthScoring, ChannelHealthDisplay, ChannelHealthProbe).",
-          "Created OrionTV.Desktop.Core.Storage (LocalStore.cs: JsonDictionaryStore<T>, FavoriteStore, PlayRecordStore; LocalMediaLibrary.cs: LocalMediaNaming, NaturalPathComparer, LocalMediaStore).",
-          "Created OrionTV.Desktop.Core.Translation (RealtimeTranslationProtocol, DeepgramSttProtocol, DoubaoAstProtocol, GeminiLiveTranslateProtocol).",
-          "Added the matching `using` directives to Settings.cs, AppServices, VodSourceHealthProbe, LiveChannelViewModel, LocalCachePlaybackCatalog, the LiveTranslation clients, the views and the tests."
+          "No change, apart from adding the PlaybackState enum to Core (see smell 2)."
         ],
-        "rationale": "Core held 56 classes covering VOD source clients and catalog, stream probing, local persistence, realtime-translation protocols and the shared models and settings. The root now keeps the shared kernel (models, settings, paths, source configuration, playback policies, PlaybackState): 27 classes. The sub-namespaces depend on the root and the root depends on none of them, except for Translation constants used in DesktopSettings defaults. Translation itself depends on nothing, so there is no cycle, and every sub-namespace is more stable than its users. One possible side effect: with the connected client and storage clusters gone, the root's independent static helpers make up a larger share of it, so Designite may now report low cohesion in the root and in Translation. Public APIs are unchanged apart from namespaces."
+        "rationale": "Left as it is. To get under 30 classes, about 27 classes would have to leave Core. The candidate groups (translation protocols, live-channel health, local stores, settings) are each made of independent static classes, so every new namespace would itself show Feature Concentration. AppServices, the views, LiveTranslation and the tests would then use several Core sub-namespaces in the same methods, which creates new Scattered Functionality smells in App, Views and Tests. Adding PlaybackState next to its sibling playback types in Core does not change the nature of this smell."
       },
       "checks": {
         "builds": "yes",
         "tests_pass": "failing_before",
-        "smell_removed": "yes",
-        "verdict": "fixed"
+        "smell_removed": "no",
+        "verdict": "not_fixed"
       }
     },
     {
@@ -556,15 +555,15 @@
         "smell_id": 14,
         "refactorings": [],
         "steps": [
-          "The test namespaces were split for smell 15. That reorganises the test classes but does not connect them."
+          "Only `using OrionTV.Desktop.App.Views` was added to VodCacheLookupTests and LocalCachePlaybackCatalogTests to follow the moved classes."
         ],
-        "rationale": "Mostly unchanged. Test classes are independent by design, each testing one production unit with private stubs. Connecting them artificially would be wrong, so the two new test namespaces still contain mostly independent test classes and may still be reported as having low cohesion."
+        "rationale": "Left as it is. Unit test classes do not use each other by design, so every test namespace consists of independent groups. Splitting it would only produce several namespaces with the same low cohesion."
       },
       "checks": {
         "builds": "yes",
         "tests_pass": "failing_before",
-        "smell_removed": "yes",
-        "verdict": "fixed"
+        "smell_removed": "no",
+        "verdict": "not_fixed"
       }
     },
     {
@@ -605,87 +604,27 @@
       "reproduced": true,
       "answer": {
         "smell_id": 15,
-        "refactorings": [
-          "Split Component"
-        ],
+        "refactorings": [],
         "steps": [
-          "Moved the tests of the Core library (AppleCmsService, ChannelHealthScoring, DesktopSettings/LocalStore, ExtraVideoSources, HlsAdSkip, HomeCategoryMatcher, LocalMediaLibrary, M3uParser, PlayRecordHistory, the realtime-translation protocol tests, SubscriptionParser, VodProtocol) to OrionTV.Desktop.Tests.CoreTests.",
-          "Moved the tests of the desktop app (AiCliLauncher, DesktopUpdateService, LocalCachePlaybackCatalog, MpvLocalEngine, PlaybackResumePolicy, PlayerNavigationSurface, PlayerShortcut, VodCacheLookup, VodCacheService, VodSourceHealthProbe) to OrionTV.Desktop.Tests.AppTests.",
-          "Updated only namespace and `using` lines; no assertions changed."
+          "No structural change."
         ],
-        "rationale": "The single test namespace had 42 classes. Splitting it the same way as the two production projects gives about 26 and 17 classes, both under 30, and each group tests one project. All helper stubs are private nested classes of their own test, so no test namespace depends on the other."
+        "rationale": "Left as it is. Splitting the 42 test classes into sub-namespaces, for example per tested project, would remove the god component. But each part would be a set of independent test classes, which is Feature Concentration again, so one smell would become two. Tests cannot be changed beyond following the new structure."
       },
       "checks": {
         "builds": "yes",
         "tests_pass": "failing_before",
-        "smell_removed": "yes",
-        "verdict": "fixed"
+        "smell_removed": "no",
+        "verdict": "not_fixed"
       }
     }
   ],
   "session": {
-    "summary": "I broke the App \u2194 Views cycles by moving the navigation shell (MainWindow and its nested SectionNavigationState) into OrionTV.Desktop.App.Views, so the root App namespace no longer depends on any view. I moved the shared PlaybackState enum from App's PlaybackController.cs into Core, so LocalPlayback now depends only on the stable Core. I split the root App namespace by concern: the AI CLI launcher went to a new OrionTV.Desktop.App.AiImport namespace, ImageLoader went to Controls, and helpers used only by views (LiveChannelViewModel, OsdController, PlayerKeyboardHook, VodCacheLookup, LocalCachePlaybackCatalog, EmptyStringToVisibilityConverter) went to Views. I split Core into the shared model/settings root plus VodCatalog, StreamHealth, Storage and Translation. I split the tests into Tests.CoreTests and Tests.AppTests. The solution builds; I could not run the tests because no test tool was available, and no assertions were changed. Two limits: the moved files stay in their old folders with only the namespace changed, and the five Scattered Functionality smells (8\u201312) are left unchanged.",
+    "summary": "I moved the navigation shell `MainWindow` and the page navigation contracts (`INavigationAware`, `INavigationVisibilityAware`) into `OrionTV.Desktop.App.Views`, so the root `OrionTV.Desktop.App` namespace no longer depends on Views. I moved the shared `PlaybackState` enum into `OrionTV.Desktop.Core`, next to the other playback policies, so `LocalPlayback` no longer depends on the root App namespace. I also moved the helpers used only by views (OsdController, PlayerKeyboardHook, LiveChannelViewModel, VodCacheLookup, LocalCachePlaybackCatalog, AiSourceWatcher) from the root namespace into Views, where they now sit next to the views that use them. The root namespace drops from 42 to 29 classes, and by my count its LCC drops from 0.21 to about 0.17; Views becomes one connected group of 29 classes. The build succeeds, but I could not run the tests because no test-run tool was available here. The Core god component, the test-namespace smells and the Scattered Functionality smells in Views are left as they were (Scattered 10 may now be reported with LocalPlayback named instead of App), for the reasons given per smell.",
+    "commit_after": "dc3af6e6ef20ea993803b042e0f0c19800483b46",
     "builds": "yes",
     "tests_pass": "failing_before",
     "designite_after": "ok",
-    "new_smells": [
-      {
-        "Smell": "Scattered Functionality",
-        "Project": "OrionTV.Desktop.App",
-        "Namespace": "OrionTV.Desktop.App.Views",
-        "Description": "The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: OrionTV.Desktop.App.Controls' OrionTV.Desktop.Core.VodCatalog",
-        "Responsible classes": "OrionTV.Desktop.App.Controls.CardGrid' OrionTV.Desktop.Core.VodCatalog.CatalogService",
-        "Participating classes": "OrionTV.Desktop.App.Controls.CardGrid; OrionTV.Desktop.Core.VodCatalog.CatalogService"
-      },
-      {
-        "Smell": "Scattered Functionality",
-        "Project": "OrionTV.Desktop.App",
-        "Namespace": "OrionTV.Desktop.App.Views",
-        "Description": "The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: OrionTV.Desktop.Core.Translation' OrionTV.Desktop.App.LiveTranslation",
-        "Responsible classes": "OrionTV.Desktop.Core.Translation.GeminiLiveTranslateProtocol' OrionTV.Desktop.App.LiveTranslation.OpenAiCredentialStore' OrionTV.Desktop.Core.Translation.RollingSubtitleBuffer' OrionTV.Desktop.App.LiveTranslation.LiveTranslationController",
-        "Participating classes": "OrionTV.Desktop.Core.Translation.GeminiLiveTranslateProtocol; OrionTV.Desktop.App.LiveTranslation.OpenAiCredentialStore; OrionTV.Desktop.Core.Translation.RollingSubtitleBuffer; OrionTV.Desktop.App.LiveTranslation.LiveTranslationController"
-      },
-      {
-        "Smell": "Feature Concentration",
-        "Project": "OrionTV.Desktop.Core",
-        "Namespace": "OrionTV.Desktop.Core",
-        "Description": "The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [CatalogPlayabilityStatus' CatalogPlayabilityBadge' CatalogPlayabilityCache' CatalogTitleMatcher]' [PlaybackResumePolicy' EpisodeLabelFormatter' SearchResultSources' PlaybackFallbackSelector]' [PlaybackMediaOptions]' [PlaybackStartupWatchdog]' [PlaybackStartupSignal' PlaybackStartupPolicy]' [DesktopLiveSourceSettings' DesktopSettingsForm' ExtraVideoSourcesStore' VideoSourceProtocols' DesktopPaths' VodCacheSettings' DesktopSettingsMigration' SettingsStore' VideoSourceSubscriptionParser' AiImportPromptBuilder]' [VideoSourceMerger]' [HlsAdSkip]' [M3uParser]' [PlaybackState]. LCC (Lack of Component Cohesion) = 0'38",
-        "Responsible classes": "OrionTV.Desktop.Core.PlaybackStartupSignal' OrionTV.Desktop.Core.PlaybackStartupPolicy' OrionTV.Desktop.Core.PlaybackMediaOptions' OrionTV.Desktop.Core.PlaybackStartupWatchdog' OrionTV.Desktop.Core.VideoSourceMerger' OrionTV.Desktop.Core.HlsAdSkip' OrionTV.Desktop.Core.M3uParser' OrionTV.Desktop.Core.PlaybackState",
-        "Participating classes": "OrionTV.Desktop.Core.CatalogPlayabilityStatus; OrionTV.Desktop.Core.CatalogTitleMatcher; OrionTV.Desktop.Core.CatalogPlayabilityBadge; OrionTV.Desktop.Core.CatalogPlayabilityCache; OrionTV.Desktop.Core.PlaybackResumePolicy; OrionTV.Desktop.Core.PlaybackFallbackSelector; OrionTV.Desktop.Core.PlaybackMediaOptions; OrionTV.Desktop.Core.PlaybackStartupWatchdog; OrionTV.Desktop.Core.PlaybackStartupSignal; OrionTV.Desktop.Core.PlaybackStartupPolicy; OrionTV.Desktop.Core.DesktopLiveSourceSettings; OrionTV.Desktop.Core.ExtraVideoSourcesStore; OrionTV.Desktop.Core.VideoSourceMerger; OrionTV.Desktop.Core.AiImportPromptBuilder; OrionTV.Desktop.Core.HlsAdSkip; OrionTV.Desktop.Core.M3uParser; OrionTV.Desktop.Core.VideoSourceProtocols; OrionTV.Desktop.Core.EpisodeLabelFormatter; OrionTV.Desktop.Core.PlaybackState; OrionTV.Desktop.Core.SearchResultSources; OrionTV.Desktop.Core.DesktopPaths; OrionTV.Desktop.Core.VodCacheSettings; OrionTV.Desktop.Core.DesktopSettingsMigration; OrionTV.Desktop.Core.DesktopSettingsForm; OrionTV.Desktop.Core.SettingsStore; OrionTV.Desktop.Core.VideoSourceSubscriptionParser"
-      },
-      {
-        "Smell": "Feature Concentration",
-        "Project": "OrionTV.Desktop.Core",
-        "Namespace": "OrionTV.Desktop.Core.Translation",
-        "Description": "The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [DeepgramSttProtocol' GeminiLiveTranslateProtocol' DoubaoAstProtocol]' [RealtimeTranslationEventKind' RealtimeTranslationProtocol' Pcm16TranslationFrameBuffer]' [RollingSubtitleBuffer]. LCC (Lack of Component Cohesion) = 0'43",
-        "Responsible classes": "OrionTV.Desktop.Core.Translation.RealtimeTranslationEventKind' OrionTV.Desktop.Core.Translation.RealtimeTranslationProtocol' OrionTV.Desktop.Core.Translation.Pcm16TranslationFrameBuffer' OrionTV.Desktop.Core.Translation.RollingSubtitleBuffer",
-        "Participating classes": "OrionTV.Desktop.Core.Translation.DeepgramSttProtocol; OrionTV.Desktop.Core.Translation.DoubaoAstProtocol; OrionTV.Desktop.Core.Translation.GeminiLiveTranslateProtocol; OrionTV.Desktop.Core.Translation.RealtimeTranslationEventKind; OrionTV.Desktop.Core.Translation.RealtimeTranslationProtocol; OrionTV.Desktop.Core.Translation.Pcm16TranslationFrameBuffer; OrionTV.Desktop.Core.Translation.RollingSubtitleBuffer"
-      },
-      {
-        "Smell": "Feature Concentration",
-        "Project": "OrionTV.Desktop.Tests",
-        "Namespace": "OrionTV.Desktop.Tests.AppTests",
-        "Description": "The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [AiCliLauncherTests]' [DesktopUpdateServiceTests' StubHttpMessageHandler' InlineProgress]' [LocalCachePlaybackCatalogTests]' [MpvLocalEngineTests]' [PlaybackResumePolicyTests]' [WpfNavigationCollection' PlayerNavigationSurfaceTests]' [PlayerShortcutTests]' [VodCacheLookupTests]' [VodCacheServiceTests' InlineProgress<T>' BlockingFirstProgress' FakeHlsServer]' [VodSourceHealthProbeTests' StubDecodeProbe]. LCC (Lack of Component Cohesion) = 0'59",
-        "Responsible classes": "OrionTV.Desktop.Tests.AppTests.DesktopUpdateServiceTests' OrionTV.Desktop.Tests.AppTests.StubHttpMessageHandler' OrionTV.Desktop.Tests.AppTests.InlineProgress' OrionTV.Desktop.Tests.AppTests.WpfNavigationCollection' OrionTV.Desktop.Tests.AppTests.PlayerNavigationSurfaceTests' OrionTV.Desktop.Tests.AppTests.VodSourceHealthProbeTests' OrionTV.Desktop.Tests.AppTests.StubDecodeProbe' OrionTV.Desktop.Tests.AppTests.AiCliLauncherTests' OrionTV.Desktop.Tests.AppTests.LocalCachePlaybackCatalogTests' OrionTV.Desktop.Tests.AppTests.MpvLocalEngineTests' OrionTV.Desktop.Tests.AppTests.PlaybackResumePolicyTests' OrionTV.Desktop.Tests.AppTests.PlayerShortcutTests' OrionTV.Desktop.Tests.AppTests.VodCacheLookupTests",
-        "Participating classes": "OrionTV.Desktop.Tests.AppTests.AiCliLauncherTests; OrionTV.Desktop.Tests.AppTests.DesktopUpdateServiceTests; OrionTV.Desktop.Tests.AppTests.StubHttpMessageHandler; OrionTV.Desktop.Tests.AppTests.InlineProgress; OrionTV.Desktop.Tests.AppTests.LocalCachePlaybackCatalogTests; OrionTV.Desktop.Tests.AppTests.MpvLocalEngineTests; OrionTV.Desktop.Tests.AppTests.PlaybackResumePolicyTests; OrionTV.Desktop.Tests.AppTests.WpfNavigationCollection; OrionTV.Desktop.Tests.AppTests.PlayerNavigationSurfaceTests; OrionTV.Desktop.Tests.AppTests.PlayerShortcutTests; OrionTV.Desktop.Tests.AppTests.VodCacheLookupTests; OrionTV.Desktop.Tests.AppTests.VodCacheServiceTests; OrionTV.Desktop.Tests.AppTests.InlineProgress<T>; OrionTV.Desktop.Tests.AppTests.BlockingFirstProgress; OrionTV.Desktop.Tests.AppTests.FakeHlsServer; OrionTV.Desktop.Tests.AppTests.VodSourceHealthProbeTests; OrionTV.Desktop.Tests.AppTests.StubDecodeProbe"
-      },
-      {
-        "Smell": "Feature Concentration",
-        "Project": "OrionTV.Desktop.Tests",
-        "Namespace": "OrionTV.Desktop.Tests.CoreTests",
-        "Description": "The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [AppleCmsServiceTests' StubHandler' VodProtocolTests]' [ChannelHealthScoringTests' RecordingHandler' FlvResponseHandler' HtmlResponseHandler' MisleadingHtmlResponseHandler' EncryptedHlsHandler' HtmlSegmentHandler' VariantRecordingHandler]' [DesktopSettingsTests]' [LocalStoreTests' TestStringStore]' [ExtraVideoSourcesTests]' [HlsAdSkipTests]' [HomeCategoryMatcherTests]' [LocalMediaLibraryTests]' [M3uParserTests]' [PlayRecordHistoryTests]' [RealtimeTranslationProtocolTests]' [GeminiLiveTranslateProtocolTests]' [DeepgramSttProtocolTests]' [DoubaoAstProtocolTests]' [SubscriptionParserTests]. LCC (Lack of Component Cohesion) = 0'6",
-        "Responsible classes": "OrionTV.Desktop.Tests.CoreTests.LocalStoreTests' OrionTV.Desktop.Tests.CoreTests.TestStringStore' OrionTV.Desktop.Tests.CoreTests.DesktopSettingsTests' OrionTV.Desktop.Tests.CoreTests.ExtraVideoSourcesTests' OrionTV.Desktop.Tests.CoreTests.HlsAdSkipTests' OrionTV.Desktop.Tests.CoreTests.HomeCategoryMatcherTests' OrionTV.Desktop.Tests.CoreTests.LocalMediaLibraryTests' OrionTV.Desktop.Tests.CoreTests.M3uParserTests' OrionTV.Desktop.Tests.CoreTests.PlayRecordHistoryTests' OrionTV.Desktop.Tests.CoreTests.RealtimeTranslationProtocolTests' OrionTV.Desktop.Tests.CoreTests.GeminiLiveTranslateProtocolTests' OrionTV.Desktop.Tests.CoreTests.DeepgramSttProtocolTests' OrionTV.Desktop.Tests.CoreTests.DoubaoAstProtocolTests' OrionTV.Desktop.Tests.CoreTests.SubscriptionParserTests",
-        "Participating classes": "OrionTV.Desktop.Tests.CoreTests.AppleCmsServiceTests; OrionTV.Desktop.Tests.CoreTests.StubHandler; OrionTV.Desktop.Tests.CoreTests.ChannelHealthScoringTests; OrionTV.Desktop.Tests.CoreTests.RecordingHandler; OrionTV.Desktop.Tests.CoreTests.FlvResponseHandler; OrionTV.Desktop.Tests.CoreTests.HtmlResponseHandler; OrionTV.Desktop.Tests.CoreTests.MisleadingHtmlResponseHandler; OrionTV.Desktop.Tests.CoreTests.EncryptedHlsHandler; OrionTV.Desktop.Tests.CoreTests.HtmlSegmentHandler; OrionTV.Desktop.Tests.CoreTests.VariantRecordingHandler; OrionTV.Desktop.Tests.CoreTests.DesktopSettingsTests; OrionTV.Desktop.Tests.CoreTests.LocalStoreTests; OrionTV.Desktop.Tests.CoreTests.TestStringStore; OrionTV.Desktop.Tests.CoreTests.ExtraVideoSourcesTests; OrionTV.Desktop.Tests.CoreTests.HlsAdSkipTests; OrionTV.Desktop.Tests.CoreTests.HomeCategoryMatcherTests; OrionTV.Desktop.Tests.CoreTests.LocalMediaLibraryTests; OrionTV.Desktop.Tests.CoreTests.M3uParserTests; OrionTV.Desktop.Tests.CoreTests.PlayRecordHistoryTests; OrionTV.Desktop.Tests.CoreTests.RealtimeTranslationProtocolTests; OrionTV.Desktop.Tests.CoreTests.GeminiLiveTranslateProtocolTests; OrionTV.Desktop.Tests.CoreTests.DeepgramSttProtocolTests; OrionTV.Desktop.Tests.CoreTests.DoubaoAstProtocolTests; OrionTV.Desktop.Tests.CoreTests.SubscriptionParserTests; OrionTV.Desktop.Tests.CoreTests.VodProtocolTests"
-      },
-      {
-        "Smell": "Scattered Functionality",
-        "Project": "OrionTV.Desktop.Tests",
-        "Namespace": "OrionTV.Desktop.Tests.CoreTests",
-        "Description": "The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: OrionTV.Desktop.Core.VodCatalog' OrionTV.Desktop.Core",
-        "Responsible classes": "OrionTV.Desktop.Core.VodCatalog.AppleCmsEpisodeParser' OrionTV.Desktop.Core.EpisodeLabelFormatter' OrionTV.Desktop.Core.VodCatalog.AppleCmsMapper' OrionTV.Desktop.Core.SearchResultSources' OrionTV.Desktop.Core.VodCatalog.CatalogService",
-        "Participating classes": "OrionTV.Desktop.Core.VodCatalog.AppleCmsEpisodeParser; OrionTV.Desktop.Core.EpisodeLabelFormatter; OrionTV.Desktop.Core.VodCatalog.AppleCmsMapper; OrionTV.Desktop.Core.SearchResultSources; OrionTV.Desktop.Core.VodCatalog.CatalogService"
-      }
-    ],
+    "new_smells": [],
     "steps": [
       {
         "text": "",
@@ -706,10 +645,19 @@
           {
             "tool": "read_file",
             "input": {
-              "path": "desktop/OrionTV.Desktop.App/Navigation.cs",
+              "path": "desktop/OrionTV.Desktop.App/App.xaml.cs",
               "start_line": 1
             },
-            "result_chars": 2789,
+            "result_chars": 300,
+            "error": false
+          },
+          {
+            "tool": "read_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/App.xaml",
+              "start_line": 1
+            },
+            "result_chars": 33869,
             "error": false
           },
           {
@@ -720,39 +668,12 @@
             },
             "result_chars": 17174,
             "error": false
-          },
-          {
-            "tool": "read_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/AiCliLauncher.cs",
-              "start_line": 1
-            },
-            "result_chars": 14898,
-            "error": false
-          },
-          {
-            "tool": "read_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/App.xaml.cs",
-              "start_line": 1
-            },
-            "result_chars": 300,
-            "error": false
           }
         ]
       },
       {
         "text": "",
         "calls": [
-          {
-            "tool": "read_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/AppServices.cs",
-              "start_line": 1
-            },
-            "result_chars": 11447,
-            "error": false
-          },
           {
             "tool": "read_file",
             "input": {
@@ -763,9 +684,55 @@
             "error": false
           },
           {
+            "tool": "read_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/Navigation.cs",
+              "start_line": 1
+            },
+            "result_chars": 2789,
+            "error": false
+          },
+          {
+            "tool": "read_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/AppServices.cs",
+              "start_line": 1
+            },
+            "result_chars": 11447,
+            "error": false
+          }
+        ]
+      },
+      {
+        "text": "",
+        "calls": [
+          {
             "tool": "grep",
             "input": {
-              "pattern": "^\\s*(public|internal|private|protected)?\\s*(sealed |static |abstract |partial |readonly )*(class|record|enum|interface|struct|record struct) \\w+",
+              "pattern": "PlaybackState",
+              "path": "desktop"
+            },
+            "result_chars": 5697,
+            "error": false
+          },
+          {
+            "tool": "read_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/PlaybackController.cs",
+              "start_line": 1
+            },
+            "result_chars": 12378,
+            "error": false
+          }
+        ]
+      },
+      {
+        "text": "",
+        "calls": [
+          {
+            "tool": "grep",
+            "input": {
+              "pattern": "^(public |internal )?(sealed |static |abstract |partial )*(class|enum|interface|struct|record) |^\\s+(private|internal|public) (sealed |static |readonly )*(class|enum|interface|struct|record) ",
               "path": "desktop/OrionTV.Desktop.App"
             },
             "result_chars": 12095,
@@ -776,85 +743,6 @@
       {
         "text": "",
         "calls": [
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "^\\s*(public|internal|private|protected)?\\s*(sealed |static |abstract |partial |readonly )*(class|record|enum|interface|struct|record struct) \\w+",
-              "path": "desktop/OrionTV.Desktop.Core"
-            },
-            "result_chars": 8466,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "(RealtimeTranslationEventKind|RealtimeTranslationServerEvent|Pcm16TranslationFrameBuffer|RollingSubtitleBuffer|DesktopPaths|DesktopSettings|PlaybackMediaOptions|VideoSource\\b|SearchResult\\b)",
-              "path": "desktop/OrionTV.Desktop.Core"
-            },
-            "result_chars": 21765,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "(RealtimeTranslation|Pcm16|RollingSubtitle|DoubaoAst|GeminiLive|DeepgramStt)\\w*",
-              "path": "desktop/OrionTV.Desktop.Core"
-            },
-            "result_chars": 4552,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "(SearchResultSources|AppleCms\\w+|VodSourceClientFactory|IVodSourceClient|CatalogService|DoubanClient|CatalogPlayability\\w*|CatalogTitleMatcher|EpisodeLabelFormatter|VideoSourceProtocols|HomeCategoryMatcher|LocalMediaNaming|PlaybackResumePolicy|PlaybackFallbackSelector|PlaybackStartup\\w+|ChannelHealth\\w*|MediaProbeStatus|M3uParser|HlsAdSkip|DesktopLiveSourceSettings|VodCacheSettings|ExtraVideoSourcesStore|VideoSourceMerger|AiImportPromptBuilder|VideoSourceSubscriptionParser)\\.",
-              "path": "desktop/OrionTV.Desktop.Core"
-            },
-            "result_chars": 20643,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "\\b(AppleCmsUrlBuilder|AppleCmsEpisodeParser|AppleCmsMapper|AppleCmsClient|IVodSourceClient|VodSourceClientFactory|MacCmsJsonClient|MacCmsXmlClient|CatalogService|DoubanClient|HomeCategoryMatcher|HomeCategoryMatch|CatalogItem|DetailSourceSnapshot)\\b",
-              "path": "desktop/OrionTV.Desktop.App"
-            },
-            "result_chars": 3700,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "read_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/PlaybackController.cs",
-              "start_line": 1
-            },
-            "result_chars": 12378,
-            "error": false
-          },
           {
             "tool": "read_file",
             "input": {
@@ -872,158 +760,6 @@
             },
             "result_chars": 8078,
             "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "\\b(VodCacheLookup|LocalCachePlaybackCatalog|LocalCachePlaybackGroup|LocalCachePlaybackSelection|OsdController|PlayerKeyboardHook|LiveChannelViewModel|ImageLoader|EmptyStringToVisibilityConverter|AiSourceWatcher|AiCliLauncher|AiCliTool|AiCliLaunchResult)\\b",
-              "path": "desktop"
-            },
-            "result_chars": 13827,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "read_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/CatalogService.cs",
-              "start_line": 1
-            },
-            "result_chars": 15178,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "read_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/App.xaml",
-              "start_line": 1
-            },
-            "result_chars": 33869,
-            "error": false
-          },
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "(x:Class|xmlns:local|xmlns:controls|xmlns:views|clr-namespace)",
-              "path": "desktop/OrionTV.Desktop.App"
-            },
-            "result_chars": 3145,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "app:",
-              "path": "desktop/OrionTV.Desktop.App/Views/DetailView.xaml"
-            },
-            "result_chars": 10,
-            "error": false
-          },
-          {
-            "tool": "read_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/MainWindow.xaml",
-              "start_line": 1
-            },
-            "result_chars": 5026,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/MainWindow.xaml",
-              "old_text": "<Window x:Class=\"OrionTV.Desktop.App.MainWindow\"",
-              "new_text": "<Window x:Class=\"OrionTV.Desktop.App.Views.MainWindow\""
-            },
-            "result_chars": 50,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/MainWindow.xaml.cs",
-              "old_text": "using System.Windows.Controls;\nusing OrionTV.Desktop.App.Views;\n\nnamespace OrionTV.Desktop.App;",
-              "new_text": "using System.Windows.Controls;\nusing OrionTV.Desktop.App.AiImport;\n\nnamespace OrionTV.Desktop.App.Views;"
-            },
-            "result_chars": 53,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "Now AiCliLauncher \u2192 `OrionTV.Desktop.App.AiImport`.",
-        "calls": [
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/AiCliLauncher.cs",
-              "old_text": "namespace OrionTV.Desktop.App;",
-              "new_text": "namespace OrionTV.Desktop.App.AiImport;"
-            },
-            "result_chars": 51,
-            "error": false
-          },
-          {
-            "tool": "read_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/Views/AiImportDialog.xaml.cs",
-              "start_line": 1
-            },
-            "result_chars": 3893,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/Views/AiImportDialog.xaml.cs",
-              "old_text": "using System.Windows.Media;\nusing OrionTV.Desktop.Core;",
-              "new_text": "using System.Windows.Media;\nusing OrionTV.Desktop.App.AiImport;\nusing OrionTV.Desktop.Core;"
-            },
-            "result_chars": 63,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "read_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/LiveChannelViewModel.cs",
-              "start_line": 1
-            },
-            "result_chars": 3666,
-            "error": false
           },
           {
             "tool": "read_file",
@@ -1037,10 +773,65 @@
           {
             "tool": "read_file",
             "input": {
-              "path": "desktop/OrionTV.Desktop.App/PlayerKeyboardHook.cs",
+              "path": "desktop/OrionTV.Desktop.App/LiveChannelViewModel.cs",
               "start_line": 1
             },
-            "result_chars": 5898,
+            "result_chars": 3666,
+            "error": false
+          }
+        ]
+      },
+      {
+        "text": "",
+        "calls": [
+          {
+            "tool": "read_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/AiSourceWatcher.cs",
+              "start_line": 1
+            },
+            "result_chars": 4618,
+            "error": false
+          },
+          {
+            "tool": "read_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/AiCliLauncher.cs",
+              "start_line": 1
+            },
+            "result_chars": 14898,
+            "error": false
+          }
+        ]
+      },
+      {
+        "text": "",
+        "calls": [
+          {
+            "tool": "read_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/Controls/CardGrid.xaml.cs",
+              "start_line": 1
+            },
+            "result_chars": 4447,
+            "error": false
+          },
+          {
+            "tool": "read_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/Controls/PageHeader.xaml.cs",
+              "start_line": 1
+            },
+            "result_chars": 1463,
+            "error": false
+          },
+          {
+            "tool": "read_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/Controls/VideoCardControl.xaml.cs",
+              "start_line": 1
+            },
+            "result_chars": 5315,
             "error": false
           },
           {
@@ -1067,21 +858,101 @@
         "text": "",
         "calls": [
           {
-            "tool": "edit_file",
+            "tool": "grep",
             "input": {
-              "path": "desktop/OrionTV.Desktop.App/LiveChannelViewModel.cs",
-              "old_text": "namespace OrionTV.Desktop.App;",
-              "new_text": "namespace OrionTV.Desktop.App.Views;"
+              "pattern": "ImageLoader|EmptyStringToVisibility|LiveChannelViewModel|OsdController|PlayerKeyboardHook|VodCacheLookup|LocalCachePlayback(Catalog|Group|Selection)",
+              "path": "desktop"
             },
-            "result_chars": 58,
+            "result_chars": 9357,
+            "error": false
+          }
+        ]
+      },
+      {
+        "text": "",
+        "calls": [
+          {
+            "tool": "read_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/LocalPlayback/MpvLocalEngine.cs",
+              "start_line": 1
+            },
+            "result_chars": 20417,
             "error": false
           },
           {
-            "tool": "edit_file",
+            "tool": "read_file",
             "input": {
-              "path": "desktop/OrionTV.Desktop.App/OsdController.cs",
-              "old_text": "namespace OrionTV.Desktop.App;",
-              "new_text": "namespace OrionTV.Desktop.App.Views;"
+              "path": "desktop/OrionTV.Desktop.App/LocalPlayback/MpvHost.cs",
+              "start_line": 1
+            },
+            "result_chars": 6149,
+            "error": false
+          }
+        ]
+      },
+      {
+        "text": "",
+        "calls": [
+          {
+            "tool": "grep",
+            "input": {
+              "pattern": "INavigation|MainWindow|AiSourceWatcher|PlaybackState|OsdController|LiveChannelViewModel",
+              "path": "desktop/OrionTV.Desktop.Tests"
+            },
+            "result_chars": 602,
+            "error": false
+          },
+          {
+            "tool": "read_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/MainWindow.xaml",
+              "start_line": 1
+            },
+            "result_chars": 5026,
+            "error": false
+          }
+        ]
+      },
+      {
+        "text": "",
+        "calls": [
+          {
+            "tool": "read_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/OrionTV.Desktop.App.csproj",
+              "start_line": 1
+            },
+            "result_chars": 1928,
+            "error": false
+          },
+          {
+            "tool": "read_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.Tests/PlayerNavigationSurfaceTests.cs",
+              "start_line": 1
+            },
+            "result_chars": 6690,
+            "error": false
+          }
+        ]
+      },
+      {
+        "text": "",
+        "calls": [
+          {
+            "tool": "write_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/Views/MainWindow.xaml",
+              "content": "<Window x:Class=\"OrionTV.Desktop.App.Views.MainWindow\"\n        xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"\n        xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"\n        xmlns:d=\"http://schemas.microsoft.com/expression/blend/2008\"\n        xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"\n        mc:Ignorable=\"d\"\n        Title=\"OpaiTV\" Height=\"820\" Width=\"1280\" MinHeight=\"680\" MinWidth=\"1040\"\n        Background=\"{StaticResource AppBackgroundBrush}\"\n        FontFamily=\"Microsoft YaHei UI\">\n    <Grid>\n        <Grid.ColumnDefinitions>\n            <ColumnDefinition x:Name=\"SidebarColumn\" Width=\"210\" />\n            <ColumnDefinition Width=\"*\" />\n        </Grid.ColumnDefinitions>\n\n        <Border x:Name=\"Sidebar\"\n                Grid.Column=\"0\"\n                Background=\"{StaticResource PanelBrush}\"\n                BorderBrush=\"{StaticResource BorderBrushDark}\"\n                BorderThickness=\"0,0,1,0\">\n            <DockPanel>\n                <Border DockPanel.Dock=\"Top\"\n                        Height=\"64\"\n                        BorderBrush=\"{StaticResource BorderBrushDark}\"\n                        BorderThickness=\"0,0,0,1\">\n                    <StackPanel Orientation=\"Horizontal\" VerticalAlignment=\"Center\" Margin=\"16,0\">\n                        <Border Width=\"30\" Height=\"30\" CornerRadius=\"8\" Background=\"{StaticResource PrimaryBrush}\">\n                            <TextBlock Text=\"&#xE768;\"\n                                       FontFamily=\"Segoe MDL2 Assets\"\n                                       FontSize=\"14\"\n                                       Foreground=\"White\"\n                                       HorizontalAlignment=\"Center\"\n                                       VerticalAlignment=\"Center\" />\n                        </Border>\n                        <TextBlock Text=\"OpaiTV\"\n                                   Foreground=\"{StaticResource TextBrush}\"\n                                   FontSize=\"19\"\n                                   FontWeight=\"Bold\"\n                                   VerticalAlignment=\"Center\"\n                                   Margin=\"10,0,0,0\" />\n                    </StackPanel>\n                </Border>\n\n                <ScrollViewer VerticalScrollBarVisibility=\"Auto\">\n                    <StackPanel Margin=\"0,8\">\n                        <TextBlock Text=\"\u4e3b\u8981\u529f\u80fd\" Style=\"{StaticResource SectionHeaderStyle}\" />\n                        <RadioButton x:Name=\"NavPlayer\" GroupName=\"nav\" Style=\"{StaticResource SidebarItemStyle}\" Tag=\"&#xE768;\" Content=\"\u6b63\u5728\u64ad\u653e\" Visibility=\"Collapsed\" Click=\"Nav_Click\" />\n                        <RadioButton x:Name=\"NavHome\" GroupName=\"nav\" Style=\"{StaticResource SidebarItemStyle}\" Tag=\"&#xE80F;\" Content=\"\u9996\u9875\" Click=\"Nav_Click\" />\n                        <RadioButton x:Name=\"NavSearch\" GroupName=\"nav\" Style=\"{StaticResource SidebarItemStyle}\" Tag=\"&#xE721;\" Content=\"\u641c\u7d22\" Click=\"Nav_Click\" />\n                        <RadioButton x:Name=\"NavLive\" GroupName=\"nav\" Style=\"{StaticResource SidebarItemStyle}\" Tag=\"&#xE714;\" Content=\"\u76f4\u64ad\" Click=\"Nav_Click\" />\n                        <RadioButton x:Name=\"NavLocalVideo\" GroupName=\"nav\" Style=\"{StaticResource SidebarItemStyle}\" Tag=\"&#xE8B7;\" Content=\"\u672c\u5730\u89c6\u9891\" Click=\"Nav_Click\" />\n\n                        <TextBlock Text=\"AI \u5de5\u5177\" Style=\"{StaticResource SectionHeaderStyle}\" Margin=\"14,16,0,6\" />\n                        <RadioButton x:Name=\"NavClaude\" GroupName=\"nav\" Style=\"{StaticResource SidebarItemStyle}\" Tag=\"&#xE99A;\" Content=\"Claude Code\" Click=\"Nav_Click\" />\n                        <RadioButton x:Name=\"NavCodex\" GroupName=\"nav\" Style=\"{StaticResource SidebarItemStyle}\" Tag=\"&#xE943;\" Content=\"Codex\" Click=\"Nav_Click\" />\n\n                        <TextBlock Text=\"\u7528\u6237\" Style=\"{StaticResource SectionHeaderStyle}\" Margin=\"14,16,0,6\" />\n                        <RadioButton x:Name=\"NavFavorites\" GroupName=\"nav\" Style=\"{StaticResource SidebarItemStyle}\" Tag=\"&#xEB51;\" Content=\"\u6536\u85cf\" Click=\"Nav_Click\" />\n                        <RadioButton x:Name=\"NavSettings\" GroupName=\"nav\" Style=\"{StaticResource SidebarItemStyle}\" Tag=\"&#xE713;\" Content=\"\u8bbe\u7f6e\" Click=\"Nav_Click\" />\n                    </StackPanel>\n                </ScrollViewer>\n            </DockPanel>\n        </Border>\n\n        <Grid Grid.Column=\"1\">\n            <ContentControl x:Name=\"ContentHost\" />\n            <!-- \u64ad\u653e\u9875\u72ec\u7acb\u5e38\u9a7b\uff1b\u5207\u5230\u4fa7\u680f\u5176\u4ed6\u680f\u76ee\u65f6\u53ea\u9690\u85cf\uff0c\u4e0d\u5378\u8f7d\u64ad\u653e\u5668\u539f\u751f\u5bbf\u4e3b\u3002 -->\n            <ContentControl x:Name=\"PlayerHost\" Visibility=\"Collapsed\" Panel.ZIndex=\"10\" />\n        </Grid>\n    </Grid>\n</Window>\n"
+            },
+            "result_chars": 55,
+            "error": false
+          },
+          {
+            "tool": "delete_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/MainWindow.xaml"
             },
             "result_chars": 51,
             "error": false
@@ -1089,59 +960,9 @@
           {
             "tool": "edit_file",
             "input": {
-              "path": "desktop/OrionTV.Desktop.App/PlayerKeyboardHook.cs",
-              "old_text": "namespace OrionTV.Desktop.App;",
-              "new_text": "namespace OrionTV.Desktop.App.Views;"
-            },
-            "result_chars": 56,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/EmptyStringToVisibilityConverter.cs",
-              "old_text": "namespace OrionTV.Desktop.App;",
-              "new_text": "namespace OrionTV.Desktop.App.Views;"
-            },
-            "result_chars": 70,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/ImageLoader.cs",
-              "old_text": "namespace OrionTV.Desktop.App;",
-              "new_text": "namespace OrionTV.Desktop.App.Controls;"
-            },
-            "result_chars": 49,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/VodCacheLookup.cs",
-              "old_text": "namespace OrionTV.Desktop.App;",
-              "new_text": "namespace OrionTV.Desktop.App.Views;"
-            },
-            "result_chars": 52,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/LocalCachePlaybackCatalog.cs",
-              "old_text": "namespace OrionTV.Desktop.App;",
-              "new_text": "namespace OrionTV.Desktop.App.Views;"
-            },
-            "result_chars": 63,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
               "path": "desktop/OrionTV.Desktop.App/App.xaml",
-              "old_text": "             xmlns:local=\"clr-namespace:OrionTV.Desktop.App\"\n             StartupUri=\"MainWindow.xaml\">",
-              "new_text": "             xmlns:local=\"clr-namespace:OrionTV.Desktop.App.Views\"\n             StartupUri=\"MainWindow.xaml\">"
+              "old_text": "             StartupUri=\"MainWindow.xaml\">",
+              "new_text": "             StartupUri=\"Views/MainWindow.xaml\">"
             },
             "result_chars": 43,
             "error": false
@@ -1152,252 +973,99 @@
         "text": "",
         "calls": [
           {
-            "tool": "edit_file",
+            "tool": "write_file",
             "input": {
-              "path": "desktop/OrionTV.Desktop.App/PlaybackController.cs",
-              "old_text": "namespace OrionTV.Desktop.App;\n\n/// <summary>\u64ad\u653e\u72b6\u6001\uff08\u805a\u5408 LibVLC \u4e8b\u4ef6\uff0c\u4f9b UI \u663e\u793a\u52a0\u8f7d/\u7f13\u51b2/\u9519\u8bef/\u6682\u505c\u6001\uff09\u3002</summary>\npublic enum PlaybackState\n{\n    Idle,\n    Opening,\n    Buffering,\n    Playing,\n    Paused,\n    Ended,\n    Error,\n}\n\n/// <summary>",
-              "new_text": "namespace OrionTV.Desktop.App;\n\n/// <summary>"
+              "path": "desktop/OrionTV.Desktop.App/Views/MainWindow.xaml.cs",
+              "content": "using System.Windows;\nusing System.Windows.Controls;\n\nnamespace OrionTV.Desktop.App.Views;\n\n/// <summary>\u5bfc\u822a\u58f3\uff1a\u5de6\u4fa7\u4fa7\u8fb9\u680f + \u5185\u5bb9\u533a\uff0c\u5b9e\u73b0 <see cref=\"IAppHost\"/>\u3002</summary>\npublic partial class MainWindow : Window, IAppHost\n{\n    private static readonly HashSet<AppPage> TopLevelPages =\n        [AppPage.Home, AppPage.Search, AppPage.Favorites, AppPage.Live, AppPage.LocalVideo, AppPage.Settings];\n\n    private readonly Dictionary<AppPage, SectionNavigationState> _sectionStates = new();\n    private AppPage? _activeSection;\n    private UIElement? _current;\n    private PlayerView? _playerView;\n    private AiSourceWatcher? _aiSourceWatcher;\n    private int _lastNotifiedSourceCount = -1;\n\n    public MainWindow()\n    {\n        InitializeComponent();\n        Services = new AppServices();\n        Loaded += MainWindow_Loaded;\n        Closed += MainWindow_Closed;\n    }\n\n    public AppServices Services { get; }\n\n    public void Navigate(AppPage page, object? parameter = null)\n    {\n        if (page == AppPage.Player)\n        {\n            NavigateToPlayer(parameter);\n            return;\n        }\n\n        if (TopLevelPages.Contains(page))\n        {\n            NavigateToSection(page, parameter);\n            return;\n        }\n\n        if (page == AppPage.Detail && TryNavigateFromPlayerToDetail(parameter))\n        {\n            return;\n        }\n\n        var section = EnsureActiveSection();\n        NotifyHidden(section.Current);\n        section.BackStack.Push(section.Current);\n        var view = CreateView(page);\n        section.Current = view;\n        _current = view;\n        ShowContentView(view);\n\n        if (view is INavigationAware aware)\n        {\n            aware.OnNavigatedTo(parameter);\n        }\n    }\n\n    public void GoBack()\n    {\n        if (_current is PlayerView)\n        {\n            ClosePlayer();\n            ShowActiveSection();\n            return;\n        }\n\n        var section = EnsureActiveSection();\n        if (section.BackStack.Count > 0)\n        {\n            NotifyHidden(section.Current);\n            Discard(section.Current);\n            var previous = section.BackStack.Pop();\n            section.Current = previous;\n            _current = previous;\n            ShowContentView(previous);\n            return;\n        }\n\n        if (_activeSection != AppPage.Home)\n        {\n            Navigate(AppPage.Home);\n        }\n    }\n\n    private void NavigateToSection(AppPage page, object? parameter)\n    {\n        var created = !_sectionStates.TryGetValue(page, out var section);\n        if (created)\n        {\n            section = new SectionNavigationState(CreateView(page));\n            _sectionStates.Add(page, section);\n        }\n\n        if (_current is PlayerView)\n        {\n            // \u4fa7\u680f\u5207\u6362\u53ea\u9690\u85cf\u64ad\u653e\u9875\uff0c\u4e0d\u80fd\u9500\u6bc1\u5f53\u524d\u5a92\u4f53\u4e0e\u64ad\u653e\u8fdb\u5ea6\u3002\n            HidePlayerForNavigation();\n        }\n        else if (!ReferenceEquals(_current, section!.Current))\n        {\n            NotifyHidden(_current);\n        }\n\n        _activeSection = page;\n        _current = section!.Current;\n        ShowContentView(section.Current);\n        SyncSidebar(page);\n\n        if ((created || parameter is not null) && section.Current is INavigationAware aware)\n        {\n            aware.OnNavigatedTo(parameter);\n        }\n    }\n\n    private SectionNavigationState EnsureActiveSection()\n    {\n        var page = _activeSection ?? AppPage.Home;\n        _activeSection = page;\n        if (_sectionStates.TryGetValue(page, out var section))\n        {\n            return section;\n        }\n\n        var view = CreateView(page);\n        section = new SectionNavigationState(view);\n        _sectionStates.Add(page, section);\n        if (view is INavigationAware aware)\n        {\n            aware.OnNavigatedTo(null);\n        }\n\n        return section;\n    }\n\n    private void ShowActiveSection()\n    {\n        var section = EnsureActiveSection();\n        _current = section.Current;\n        ShowContentView(section.Current);\n        SyncSidebar(_activeSection!.Value);\n    }\n\n    private WindowStyle _prevWindowStyle;\n    private WindowState _prevWindowState;\n    private ResizeMode _prevResizeMode;\n\n    public bool IsFullscreen { get; private set; }\n\n    public void SetFullscreen(bool enabled)\n    {\n        if (enabled == IsFullscreen)\n        {\n            return;\n        }\n\n        if (enabled)\n        {\n            _prevWindowStyle = WindowStyle;\n            _prevWindowState = WindowState;\n            _prevResizeMode = ResizeMode;\n\n            Sidebar.Visibility = Visibility.Collapsed;\n            SidebarColumn.Width = new GridLength(0);\n            WindowStyle = WindowStyle.None;\n            ResizeMode = ResizeMode.NoResize;\n            // \u5148 Normal \u518d Maximized\uff0c\u786e\u4fdd\u65e0\u8fb9\u6846\u7a97\u53e3\u94fa\u6ee1\u5e76\u8986\u76d6\u4efb\u52a1\u680f\u3002\n            WindowState = WindowState.Normal;\n            WindowState = WindowState.Maximized;\n            IsFullscreen = true;\n        }\n        else\n        {\n            Sidebar.Visibility = Visibility.Visible;\n            SidebarColumn.Width = new GridLength(210);\n            WindowStyle = _prevWindowStyle;\n            ResizeMode = _prevResizeMode;\n            WindowState = _prevWindowState;\n            IsFullscreen = false;\n        }\n    }\n\n    private UIElement CreateView(AppPage page) => page switch\n    {\n        AppPage.Home => new HomeView(this),\n        AppPage.Search => new SearchView(this),\n        AppPage.Favorites => new FavoritesView(this),\n        AppPage.Live => new LiveView(this),\n        AppPage.LocalVideo => new LocalVideoView(this),\n        AppPage.Settings => new SettingsView(this),\n        AppPage.Detail => new DetailView(this),\n        AppPage.Player => _playerView ??= new PlayerView(this),\n        _ => new HomeView(this),\n    };\n\n    private void NavigateToPlayer(object? parameter)\n    {\n        _ = EnsureActiveSection();\n        if (_current is not PlayerView)\n        {\n            NotifyHidden(_current);\n        }\n\n        var player = (PlayerView)CreateView(AppPage.Player);\n        _current = player;\n        if (parameter is not null)\n        {\n            player.OnNavigatedTo(parameter);\n        }\n\n        // \u5e38\u9a7b\u64ad\u653e\u9875\u5148\u5207\u6362\u5230\u65b0\u5a92\u4f53\u548c\u52a0\u8f7d\u6001\uff0c\u518d\u663e\u793a\uff0c\u907f\u514d\u65e7\u539f\u751f\u753b\u5e03\u77ed\u6682\u9732\u51fa\u3002\n        ShowPlayerView(player);\n        NavPlayer.Visibility = Visibility.Visible;\n        NavPlayer.IsChecked = true;\n    }\n\n    private bool TryNavigateFromPlayerToDetail(object? parameter)\n    {\n        if (_current is not PlayerView)\n        {\n            return false;\n        }\n\n        var section = EnsureActiveSection();\n        DetailView detail;\n        if (section.Current is DetailView existing)\n        {\n            detail = existing;\n        }\n        else\n        {\n            detail = new DetailView(this);\n            section.BackStack.Push(section.Current);\n            section.Current = detail;\n        }\n\n        ClosePlayer();\n        _current = detail;\n        ShowContentView(detail);\n        SyncSidebar(_activeSection!.Value);\n        detail.OnNavigatedTo(parameter);\n        return true;\n    }\n\n    private void ShowContentView(UIElement view)\n    {\n        ContentHost.Content = view;\n        ContentHost.Visibility = Visibility.Visible;\n        if (_playerView is not null)\n        {\n            PlayerHost.Visibility = Visibility.Hidden;\n        }\n\n        if (view is INavigationVisibilityAware aware)\n        {\n            aware.OnShown();\n        }\n    }\n\n    private void ShowPlayerView(PlayerView player)\n    {\n        if (!ReferenceEquals(PlayerHost.Content, player))\n        {\n            PlayerHost.Content = player;\n        }\n\n        ContentHost.Visibility = Visibility.Collapsed;\n        PlayerHost.Visibility = Visibility.Visible;\n    }\n\n    private void HidePlayerForNavigation()\n    {\n        if (_playerView is null)\n        {\n            return;\n        }\n\n        PlayerHost.Visibility = Visibility.Hidden;\n        ContentHost.Visibility = Visibility.Visible;\n    }\n\n    private void ClosePlayer()\n    {\n        if (_playerView is null)\n        {\n            return;\n        }\n\n        _playerView.Dispose();\n        PlayerHost.Content = null;\n        PlayerHost.Visibility = Visibility.Collapsed;\n        _playerView = null;\n        NavPlayer.Visibility = Visibility.Collapsed;\n    }\n\n    private void SyncSidebar(AppPage page)\n    {\n        var target = page switch\n        {\n            AppPage.Player => NavPlayer,\n            AppPage.Home => NavHome,\n            AppPage.Search => NavSearch,\n            AppPage.Live => NavLive,\n            AppPage.LocalVideo => NavLocalVideo,\n            AppPage.Favorites => NavFavorites,\n            AppPage.Settings => NavSettings,\n            _ => null,\n        };\n\n        if (target is not null)\n        {\n            if (target == NavPlayer)\n            {\n                NavPlayer.Visibility = Visibility.Visible;\n            }\n\n            target.IsChecked = true;\n        }\n    }\n\n    private static void Discard(UIElement? view)\n    {\n        if (view is IDisposable disposable)\n        {\n            disposable.Dispose();\n        }\n    }\n\n    private static void NotifyHidden(UIElement? view)\n    {\n        if (view is INavigationVisibilityAware aware)\n        {\n            aware.OnHidden();\n        }\n    }\n\n    private void Nav_Click(object sender, RoutedEventArgs e)\n    {\n        if (sender == NavHome)\n        {\n            Navigate(AppPage.Home);\n        }\n        else if (sender == NavPlayer)\n        {\n            Navigate(AppPage.Player);\n        }\n        else if (sender == NavSearch)\n        {\n            Navigate(AppPage.Search);\n        }\n        else if (sender == NavLive)\n        {\n            Navigate(AppPage.Live);\n        }\n        else if (sender == NavLocalVideo)\n        {\n            Navigate(AppPage.LocalVideo);\n        }\n        else if (sender == NavClaude)\n        {\n            OpenAiImport(AiCliTool.ClaudeCode);\n        }\n        else if (sender == NavCodex)\n        {\n            OpenAiImport(AiCliTool.Codex);\n        }\n        else if (sender == NavFavorites)\n        {\n            Navigate(AppPage.Favorites);\n        }\n        else if (sender == NavSettings)\n        {\n            Navigate(AppPage.Settings);\n        }\n    }\n\n    private void OpenAiImport(AiCliTool tool)\n    {\n        // AI \u9879\u4e0d\u662f\u5e38\u9a7b\u9875\u9762\uff1a\u5f39\u7a97\u540e\u6062\u590d\u4fa7\u680f\u9009\u4e2d\u5230\u5f53\u524d\u9876\u5c42\u9875\n        var dialog = new AiImportDialog(this, tool) { Owner = this };\n        dialog.ShowDialog();\n        RestoreSidebarSelection();\n    }\n\n    private void RestoreSidebarSelection()\n    {\n        var page = _current is PlayerView\n            ? AppPage.Player\n            : _activeSection ?? AppPage.Home;\n        SyncSidebar(page);\n    }\n\n    private sealed class SectionNavigationState\n    {\n        internal SectionNavigationState(UIElement current)\n        {\n            Current = current;\n        }\n\n        internal UIElement Current { get; set; }\n        internal Stack<UIElement> BackStack { get; } = new();\n    }\n\n    private async void MainWindow_Loaded(object sender, RoutedEventArgs e)\n    {\n        ContentHost.Content = new TextBlock\n        {\n            Text = \"\u6b63\u5728\u52a0\u8f7d\u89c6\u9891\u6e90\u2026\",\n            Foreground = (System.Windows.Media.Brush)FindResource(\"MutedTextBrush\"),\n            HorizontalAlignment = HorizontalAlignment.Center,\n            VerticalAlignment = VerticalAlignment.Center,\n            FontSize = 16,\n        };\n\n        // \u542f\u52a8\u65f6\u5408\u5e76\u78c1\u76d8\u4e0a\u5df2\u6709\u7684 AI \u989d\u5916\u6e90\uff08\u8ba2\u9605\u5c1a\u672a\u52a0\u8f7d\u65f6\u4e5f\u80fd\u770b\u5230\uff09\n        Services.ReloadExtraSources();\n\n        if (!string.IsNullOrWhiteSpace(Services.Settings.SubscriptionUrl))\n        {\n            try\n            {\n                await Services.LoadSubscriptionAsync(Services.Settings.SubscriptionUrl);\n            }\n            catch\n            {\n                // \u8ba2\u9605\u52a0\u8f7d\u5931\u8d25\u65f6\u4ecd\u8fdb\u5165\u9996\u9875\uff0c\u7531\u8bbe\u7f6e\u9875\u63d0\u793a\u91cd\u65b0\u914d\u7f6e\u3002\n            }\n        }\n\n        _aiSourceWatcher = new AiSourceWatcher(OnAiSourcesFileChanged, Dispatcher);\n        _aiSourceWatcher.Start();\n        _lastNotifiedSourceCount = Services.Sources.Count;\n\n        Navigate(AppPage.Home);\n        _ = CheckForUpdatesOnStartupAsync();\n    }\n\n    private async Task CheckForUpdatesOnStartupAsync()\n    {\n        try\n        {\n            if (!Services.Updates.IsAutomaticCheckDue())\n            {\n                return;\n            }\n\n            var update = await Services.Updates.CheckForUpdateAsync();\n            if (update is null || !IsLoaded)\n            {\n                return;\n            }\n\n            if (_current is PlayerView)\n            {\n                Title = $\"OpaiTV \u00b7 \u53ef\u66f4\u65b0\u81f3 {update.VersionText}\";\n                return;\n            }\n\n            var result = MessageBox.Show(\n                this,\n                $\"\u53d1\u73b0 OpaiTV {update.VersionText}\uff0c\u662f\u5426\u524d\u5f80\u8bbe\u7f6e\u9875\u4e0b\u8f7d\u5e76\u5b89\u88c5\uff1f\",\n                \"\u53d1\u73b0\u65b0\u7248\u672c\",\n                MessageBoxButton.YesNo,\n                MessageBoxImage.Information);\n            if (result == MessageBoxResult.Yes)\n            {\n                Navigate(AppPage.Settings, update);\n            }\n        }\n        catch\n        {\n            // Automatic update checks never interrupt startup or playback.\n        }\n    }\n\n    private void OnAiSourcesFileChanged(AiSourceWatcher.ChangeKind kind)\n    {\n        _ = ReloadAiSourcesAsync(kind);\n    }\n\n    private async Task ReloadAiSourcesAsync(AiSourceWatcher.ChangeKind kind)\n    {\n        try\n        {\n            var before = Services.Sources.Count;\n            var after = await Services.ReloadSourcesFromDiskAsync().ConfigureAwait(true);\n            if (after == _lastNotifiedSourceCount && after == before && kind == AiSourceWatcher.ChangeKind.ExtraSources)\n            {\n                return;\n            }\n\n            _lastNotifiedSourceCount = after;\n            Title = after > before\n                ? $\"OpaiTV \u00b7 \u5df2\u5bfc\u5165 AI \u6e90\uff08\u5171 {after} \u4e2a\uff09\"\n                : $\"OpaiTV \u00b7 \u89c6\u9891\u6e90\u5df2\u66f4\u65b0\uff08\u5171 {after} \u4e2a\uff09\";\n        }\n        catch\n        {\n            // \u540e\u53f0\u91cd\u8f7d\u5931\u8d25\u4e0d\u6253\u65ad UI\n        }\n    }\n\n    private void MainWindow_Closed(object? sender, EventArgs e)\n    {\n        _aiSourceWatcher?.Dispose();\n        _aiSourceWatcher = null;\n\n        if (_playerView is not null)\n        {\n            ClosePlayer();\n        }\n\n        foreach (var section in _sectionStates.Values)\n        {\n            Discard(section.Current);\n            while (section.BackStack.Count > 0)\n            {\n                Discard(section.BackStack.Pop());\n            }\n        }\n\n        _sectionStates.Clear();\n        _current = null;\n\n        Services.Dispose();\n    }\n}\n"
             },
-            "result_chars": 56,
+            "result_chars": 58,
             "error": false
           },
+          {
+            "tool": "delete_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/MainWindow.xaml.cs"
+            },
+            "result_chars": 54,
+            "error": false
+          }
+        ]
+      },
+      {
+        "text": "",
+        "calls": [
+          {
+            "tool": "edit_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/Navigation.cs",
+              "old_text": "/// <summary>\u9875\u9762\u53ef\u9009\u5b9e\u73b0\uff1a\u5bfc\u822a\u5230\u8be5\u9875\u65f6\u63a5\u6536\u53c2\u6570\u3002</summary>\npublic interface INavigationAware\n{\n    void OnNavigatedTo(object? parameter);\n}\n\npublic interface INavigationVisibilityAware\n{\n    void OnShown();\n    void OnHidden();\n}\n\n",
+              "new_text": ""
+            },
+            "result_chars": 48,
+            "error": false
+          },
+          {
+            "tool": "write_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/Views/NavigationContracts.cs",
+              "content": "namespace OrionTV.Desktop.App.Views;\n\n/// <summary>\u9875\u9762\u53ef\u9009\u5b9e\u73b0\uff1a\u5bfc\u822a\u5230\u8be5\u9875\u65f6\u63a5\u6536\u53c2\u6570\u3002</summary>\npublic interface INavigationAware\n{\n    void OnNavigatedTo(object? parameter);\n}\n\npublic interface INavigationVisibilityAware\n{\n    void OnShown();\n    void OnHidden();\n}\n"
+            },
+            "result_chars": 62,
+            "error": false
+          },
+          {
+            "tool": "build",
+            "input": {},
+            "result_chars": 16,
+            "error": false
+          }
+        ]
+      },
+      {
+        "text": "",
+        "calls": [
+          {
+            "tool": "grep",
+            "input": {
+              "pattern": "(class|enum) Playback",
+              "path": "desktop/OrionTV.Desktop.Core"
+            },
+            "result_chars": 547,
+            "error": false
+          }
+        ]
+      },
+      {
+        "text": "",
+        "calls": [
+          {
+            "tool": "read_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.Core/CatalogModels.cs",
+              "start_line": 405
+            },
+            "result_chars": 822,
+            "error": false
+          },
+          {
+            "tool": "grep",
+            "input": {
+              "pattern": "^namespace",
+              "path": "desktop/OrionTV.Desktop.Core/CatalogModels.cs"
+            },
+            "result_chars": 80,
+            "error": false
+          }
+        ]
+      },
+      {
+        "text": "",
+        "calls": [
           {
             "tool": "write_file",
             "input": {
               "path": "desktop/OrionTV.Desktop.Core/PlaybackState.cs",
-              "content": "namespace OrionTV.Desktop.Core;\n\n/// <summary>\u64ad\u653e\u72b6\u6001\uff08\u805a\u5408\u64ad\u653e\u5f15\u64ce\u4e8b\u4ef6\uff0c\u4f9b UI \u663e\u793a\u52a0\u8f7d/\u7f13\u51b2/\u9519\u8bef/\u6682\u505c\u6001\uff09\u3002</summary>\npublic enum PlaybackState\n{\n    Idle,\n    Opening,\n    Buffering,\n    Playing,\n    Paused,\n    Ended,\n    Error,\n}\n"
-            },
-            "result_chars": 51,
-            "error": false
-          },
-          {
-            "tool": "read_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/LocalPlayback/MpvLocalEngine.cs",
-              "start_line": 1
-            },
-            "result_chars": 20417,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/LocalPlayback/MpvLocalEngine.cs",
-              "old_text": "using System.Windows.Threading;\n\nnamespace OrionTV.Desktop.App.LocalPlayback;",
-              "new_text": "using System.Windows.Threading;\nusing OrionTV.Desktop.Core;\n\nnamespace OrionTV.Desktop.App.LocalPlayback;"
-            },
-            "result_chars": 66,
-            "error": false
-          },
-          {
-            "tool": "build",
-            "input": {},
-            "result_chars": 418,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "read_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/Views/DetailView.xaml.cs",
-              "start_line": 1
-            },
-            "result_chars": 20113,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/Views/DetailView.xaml.cs",
-              "old_text": "using System.Windows.Threading;\nusing OrionTV.Desktop.Core;\n\nnamespace OrionTV.Desktop.App.Views;\n\npublic partial class DetailView",
-              "new_text": "using System.Windows.Threading;\nusing OrionTV.Desktop.App.Controls;\nusing OrionTV.Desktop.Core;\n\nnamespace OrionTV.Desktop.App.Views;\n\npublic partial class DetailView"
-            },
-            "result_chars": 59,
-            "error": false
-          },
-          {
-            "tool": "build",
-            "input": {},
-            "result_chars": 641,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "^(using|namespace) ",
-              "path": "desktop/OrionTV.Desktop.Tests"
-            },
-            "result_chars": 6516,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "\\b(LocalMedia\\w*|FavoriteStore|PlayRecordStore|PlayRecordHistoryEntry|JsonDictionaryStore|ChannelHealth\\w*|MediaProbeStatus|HomeCategoryMatch\\w*|DoubanClient|IVodSourceClient|VodSourceClientFactory|AppleCms(Client|Mapper|UrlBuilder|EpisodeParser)|MacCms\\w+Client|CatalogService)\\b",
-              "path": "desktop/OrionTV.Desktop.Core"
-            },
-            "result_chars": 25704,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "^(using|namespace) ",
-              "path": "desktop/OrionTV.Desktop.Core"
-            },
-            "result_chars": 3697,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "Translation namespace first.",
-        "calls": [
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/DeepgramSttProtocol.cs",
-              "old_text": "namespace OrionTV.Desktop.Core;",
-              "new_text": "namespace OrionTV.Desktop.Core.Translation;"
-            },
-            "result_chars": 58,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/DoubaoAstProtocol.cs",
-              "old_text": "namespace OrionTV.Desktop.Core;",
-              "new_text": "namespace OrionTV.Desktop.Core.Translation;"
-            },
-            "result_chars": 56,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/GeminiLiveTranslateProtocol.cs",
-              "old_text": "namespace OrionTV.Desktop.Core;",
-              "new_text": "namespace OrionTV.Desktop.Core.Translation;"
-            },
-            "result_chars": 66,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/RealtimeTranslationProtocol.cs",
-              "old_text": "namespace OrionTV.Desktop.Core;",
-              "new_text": "namespace OrionTV.Desktop.Core.Translation;"
-            },
-            "result_chars": 66,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/Settings.cs",
-              "old_text": "using System.Text.Json;\n\nnamespace OrionTV.Desktop.Core;",
-              "new_text": "using System.Text.Json;\nusing OrionTV.Desktop.Core.Translation;\n\nnamespace OrionTV.Desktop.Core;"
-            },
-            "result_chars": 47,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/ChannelHealthProbe.cs",
-              "old_text": "namespace OrionTV.Desktop.Core;",
-              "new_text": "namespace OrionTV.Desktop.Core.StreamHealth;"
-            },
-            "result_chars": 57,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/LocalStore.cs",
-              "old_text": "namespace OrionTV.Desktop.Core;",
-              "new_text": "namespace OrionTV.Desktop.Core.Storage;"
-            },
-            "result_chars": 49,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/LocalMediaLibrary.cs",
-              "old_text": "namespace OrionTV.Desktop.Core;",
-              "new_text": "namespace OrionTV.Desktop.Core.Storage;"
-            },
-            "result_chars": 56,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/IVodSourceClient.cs",
-              "old_text": "namespace OrionTV.Desktop.Core;",
-              "new_text": "namespace OrionTV.Desktop.Core.VodCatalog;"
-            },
-            "result_chars": 55,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/MacCmsJsonClient.cs",
-              "old_text": "namespace OrionTV.Desktop.Core;",
-              "new_text": "namespace OrionTV.Desktop.Core.VodCatalog;"
-            },
-            "result_chars": 55,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/MacCmsXmlClient.cs",
-              "old_text": "namespace OrionTV.Desktop.Core;",
-              "new_text": "namespace OrionTV.Desktop.Core.VodCatalog;"
-            },
-            "result_chars": 54,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/DoubanClient.cs",
-              "old_text": "namespace OrionTV.Desktop.Core;",
-              "new_text": "namespace OrionTV.Desktop.Core.VodCatalog;"
+              "content": "namespace OrionTV.Desktop.Core;\n\n/// <summary>\u64ad\u653e\u72b6\u6001\uff08\u7531\u5404\u64ad\u653e\u5f15\u64ce\u805a\u5408\u539f\u751f\u4e8b\u4ef6\uff0c\u4f9b UI \u663e\u793a\u52a0\u8f7d/\u7f13\u51b2/\u9519\u8bef/\u6682\u505c\u6001\uff09\u3002</summary>\npublic enum PlaybackState\n{\n    Idle,\n    Opening,\n    Buffering,\n    Playing,\n    Paused,\n    Ended,\n    Error,\n}\n"
             },
             "result_chars": 51,
             "error": false
@@ -1405,44 +1073,21 @@
           {
             "tool": "edit_file",
             "input": {
-              "path": "desktop/OrionTV.Desktop.Core/HomeCategoryMatcher.cs",
-              "old_text": "namespace OrionTV.Desktop.Core;",
-              "new_text": "namespace OrionTV.Desktop.Core.VodCatalog;"
+              "path": "desktop/OrionTV.Desktop.App/PlaybackController.cs",
+              "old_text": "/// <summary>\u64ad\u653e\u72b6\u6001\uff08\u805a\u5408 LibVLC \u4e8b\u4ef6\uff0c\u4f9b UI \u663e\u793a\u52a0\u8f7d/\u7f13\u51b2/\u9519\u8bef/\u6682\u505c\u6001\uff09\u3002</summary>\npublic enum PlaybackState\n{\n    Idle,\n    Opening,\n    Buffering,\n    Playing,\n    Paused,\n    Ended,\n    Error,\n}\n\n",
+              "new_text": ""
             },
-            "result_chars": 58,
+            "result_chars": 56,
             "error": false
-          }
-        ]
-      },
-      {
-        "text": "Now CatalogService.cs (move `CatalogItem` to root) and AppleCms.cs (move `SearchResultSources` to root).",
-        "calls": [
+          },
           {
             "tool": "edit_file",
             "input": {
-              "path": "desktop/OrionTV.Desktop.Core/CatalogService.cs",
-              "old_text": "namespace OrionTV.Desktop.Core;\n\n/// <summary>\u9996\u9875/\u641c\u7d22/\u6536\u85cf/\u5386\u53f2\u7f51\u683c\u7edf\u4e00\u5c55\u793a\u9879\u3002</summary>\npublic sealed record CatalogItem(\n    string Id,\n    string Title,\n    string Poster,\n    string Source,\n    string SourceName,\n    string? Year = null,\n    string? Rate = null,\n    double? Progress = null,\n    int? EpisodeIndex = null,\n    int? TotalEpisodes = null,\n    double PlayTime = 0,\n    CatalogPlayabilityStatus PlayabilityStatus = CatalogPlayabilityStatus.Unknown,\n    int? PlayableSourceCount = null,\n    IReadOnlyList<SearchResult>? CandidateSources = null,\n    IReadOnlyList<SearchResult>? PlayableSources = null);\n\n/// <summary>",
-              "new_text": "namespace OrionTV.Desktop.Core.VodCatalog;\n\n/// <summary>"
+              "path": "desktop/OrionTV.Desktop.App/LocalPlayback/MpvLocalEngine.cs",
+              "old_text": "using System.Windows.Threading;\n",
+              "new_text": "using System.Windows.Threading;\nusing OrionTV.Desktop.Core;\n"
             },
-            "result_chars": 53,
-            "error": false
-          },
-          {
-            "tool": "read_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/CatalogModels.cs",
-              "start_line": 1
-            },
-            "result_chars": 15430,
-            "error": false
-          },
-          {
-            "tool": "read_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/AppleCms.cs",
-              "start_line": 225
-            },
-            "result_chars": 16681,
+            "result_chars": 66,
             "error": false
           }
         ]
@@ -1451,571 +1096,191 @@
         "text": "",
         "calls": [
           {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/AppleCms.cs",
-              "old_text": "public static class SearchResultSources\n{\n    public static string KeyOf(SearchResult result) => KeyOf(result.Source, result.PlaybackSourceKey);\n\n    public static string KeyOf(string source, string? playbackSourceKey) =>\n        $\"{source}\\u001f{playbackSourceKey ?? \"\"}\";\n\n    public static string SelectionKeyOf(SearchResult result) =>\n        SelectionKeyOf(result.Source, result.Id, result.PlaybackSourceKey);\n\n    public static string SelectionKeyOf(string source, string id, string? playbackSourceKey) =>\n        $\"{source}\\u001f{id}\\u001f{playbackSourceKey ?? \"\"}\";\n\n    public static IReadOnlyList<SearchResult> Expand(SearchResult result)\n    {\n        if (result.PlaybackSources is not { Count: > 0 })\n        {\n            return [result];\n        }\n\n        return result.PlaybackSources\n            .Select(playbackSource => result with\n            {\n                Episodes = playbackSource.Episodes,\n                EpisodeLabels = playbackSource.EpisodeLabels,\n                SourceName = $\"{result.SourceName} \u00b7 {playbackSource.Name}\",\n                PlaybackSourceKey = playbackSource.Key,\n            })\n            .ToList();\n    }\n}\n\npublic static class AppleCmsMapper",
-              "new_text": "public static class AppleCmsMapper"
-            },
-            "result_chars": 47,
+            "tool": "build",
+            "input": {},
+            "result_chars": 16,
             "error": false
-          },
+          }
+        ]
+      },
+      {
+        "text": "",
+        "calls": [
           {
-            "tool": "edit_file",
+            "tool": "read_file",
             "input": {
-              "path": "desktop/OrionTV.Desktop.Core/AppleCms.cs",
-              "old_text": "namespace OrionTV.Desktop.Core;",
-              "new_text": "namespace OrionTV.Desktop.Core.VodCatalog;"
+              "path": "desktop/OrionTV.Desktop.App/PlayerKeyboardHook.cs",
+              "start_line": 1
             },
-            "result_chars": 47,
+            "result_chars": 5898,
             "error": false
-          },
+          }
+        ]
+      },
+      {
+        "text": "Now write the moved files.",
+        "calls": [
           {
             "tool": "write_file",
             "input": {
-              "path": "desktop/OrionTV.Desktop.Core/SearchResultSources.cs",
-              "content": "namespace OrionTV.Desktop.Core;\n\npublic static class SearchResultSources\n{\n    public static string KeyOf(SearchResult result) => KeyOf(result.Source, result.PlaybackSourceKey);\n\n    public static string KeyOf(string source, string? playbackSourceKey) =>\n        $\"{source}\\u001f{playbackSourceKey ?? \"\"}\";\n\n    public static string SelectionKeyOf(SearchResult result) =>\n        SelectionKeyOf(result.Source, result.Id, result.PlaybackSourceKey);\n\n    public static string SelectionKeyOf(string source, string id, string? playbackSourceKey) =>\n        $\"{source}\\u001f{id}\\u001f{playbackSourceKey ?? \"\"}\";\n\n    public static IReadOnlyList<SearchResult> Expand(SearchResult result)\n    {\n        if (result.PlaybackSources is not { Count: > 0 })\n        {\n            return [result];\n        }\n\n        return result.PlaybackSources\n            .Select(playbackSource => result with\n            {\n                Episodes = playbackSource.Episodes,\n                EpisodeLabels = playbackSource.EpisodeLabels,\n                SourceName = $\"{result.SourceName} \u00b7 {playbackSource.Name}\",\n                PlaybackSourceKey = playbackSource.Key,\n            })\n            .ToList();\n    }\n}\n"
-            },
-            "result_chars": 57,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/CatalogModels.cs",
-              "old_text": "public enum CatalogPlayabilityStatus\n{\n    Unknown,\n    Checking,\n    Available,\n    Playable,\n    Unavailable,\n}\n",
-              "new_text": "public enum CatalogPlayabilityStatus\n{\n    Unknown,\n    Checking,\n    Available,\n    Playable,\n    Unavailable,\n}\n\n/// <summary>\u9996\u9875/\u641c\u7d22/\u6536\u85cf/\u5386\u53f2\u7f51\u683c\u7edf\u4e00\u5c55\u793a\u9879\u3002</summary>\npublic sealed record CatalogItem(\n    string Id,\n    string Title,\n    string Poster,\n    string Source,\n    string SourceName,\n    string? Year = null,\n    string? Rate = null,\n    double? Progress = null,\n    int? EpisodeIndex = null,\n    int? TotalEpisodes = null,\n    double PlayTime = 0,\n    CatalogPlayabilityStatus PlayabilityStatus = CatalogPlayabilityStatus.Unknown,\n    int? PlayableSourceCount = null,\n    IReadOnlyList<SearchResult>? CandidateSources = null,\n    IReadOnlyList<SearchResult>? PlayableSources = null);\n"
-            },
-            "result_chars": 52,
-            "error": false
-          },
-          {
-            "tool": "build",
-            "input": {},
-            "result_chars": 7406,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "^using OrionTV",
-              "path": "desktop/OrionTV.Desktop.App"
-            },
-            "result_chars": 3357,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/AppServices.cs",
-              "old_text": "using OrionTV.Desktop.Core;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.Storage;\nusing OrionTV.Desktop.Core.StreamHealth;\nusing OrionTV.Desktop.Core.VodCatalog;"
-            },
-            "result_chars": 49,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/LiveChannelViewModel.cs",
-              "old_text": "using OrionTV.Desktop.Core;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.StreamHealth;"
-            },
-            "result_chars": 58,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/LiveTranslation/ChatLiveTranslationClient.cs",
-              "old_text": "using OrionTV.Desktop.Core;",
-              "new_text": "using OrionTV.Desktop.Core.Translation;"
-            },
-            "result_chars": 79,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/LiveTranslation/DeepgramChatLiveTranslationClient.cs",
-              "old_text": "using OrionTV.Desktop.Core;",
-              "new_text": "using OrionTV.Desktop.Core.Translation;"
-            },
-            "result_chars": 87,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/LiveTranslation/DoubaoAstTranslateClient.cs",
-              "old_text": "using OrionTV.Desktop.Core;",
-              "new_text": "using OrionTV.Desktop.Core.Translation;"
-            },
-            "result_chars": 78,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/LiveTranslation/GeminiLiveTranslateClient.cs",
-              "old_text": "using OrionTV.Desktop.Core;",
-              "new_text": "using OrionTV.Desktop.Core.Translation;"
-            },
-            "result_chars": 79,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/LiveTranslation/RealtimeTranslationClient.cs",
-              "old_text": "using OrionTV.Desktop.Core;",
-              "new_text": "using OrionTV.Desktop.Core.Translation;"
-            },
-            "result_chars": 79,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/LocalCachePlaybackCatalog.cs",
-              "old_text": "using OrionTV.Desktop.Core;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.Storage;"
-            },
-            "result_chars": 63,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/VodSourceHealthProbe.cs",
-              "old_text": "using OrionTV.Desktop.Core;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.StreamHealth;"
-            },
-            "result_chars": 58,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/Views/LiveView.xaml.cs",
-              "old_text": "using OrionTV.Desktop.Core;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.StreamHealth;\nusing OrionTV.Desktop.Core.Translation;"
-            },
-            "result_chars": 57,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/Views/LocalVideoView.xaml.cs",
-              "old_text": "using OrionTV.Desktop.Core;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.Storage;"
-            },
-            "result_chars": 63,
-            "error": false
-          },
-          {
-            "tool": "build",
-            "input": {},
-            "result_chars": 6707,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/LiveTranslation/LibVlcAudioTap.cs",
-              "old_text": "using OrionTV.Desktop.Core;",
-              "new_text": "using OrionTV.Desktop.Core.Translation;"
-            },
-            "result_chars": 68,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/LiveTranslation/LiveTranslationController.cs",
-              "old_text": "using OrionTV.Desktop.Core;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.Translation;"
-            },
-            "result_chars": 79,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/Views/SettingsView.xaml.cs",
-              "old_text": "using OrionTV.Desktop.Core;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.Translation;"
+              "path": "desktop/OrionTV.Desktop.App/Views/PlayerKeyboardHook.cs",
+              "content": "using System.Runtime.InteropServices;\nusing System.Windows;\nusing System.Windows.Input;\nusing System.Windows.Interop;\n\nnamespace OrionTV.Desktop.App.Views;\n\n/// <summary>\n/// Captures player shortcuts even when keyboard focus belongs to an embedded native video HWND\n/// (LibVLC or the out-of-process mpv child window).\n/// </summary>\ninternal sealed class PlayerKeyboardHook : IDisposable\n{\n    private const int WhKeyboardLl = 13;\n    private const int WmKeyDown = 0x0100;\n    private const int GaRoot = 2;\n    private const int GaRootOwner = 3;\n    private const int VkShift = 0x10;\n    private const int VkControl = 0x11;\n    private const int VkMenu = 0x12;\n    private const int VkLWin = 0x5B;\n    private const int VkRWin = 0x5C;\n\n    private readonly IntPtr _ownerHandle;\n    private readonly Func<Key, ModifierKeys, bool> _handler;\n    private readonly HookProc _hookProc;\n    private IntPtr _hookHandle;\n\n    private PlayerKeyboardHook(IntPtr ownerHandle, Func<Key, ModifierKeys, bool> handler)\n    {\n        _ownerHandle = ownerHandle;\n        _handler = handler;\n        _hookProc = HookCallback;\n        _hookHandle = SetWindowsHookEx(WhKeyboardLl, _hookProc, GetModuleHandle(null), 0);\n    }\n\n    internal static PlayerKeyboardHook? TryCreate(\n        Window owner,\n        Func<Key, ModifierKeys, bool> handler)\n    {\n        var ownerHandle = new WindowInteropHelper(owner).EnsureHandle();\n        if (ownerHandle == IntPtr.Zero)\n        {\n            return null;\n        }\n\n        var hook = new PlayerKeyboardHook(ownerHandle, handler);\n        if (hook._hookHandle != IntPtr.Zero)\n        {\n            return hook;\n        }\n\n        hook.Dispose();\n        return null;\n    }\n\n    private IntPtr HookCallback(int code, IntPtr message, IntPtr data)\n    {\n        if (code >= 0\n            && message.ToInt32() == WmKeyDown\n            && IsOwnerForeground())\n        {\n            var keyboard = Marshal.PtrToStructure<KbdLlHookStruct>(data);\n            var key = KeyInterop.KeyFromVirtualKey((int)keyboard.VirtualKey);\n            try\n            {\n                if (_handler(key, ReadModifiers()))\n                {\n                    return new IntPtr(1);\n                }\n            }\n            catch\n            {\n                // A shortcut failure must never break the process-wide keyboard hook chain.\n            }\n        }\n\n        return CallNextHookEx(_hookHandle, code, message, data);\n    }\n\n    private bool IsOwnerForeground()\n    {\n        var foreground = GetForegroundWindow();\n        if (foreground == IntPtr.Zero)\n        {\n            return false;\n        }\n\n        return GetAncestor(foreground, GaRoot) == _ownerHandle\n            || GetAncestor(foreground, GaRootOwner) == _ownerHandle;\n    }\n\n    private static ModifierKeys ReadModifiers()\n    {\n        var modifiers = ModifierKeys.None;\n        if (IsKeyDown(VkShift)) modifiers |= ModifierKeys.Shift;\n        if (IsKeyDown(VkControl)) modifiers |= ModifierKeys.Control;\n        if (IsKeyDown(VkMenu)) modifiers |= ModifierKeys.Alt;\n        if (IsKeyDown(VkLWin) || IsKeyDown(VkRWin)) modifiers |= ModifierKeys.Windows;\n        return modifiers;\n    }\n\n    private static bool IsKeyDown(int virtualKey) => (GetAsyncKeyState(virtualKey) & 0x8000) != 0;\n\n    public void Dispose()\n    {\n        var handle = Interlocked.Exchange(ref _hookHandle, IntPtr.Zero);\n        if (handle != IntPtr.Zero)\n        {\n            _ = UnhookWindowsHookEx(handle);\n        }\n    }\n\n    [StructLayout(LayoutKind.Sequential)]\n    private readonly struct KbdLlHookStruct\n    {\n        internal readonly uint VirtualKey;\n        internal readonly uint ScanCode;\n        internal readonly uint Flags;\n        internal readonly uint Time;\n        internal readonly UIntPtr ExtraInfo;\n    }\n\n    private delegate IntPtr HookProc(int code, IntPtr message, IntPtr data);\n\n    [DllImport(\"user32.dll\", SetLastError = true)]\n    private static extern IntPtr SetWindowsHookEx(\n        int hookId,\n        HookProc hookProc,\n        IntPtr moduleHandle,\n        uint threadId);\n\n    [DllImport(\"user32.dll\", SetLastError = true)]\n    [return: MarshalAs(UnmanagedType.Bool)]\n    private static extern bool UnhookWindowsHookEx(IntPtr hookHandle);\n\n    [DllImport(\"user32.dll\")]\n    private static extern IntPtr CallNextHookEx(\n        IntPtr hookHandle,\n        int code,\n        IntPtr message,\n        IntPtr data);\n\n    [DllImport(\"user32.dll\")]\n    private static extern IntPtr GetForegroundWindow();\n\n    [DllImport(\"user32.dll\")]\n    private static extern IntPtr GetAncestor(IntPtr window, int flags);\n\n    [DllImport(\"user32.dll\")]\n    private static extern short GetAsyncKeyState(int virtualKey);\n\n    [DllImport(\"kernel32.dll\", CharSet = CharSet.Unicode)]\n    private static extern IntPtr GetModuleHandle(string? moduleName);\n}\n"
             },
             "result_chars": 61,
             "error": false
           },
           {
-            "tool": "edit_file",
+            "tool": "delete_file",
             "input": {
-              "path": "desktop/OrionTV.Desktop.App/Views/HomeView.xaml.cs",
-              "old_text": "using OrionTV.Desktop.Core;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.Storage;"
+              "path": "desktop/OrionTV.Desktop.App/PlayerKeyboardHook.cs"
             },
             "result_chars": 57,
             "error": false
           },
           {
-            "tool": "build",
-            "input": {},
-            "result_chars": 226,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "edit_file",
+            "tool": "write_file",
             "input": {
-              "path": "desktop/OrionTV.Desktop.App/LiveTranslation/LibVlcAudioTap.cs",
-              "old_text": "using OrionTV.Desktop.Core.Translation;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.Translation;"
-            },
-            "result_chars": 68,
-            "error": false
-          },
-          {
-            "tool": "build",
-            "input": {},
-            "result_chars": 2542,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "\\b(StubHandler|RecordingHandler|FlvResponseHandler|HtmlResponseHandler|MisleadingHtmlResponseHandler|EncryptedHlsHandler|HtmlSegmentHandler|VariantRecordingHandler|TestStringStore|StubHttpMessageHandler|InlineProgress|BlockingFirstProgress|FakeHlsServer|StubDecodeProbe|WpfNavigationCollection)\\b",
-              "path": "desktop/OrionTV.Desktop.Tests"
-            },
-            "result_chars": 7351,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "(App\\.|AppServices|class \\w+)",
-              "path": "desktop/OrionTV.Desktop.Tests/DesktopSettingsTests.cs"
-            },
-            "result_chars": 653,
-            "error": false
-          },
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "^(public |internal )?(sealed )?class \\w+",
-              "path": "desktop/OrionTV.Desktop.Tests"
-            },
-            "result_chars": 2669,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/AppleCmsServiceTests.cs",
-              "old_text": "using OrionTV.Desktop.Core;\nusing System.Net;\n\nnamespace OrionTV.Desktop.Tests;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.VodCatalog;\nusing System.Net;\n\nnamespace OrionTV.Desktop.Tests.CoreTests;"
-            },
-            "result_chars": 60,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/ChannelHealthScoringTests.cs",
-              "old_text": "using OrionTV.Desktop.Core;\n\nnamespace OrionTV.Desktop.Tests;",
-              "new_text": "using OrionTV.Desktop.Core.StreamHealth;\n\nnamespace OrionTV.Desktop.Tests.CoreTests;"
-            },
-            "result_chars": 65,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/DesktopSettingsTests.cs",
-              "old_text": "using OrionTV.Desktop.Core;\n\nnamespace OrionTV.Desktop.Tests;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.Storage;\n\nnamespace OrionTV.Desktop.Tests.CoreTests;"
-            },
-            "result_chars": 60,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/ExtraVideoSourcesTests.cs",
-              "old_text": "namespace OrionTV.Desktop.Tests;",
-              "new_text": "namespace OrionTV.Desktop.Tests.CoreTests;"
-            },
-            "result_chars": 62,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/HlsAdSkipTests.cs",
-              "old_text": "namespace OrionTV.Desktop.Tests;",
-              "new_text": "namespace OrionTV.Desktop.Tests.CoreTests;"
-            },
-            "result_chars": 54,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/HomeCategoryMatcherTests.cs",
-              "old_text": "using OrionTV.Desktop.Core;\n\nnamespace OrionTV.Desktop.Tests;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.VodCatalog;\n\nnamespace OrionTV.Desktop.Tests.CoreTests;"
-            },
-            "result_chars": 64,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/LocalMediaLibraryTests.cs",
-              "old_text": "using OrionTV.Desktop.Core;\n\nnamespace OrionTV.Desktop.Tests;",
-              "new_text": "using OrionTV.Desktop.Core.Storage;\n\nnamespace OrionTV.Desktop.Tests.CoreTests;"
-            },
-            "result_chars": 62,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/M3uParserTests.cs",
-              "old_text": "namespace OrionTV.Desktop.Tests;",
-              "new_text": "namespace OrionTV.Desktop.Tests.CoreTests;"
-            },
-            "result_chars": 54,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/PlayRecordHistoryTests.cs",
-              "old_text": "using OrionTV.Desktop.Core;\n\nnamespace OrionTV.Desktop.Tests;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.Storage;\n\nnamespace OrionTV.Desktop.Tests.CoreTests;"
-            },
-            "result_chars": 62,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/RealtimeTranslationProtocolTests.cs",
-              "old_text": "using OrionTV.Desktop.Core;\n\nnamespace OrionTV.Desktop.Tests;",
-              "new_text": "using OrionTV.Desktop.Core.Translation;\n\nnamespace OrionTV.Desktop.Tests.CoreTests;"
-            },
-            "result_chars": 72,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/SubscriptionParserTests.cs",
-              "old_text": "namespace OrionTV.Desktop.Tests;",
-              "new_text": "namespace OrionTV.Desktop.Tests.CoreTests;"
-            },
-            "result_chars": 63,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/VodProtocolTests.cs",
-              "old_text": "using OrionTV.Desktop.Core;\n\nnamespace OrionTV.Desktop.Tests;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.VodCatalog;\n\nnamespace OrionTV.Desktop.Tests.CoreTests;"
+              "path": "desktop/OrionTV.Desktop.App/Views/OsdController.cs",
+              "content": "using System.Windows;\nusing System.Windows.Input;\nusing System.Windows.Media.Animation;\nusing System.Windows.Threading;\n\nnamespace OrionTV.Desktop.App.Views;\n\n/// <summary>\n/// \u64ad\u653e\u5668 OSD \u81ea\u52a8\u9690\u85cf\uff1a\u9f20\u6807\u79fb\u52a8\u65f6\u663e\u793a\u63a7\u5236\u5c42\u5e76\u91cd\u7f6e\u8ba1\u65f6\uff0c\u9759\u6b62\u6570\u79d2\u540e\u6de1\u51fa\u5e76\u9690\u85cf\u5149\u6807\uff1b\n/// \u901a\u8fc7 <see cref=\"Pin\"/> \u5728\u4fa7\u680f/\u9891\u9053\u5217\u8868\u5c55\u5f00\u6216\u9f20\u6807\u60ac\u505c\u63a7\u5236\u680f\u65f6\u9501\u5b9a\u663e\u793a\u3002\n/// </summary>\npublic sealed class OsdController\n{\n    private static readonly Duration FadeDuration = new(TimeSpan.FromMilliseconds(180));\n\n    private readonly FrameworkElement _host;\n    private readonly UIElement[] _layers;\n    private readonly DispatcherTimer _timer;\n    private bool _pinned;\n    private bool _visible = true;\n\n    public OsdController(FrameworkElement host, params UIElement[] layers)\n    {\n        _host = host;\n        _layers = layers;\n        _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };\n        _timer.Tick += (_, _) =>\n        {\n            _timer.Stop();\n            if (!_pinned)\n            {\n                Hide();\n            }\n        };\n\n        _host.MouseMove += (_, _) => Show();\n        _host.MouseLeave += (_, _) =>\n        {\n            if (!_pinned)\n            {\n                Hide();\n            }\n        };\n    }\n\n    /// <summary>\u9501\u5b9a/\u89e3\u9501\u663e\u793a\uff08\u5982\u4fa7\u680f\u6253\u5f00\u3001\u9f20\u6807\u60ac\u505c\u63a7\u5236\u680f\u65f6\u9501\u5b9a\uff09\u3002</summary>\n    public void Pin(bool pinned)\n    {\n        _pinned = pinned;\n        if (pinned)\n        {\n            Show();\n        }\n        else\n        {\n            RestartTimer();\n        }\n    }\n\n    public void Show()\n    {\n        if (!_visible)\n        {\n            _visible = true;\n            foreach (var layer in _layers)\n            {\n                Fade(layer, 1);\n            }\n        }\n\n        _host.Cursor = Cursors.Arrow;\n        RestartTimer();\n    }\n\n    public void Hide()\n    {\n        if (!_visible)\n        {\n            return;\n        }\n\n        _visible = false;\n        foreach (var layer in _layers)\n        {\n            Fade(layer, 0);\n        }\n\n        _host.Cursor = Cursors.None;\n    }\n\n    private void RestartTimer()\n    {\n        _timer.Stop();\n        if (!_pinned)\n        {\n            _timer.Start();\n        }\n    }\n\n    private static void Fade(UIElement layer, double to)\n    {\n        layer.IsHitTestVisible = to > 0;\n        layer.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(to, FadeDuration));\n    }\n}\n"
             },
             "result_chars": 56,
             "error": false
           },
           {
-            "tool": "edit_file",
+            "tool": "delete_file",
             "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/AiCliLauncherTests.cs",
-              "old_text": "using OrionTV.Desktop.App;\n\nnamespace OrionTV.Desktop.Tests;",
-              "new_text": "using OrionTV.Desktop.App.AiImport;\n\nnamespace OrionTV.Desktop.Tests.AppTests;"
+              "path": "desktop/OrionTV.Desktop.App/OsdController.cs"
+            },
+            "result_chars": 52,
+            "error": false
+          }
+        ]
+      },
+      {
+        "text": "",
+        "calls": [
+          {
+            "tool": "write_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/Views/LiveChannelViewModel.cs",
+              "content": "using System.ComponentModel;\nusing System.Runtime.CompilerServices;\nusing System.Windows.Media;\nusing OrionTV.Desktop.Core;\n\nnamespace OrionTV.Desktop.App.Views;\n\n/// <summary>\n/// \u9891\u9053\u5217\u8868\u9879\u89c6\u56fe\u6a21\u578b\uff1a\u5305\u88f9\u4e0d\u53ef\u53d8\u7684 <see cref=\"LiveChannel\"/> \u8bb0\u5f55\uff0c\n/// \u989d\u5916\u627f\u8f7d\u53ef\u53d8\u7684\u6d4b\u901f\u72b6\u6001\uff08\u5fbd\u6807\u989c\u8272\u3001\u5ef6\u8fdf/\u901f\u7387\u6807\u7b7e\uff09\uff0c\u4f9b ListBox \u7684 ItemTemplate \u7ed1\u5b9a\u3002\n/// </summary>\npublic sealed class LiveChannelViewModel : INotifyPropertyChanged\n{\n    private static readonly Brush UnknownBrush = Frozen(\"#5A5F66\");\n    private static readonly Brush GoodBrush = Frozen(\"#00A862\");\n    private static readonly Brush FairBrush = Frozen(\"#E6A700\");\n    private static readonly Brush BadBrush = Frozen(\"#E5484D\");\n\n    private ChannelHealthResult _health = new(ChannelHealth.Unknown, 0, string.Empty);\n    private bool _isProbing;\n\n    public LiveChannelViewModel(string key, LiveChannel channel)\n    {\n        Key = key;\n        Channel = channel;\n    }\n\n    /// <summary>\u6279\u91cf\u63a2\u6d4b\u65f6\u7528\u4e8e\u56de\u586b\u7ed3\u679c\u7684\u7a33\u5b9a\u952e\uff08\u4e0e\u9891\u9053\u5728\u5217\u8868\u4e2d\u7684\u4f4d\u7f6e\u4e00\u4e00\u5bf9\u5e94\uff09\u3002</summary>\n    public string Key { get; }\n\n    public LiveChannel Channel { get; }\n\n    public string Name => Channel.Name;\n\n    public string Url => Channel.Url;\n\n    public ChannelHealthResult Health\n    {\n        get => _health;\n        set\n        {\n            _health = value;\n            IsProbing = false;\n            OnPropertyChanged(nameof(Health));\n            OnPropertyChanged(nameof(BadgeBrush));\n            OnPropertyChanged(nameof(MetricLabel));\n            OnPropertyChanged(nameof(DetailTooltip));\n            OnPropertyChanged(nameof(MetricTooltip));\n        }\n    }\n\n    /// <summary>\u8be5\u9891\u9053\u6b63\u5728\u63a2\u6d4b\u4e2d\uff08\u7528\u4e8e\u663e\u793a\u7b49\u5f85\u6001\uff09\u3002</summary>\n    public bool IsProbing\n    {\n        get => _isProbing;\n        set\n        {\n            if (_isProbing == value)\n            {\n                return;\n            }\n\n            _isProbing = value;\n            OnPropertyChanged(nameof(IsProbing));\n            OnPropertyChanged(nameof(BadgeBrush));\n            OnPropertyChanged(nameof(MetricLabel));\n            OnPropertyChanged(nameof(MetricTooltip));\n        }\n    }\n\n    public Brush BadgeBrush => _isProbing\n        ? UnknownBrush\n        : _health.Health switch\n        {\n            ChannelHealth.Good => GoodBrush,\n            ChannelHealth.Fair => FairBrush,\n            ChannelHealth.Bad => BadBrush,\n            _ => UnknownBrush,\n        };\n\n    public string? DetailTooltip => string.IsNullOrEmpty(_health.Detail) ? Name : $\"{Name} \u00b7 {_health.Detail}\";\n\n    public string MetricLabel => _isProbing ? \"\u6d4b\u901f\u4e2d\" : ChannelHealthDisplay.MetricsLabelOf(_health);\n\n    public string MetricTooltip => $\"{Name} \u00b7 {ChannelHealthDisplay.MetricsLabelOf(_health)}\";\n\n    public event PropertyChangedEventHandler? PropertyChanged;\n\n    private void OnPropertyChanged([CallerMemberName] string? name = null) =>\n        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));\n\n    private static Brush Frozen(string hex)\n    {\n        var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));\n        brush.Freeze();\n        return brush;\n    }\n}\n"
+            },
+            "result_chars": 63,
+            "error": false
+          },
+          {
+            "tool": "delete_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/LiveChannelViewModel.cs"
+            },
+            "result_chars": 59,
+            "error": false
+          },
+          {
+            "tool": "write_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/Views/VodCacheLookup.cs",
+              "content": "namespace OrionTV.Desktop.App.Views;\n\ninternal sealed class VodCacheLookup\n{\n    private readonly IReadOnlyDictionary<string, IReadOnlyList<VodCacheEntry>> _entriesByTitle;\n\n    private VodCacheLookup(IReadOnlyDictionary<string, IReadOnlyList<VodCacheEntry>> entriesByTitle)\n    {\n        _entriesByTitle = entriesByTitle;\n    }\n\n    public static VodCacheLookup Empty { get; } = new(\n        new Dictionary<string, IReadOnlyList<VodCacheEntry>>(StringComparer.OrdinalIgnoreCase));\n\n    public static VodCacheLookup FromEntries(IEnumerable<VodCacheEntry> entries)\n    {\n        var byTitle = entries\n            .Where(entry => entry.IsComplete && !string.IsNullOrWhiteSpace(entry.PlaylistPath))\n            .GroupBy(entry => entry.Title.Trim(), StringComparer.OrdinalIgnoreCase)\n            .ToDictionary(\n                group => group.Key,\n                group => (IReadOnlyList<VodCacheEntry>)group\n                    .OrderByDescending(entry => entry.CreatedAt)\n                    .ToList(),\n                StringComparer.OrdinalIgnoreCase);\n        return new VodCacheLookup(byTitle);\n    }\n\n    public VodCacheEntry? FindCompleted(string title, string sourceUrl)\n    {\n        if (string.IsNullOrWhiteSpace(title)\n            || !_entriesByTitle.TryGetValue(title.Trim(), out var entries))\n        {\n            return null;\n        }\n\n        return entries.FirstOrDefault(entry =>\n                !string.IsNullOrWhiteSpace(sourceUrl)\n                && string.Equals(entry.SourceUrl, sourceUrl, StringComparison.OrdinalIgnoreCase))\n            ?? entries.FirstOrDefault();\n    }\n}\n"
+            },
+            "result_chars": 57,
+            "error": false
+          },
+          {
+            "tool": "delete_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/VodCacheLookup.cs"
+            },
+            "result_chars": 53,
+            "error": false
+          }
+        ]
+      },
+      {
+        "text": "Now LocalCachePlaybackCatalog and AiSourceWatcher.",
+        "calls": [
+          {
+            "tool": "write_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/Views/LocalCachePlaybackCatalog.cs",
+              "content": "using System.IO;\nusing System.Security.Cryptography;\nusing System.Text;\nusing OrionTV.Desktop.Core;\n\nnamespace OrionTV.Desktop.App.Views;\n\ninternal sealed record LocalCachePlaybackGroup(\n    string Id,\n    string Title,\n    string Poster,\n    IReadOnlyList<string> Episodes,\n    IReadOnlyList<string> EpisodeLabels,\n    IReadOnlyDictionary<string, int> EntryIndexes,\n    DateTimeOffset SortTime)\n{\n    internal int FindEpisodeIndexByDirectory(string directory) =>\n        EntryIndexes.TryGetValue(directory, out var index) ? index : -1;\n\n    internal int FindEpisodeIndexByPath(string path)\n    {\n        var episode = LocalCachePlaybackCatalog.NormalizePlayableUri(path);\n        return string.IsNullOrWhiteSpace(episode)\n            ? -1\n            : Episodes.ToList().FindIndex(candidate =>\n                string.Equals(candidate, episode, StringComparison.OrdinalIgnoreCase));\n    }\n}\n\ninternal sealed record LocalCachePlaybackSelection(\n    LocalCachePlaybackGroup Group,\n    int EpisodeIndex)\n{\n    internal PlayParameter ToPlayParameter()\n    {\n        var source = new SearchResult(\n            Group.Id,\n            Group.Title,\n            Group.Poster,\n            Group.Episodes,\n            \"local\",\n            \"\u672c\u5730\",\n            \"\",\n            EpisodeLabels: Group.EpisodeLabels);\n        return new PlayParameter(\n            Group.Title,\n            \"local\",\n            \"\u672c\u5730\",\n            Group.Id,\n            Group.Episodes,\n            Math.Clamp(EpisodeIndex, 0, Group.Episodes.Count - 1),\n            0,\n            [source],\n            Group.Poster,\n            EpisodeLabels: Group.EpisodeLabels);\n    }\n}\n\ninternal static class LocalCachePlaybackCatalog\n{\n    internal static IReadOnlyList<LocalCachePlaybackGroup> Build(IEnumerable<VodCacheEntry> entries)\n    {\n        var parsed = entries\n            .Select(entry => new ParsedEntry(\n                entry,\n                LocalMediaNaming.Parse(entry.Title),\n                NormalizePlayableUri(entry.PlaylistPath)))\n            .Where(item => !string.IsNullOrWhiteSpace(item.Uri))\n            .ToList();\n\n        return parsed\n            .GroupBy(item =>\n                item.Name.EpisodeNumber is not null\n                    ? $\"series:{LocalMediaNaming.NormalizeTitle(item.Name.Title)}\"\n                    : $\"cache:{item.Entry.Directory}\",\n                StringComparer.OrdinalIgnoreCase)\n            .Select(group => BuildGroup(group.Key, group))\n            .OrderByDescending(group => group.SortTime)\n            .ToList();\n    }\n\n    internal static LocalCachePlaybackSelection? FindByDirectory(\n        IEnumerable<LocalCachePlaybackGroup> groups,\n        string directory)\n    {\n        foreach (var group in groups)\n        {\n            var index = group.FindEpisodeIndexByDirectory(directory);\n            if (index >= 0)\n            {\n                return new LocalCachePlaybackSelection(group, index);\n            }\n        }\n\n        return null;\n    }\n\n    internal static LocalCachePlaybackSelection? FindByEpisodePath(\n        IEnumerable<LocalCachePlaybackGroup> groups,\n        IEnumerable<string> paths)\n    {\n        foreach (var path in paths)\n        {\n            foreach (var group in groups)\n            {\n                var index = group.FindEpisodeIndexByPath(path);\n                if (index >= 0)\n                {\n                    return new LocalCachePlaybackSelection(group, index);\n                }\n            }\n        }\n\n        return null;\n    }\n\n    internal static LocalCachePlaybackGroup? FindByTitle(\n        IEnumerable<LocalCachePlaybackGroup> groups,\n        string title)\n    {\n        var parsedTitle = LocalMediaNaming.Parse(title).Title;\n        var normalizedTitle = LocalMediaNaming.NormalizeTitle(parsedTitle);\n        return groups.FirstOrDefault(group =>\n            LocalMediaNaming.NormalizeTitle(group.Title) == normalizedTitle);\n    }\n\n    internal static string NormalizePlayableUri(string path)\n    {\n        if (string.IsNullOrWhiteSpace(path))\n        {\n            return \"\";\n        }\n\n        try\n        {\n            if (Uri.TryCreate(path, UriKind.Absolute, out var uri) && uri.IsFile)\n            {\n                return File.Exists(uri.LocalPath) ? uri.AbsoluteUri : \"\";\n            }\n\n            var fullPath = Path.GetFullPath(path);\n            return File.Exists(fullPath) ? new Uri(fullPath).AbsoluteUri : \"\";\n        }\n        catch\n        {\n            return \"\";\n        }\n    }\n\n    private static LocalCachePlaybackGroup BuildGroup(\n        string key,\n        IEnumerable<ParsedEntry> entries)\n    {\n        var buckets = entries\n            .GroupBy(item =>\n                item.Name.EpisodeNumber?.ToString()\n                ?? item.Entry.Directory,\n                StringComparer.OrdinalIgnoreCase)\n            .Select(items =>\n            {\n                var all = items.ToList();\n                return new EpisodeBucket(\n                    all.OrderByDescending(item => item.Entry.CreatedAt).First(),\n                    all);\n            })\n            .OrderBy(bucket => bucket.Selected.Name.EpisodeNumber ?? int.MaxValue)\n            .ThenBy(bucket => bucket.Selected.Entry.CreatedAt)\n            .ToList();\n        var selected = buckets.Select(bucket => bucket.Selected).ToList();\n        var entryIndexes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);\n        for (var index = 0; index < buckets.Count; index++)\n        {\n            foreach (var item in buckets[index].Entries)\n            {\n                entryIndexes[item.Entry.Directory] = index;\n            }\n        }\n\n        var title = selected[0].Name.Title;\n        var poster = selected\n            .Select(item => item.Entry.Poster)\n            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))\n            ?? \"\";\n\n        return new LocalCachePlaybackGroup(\n            StableCacheId(key),\n            title,\n            poster,\n            selected.Select(item => item.Uri).ToList(),\n            selected.Select(item => item.Name.EpisodeNumber is { } number ? $\"\u7b2c{number}\u96c6\" : \"\").ToList(),\n            entryIndexes,\n            selected.Max(item => item.Entry.CreatedAt));\n    }\n\n    private static string StableCacheId(string value)\n    {\n        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(value));\n        return \"cache-\" + Convert.ToHexString(hash)[..16].ToLowerInvariant();\n    }\n\n    private sealed record ParsedEntry(\n        VodCacheEntry Entry,\n        LocalMediaName Name,\n        string Uri);\n\n    private sealed record EpisodeBucket(\n        ParsedEntry Selected,\n        IReadOnlyList<ParsedEntry> Entries);\n}\n"
+            },
+            "result_chars": 68,
+            "error": false
+          },
+          {
+            "tool": "delete_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/LocalCachePlaybackCatalog.cs"
+            },
+            "result_chars": 64,
+            "error": false
+          },
+          {
+            "tool": "write_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/Views/AiSourceWatcher.cs",
+              "content": "using System.IO;\nusing System.Windows.Threading;\nusing OrionTV.Desktop.Core;\n\nnamespace OrionTV.Desktop.App.Views;\n\n/// <summary>\n/// \u76d1\u89c6 AI \u5199\u5165\u7684 extra_sources.json / settings.json\uff0c\u9632\u6296\u540e\u901a\u77e5\u5e94\u7528\u91cd\u8f7d\u6e90\u3002\n/// </summary>\npublic sealed class AiSourceWatcher : IDisposable\n{\n    public enum ChangeKind\n    {\n        ExtraSources,\n        Settings,\n    }\n\n    private readonly Action<ChangeKind> _onChanged;\n    private readonly Dispatcher _dispatcher;\n    private readonly List<FileSystemWatcher> _watchers = [];\n    private DispatcherTimer? _debounce;\n    private ChangeKind _pendingKind = ChangeKind.ExtraSources;\n    private bool _disposed;\n\n    public AiSourceWatcher(Action<ChangeKind> onChanged, Dispatcher? dispatcher = null)\n    {\n        _onChanged = onChanged;\n        _dispatcher = dispatcher ?? Dispatcher.CurrentDispatcher;\n    }\n\n    public void Start()\n    {\n        ExtraVideoSourcesStore.EnsureFileExists();\n        DesktopPaths.EnsureDirectory();\n\n        DisposeWatchers();\n        WatchFile(ExtraVideoSourcesStore.FilePath, ChangeKind.ExtraSources);\n        WatchFile(DesktopPaths.SettingsFile, ChangeKind.Settings);\n    }\n\n    private void WatchFile(string path, ChangeKind kind)\n    {\n        var dir = Path.GetDirectoryName(path);\n        var file = Path.GetFileName(path);\n        if (string.IsNullOrWhiteSpace(dir) || string.IsNullOrWhiteSpace(file))\n        {\n            return;\n        }\n\n        Directory.CreateDirectory(dir);\n        var watcher = new FileSystemWatcher(dir, file)\n        {\n            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName,\n            EnableRaisingEvents = true,\n        };\n        watcher.Changed += (_, _) => ScheduleNotify(kind);\n        watcher.Created += (_, _) => ScheduleNotify(kind);\n        watcher.Renamed += (_, _) => ScheduleNotify(kind);\n        _watchers.Add(watcher);\n    }\n\n    private void ScheduleNotify(ChangeKind kind)\n    {\n        if (_disposed)\n        {\n            return;\n        }\n\n        _dispatcher.BeginInvoke(() =>\n        {\n            if (_disposed)\n            {\n                return;\n            }\n\n            _pendingKind = MergeKind(_pendingKind, kind);\n\n            _debounce ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };\n            _debounce.Stop();\n            _debounce.Tick -= Debounce_Tick;\n            _debounce.Tick += Debounce_Tick;\n            _debounce.Start();\n        });\n    }\n\n    private static ChangeKind MergeKind(ChangeKind current, ChangeKind incoming)\n    {\n        if (current == ChangeKind.Settings || incoming == ChangeKind.Settings)\n        {\n            return ChangeKind.Settings;\n        }\n\n        return ChangeKind.ExtraSources;\n    }\n\n    private void Debounce_Tick(object? sender, EventArgs e)\n    {\n        _debounce?.Stop();\n        if (_disposed)\n        {\n            return;\n        }\n\n        var kind = _pendingKind;\n        _pendingKind = ChangeKind.ExtraSources;\n        try\n        {\n            _onChanged(kind);\n        }\n        catch\n        {\n            // \u5408\u5e76\u5931\u8d25\u4e0d\u6253\u65ad UI\n        }\n    }\n\n    private void DisposeWatchers()\n    {\n        foreach (var watcher in _watchers)\n        {\n            watcher.EnableRaisingEvents = false;\n            watcher.Dispose();\n        }\n\n        _watchers.Clear();\n    }\n\n    public void Dispose()\n    {\n        if (_disposed)\n        {\n            return;\n        }\n\n        _disposed = true;\n        if (_debounce is not null)\n        {\n            _debounce.Stop();\n            _debounce.Tick -= Debounce_Tick;\n            _debounce = null;\n        }\n\n        DisposeWatchers();\n    }\n}\n"
             },
             "result_chars": 58,
             "error": false
           },
           {
+            "tool": "delete_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.App/AiSourceWatcher.cs"
+            },
+            "result_chars": 54,
+            "error": false
+          }
+        ]
+      },
+      {
+        "text": "Now update tests that use VodCacheLookup / LocalCachePlaybackCatalog.",
+        "calls": [
+          {
+            "tool": "read_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.Tests/VodCacheLookupTests.cs",
+              "start_line": 1
+            },
+            "result_chars": 2638,
+            "error": false
+          },
+          {
+            "tool": "read_file",
+            "input": {
+              "path": "desktop/OrionTV.Desktop.Tests/LocalCachePlaybackCatalogTests.cs",
+              "start_line": 1
+            },
+            "result_chars": 4046,
+            "error": false
+          }
+        ]
+      },
+      {
+        "text": "",
+        "calls": [
+          {
             "tool": "edit_file",
             "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/DesktopUpdateServiceTests.cs",
-              "old_text": "namespace OrionTV.Desktop.Tests;",
-              "new_text": "namespace OrionTV.Desktop.Tests.AppTests;"
+              "path": "desktop/OrionTV.Desktop.Tests/VodCacheLookupTests.cs",
+              "old_text": "using OrionTV.Desktop.App;\n",
+              "new_text": "using OrionTV.Desktop.App;\nusing OrionTV.Desktop.App.Views;\n"
             },
-            "result_chars": 65,
+            "result_chars": 59,
             "error": false
           },
           {
             "tool": "edit_file",
             "input": {
               "path": "desktop/OrionTV.Desktop.Tests/LocalCachePlaybackCatalogTests.cs",
-              "old_text": "using OrionTV.Desktop.App;\n\nnamespace OrionTV.Desktop.Tests;",
-              "new_text": "using OrionTV.Desktop.App;\nusing OrionTV.Desktop.App.Views;\n\nnamespace OrionTV.Desktop.Tests.AppTests;"
+              "old_text": "using OrionTV.Desktop.App;\n",
+              "new_text": "using OrionTV.Desktop.App;\nusing OrionTV.Desktop.App.Views;\n"
             },
             "result_chars": 70,
             "error": false
           },
           {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/MpvLocalEngineTests.cs",
-              "old_text": "namespace OrionTV.Desktop.Tests;",
-              "new_text": "namespace OrionTV.Desktop.Tests.AppTests;"
-            },
-            "result_chars": 59,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/PlaybackResumePolicyTests.cs",
-              "old_text": "namespace OrionTV.Desktop.Tests;",
-              "new_text": "namespace OrionTV.Desktop.Tests.AppTests;"
-            },
-            "result_chars": 65,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/PlayerNavigationSurfaceTests.cs",
-              "old_text": "namespace OrionTV.Desktop.Tests;",
-              "new_text": "namespace OrionTV.Desktop.Tests.AppTests;"
-            },
-            "result_chars": 68,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/PlayerShortcutTests.cs",
-              "old_text": "namespace OrionTV.Desktop.Tests;",
-              "new_text": "namespace OrionTV.Desktop.Tests.AppTests;"
-            },
-            "result_chars": 59,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/VodCacheLookupTests.cs",
-              "old_text": "using OrionTV.Desktop.App;\n\nnamespace OrionTV.Desktop.Tests;",
-              "new_text": "using OrionTV.Desktop.App;\nusing OrionTV.Desktop.App.Views;\n\nnamespace OrionTV.Desktop.Tests.AppTests;"
-            },
-            "result_chars": 59,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/VodCacheServiceTests.cs",
-              "old_text": "namespace OrionTV.Desktop.Tests;",
-              "new_text": "namespace OrionTV.Desktop.Tests.AppTests;"
-            },
-            "result_chars": 60,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/VodSourceHealthProbeTests.cs",
-              "old_text": "using OrionTV.Desktop.Core;\n\nnamespace OrionTV.Desktop.Tests;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.StreamHealth;\n\nnamespace OrionTV.Desktop.Tests.AppTests;"
-            },
-            "result_chars": 65,
-            "error": false
-          },
-          {
-            "tool": "build",
-            "input": {},
-            "result_chars": 2185,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/DesktopSettingsTests.cs",
-              "old_text": "using OrionTV.Desktop.Core.Storage;",
-              "new_text": "using OrionTV.Desktop.Core.Storage;\nusing OrionTV.Desktop.Core.Translation;"
-            },
-            "result_chars": 60,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/ChannelHealthScoringTests.cs",
-              "old_text": "using OrionTV.Desktop.Core.StreamHealth;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.StreamHealth;"
-            },
-            "result_chars": 65,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/LocalMediaLibraryTests.cs",
-              "old_text": "using OrionTV.Desktop.Core.Storage;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.Storage;"
-            },
-            "result_chars": 62,
-            "error": false
-          },
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Tests/PlaybackResumePolicyTests.cs",
-              "old_text": "using OrionTV.Desktop.Core;",
-              "new_text": "using OrionTV.Desktop.Core;\nusing OrionTV.Desktop.Core.Storage;"
-            },
-            "result_chars": 65,
-            "error": false
-          },
-          {
             "tool": "build",
             "input": {},
             "result_chars": 16,
@@ -2029,24 +1294,10 @@
           {
             "tool": "grep",
             "input": {
-              "pattern": "(GetType\\(|\"OrionTV|typeof\\(|pack://|MainWindow)",
-              "path": "desktop/OrionTV.Desktop.Tests"
+              "pattern": "OrionTV\\.Desktop\\.App\\.(Views|LocalPlayback|LiveTranslation|Controls)",
+              "path": "desktop/OrionTV.Desktop.App"
             },
-            "result_chars": 1403,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "read_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/Models.cs",
-              "start_line": 100
-            },
-            "result_chars": 2322,
+            "result_chars": 6400,
             "error": false
           }
         ]
@@ -2057,82 +1308,21 @@
           {
             "tool": "grep",
             "input": {
-              "pattern": "AppleCmsVodItem",
-              "path": "desktop"
+              "pattern": "VodSourceProbeSampler\\.|VodSourceProbeStatus\\.|static class VodSourceHealthDisplay|PlaybackController|DesktopUpdateService|VodCacheLog\\.|HlsAesDecryptMerger\\.",
+              "path": "desktop/OrionTV.Desktop.App"
             },
-            "result_chars": 3237,
+            "result_chars": 7741,
             "error": false
           }
         ]
       },
       {
-        "text": "Move `AppleCmsVodItem` into the VodCatalog namespace (it is the AppleCMS wire DTO used only by the clients).",
+        "text": "",
         "calls": [
-          {
-            "tool": "edit_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/Models.cs",
-              "old_text": "    string? Actor = null);\n\npublic sealed class AppleCmsVodItem\n{\n    [JsonPropertyName(\"vod_id\")]\n    public object? VodId { get; set; }\n\n    [JsonPropertyName(\"vod_name\")]\n    public string? VodName { get; set; }\n\n    [JsonPropertyName(\"vod_pic\")]\n    public string? VodPic { get; set; }\n\n    [JsonPropertyName(\"vod_play_url\")]\n    public string? VodPlayUrl { get; set; }\n\n    [JsonPropertyName(\"vod_play_from\")]\n    public string? VodPlayFrom { get; set; }\n\n    [JsonPropertyName(\"vod_year\")]\n    public string? VodYear { get; set; }\n\n    [JsonPropertyName(\"vod_blurb\")]\n    public string? VodBlurb { get; set; }\n\n    [JsonPropertyName(\"vod_content\")]\n    public string? VodContent { get; set; }\n\n    [JsonPropertyName(\"vod_remarks\")]\n    public string? VodRemarks { get; set; }\n\n    [JsonPropertyName(\"type_name\")]\n    public string? TypeName { get; set; }\n\n    [JsonPropertyName(\"type_id\")]\n    public object? TypeId { get; set; }\n\n    [JsonPropertyName(\"vod_class\")]\n    public string? VodClass { get; set; }\n\n    [JsonPropertyName(\"vod_area\")]\n    public string? VodArea { get; set; }\n\n    [JsonPropertyName(\"vod_actor\")]\n    public string? VodActor { get; set; }\n\n    [JsonPropertyName(\"vod_director\")]\n    public string? VodDirector { get; set; }\n}",
-              "new_text": "    string? Actor = null);"
-            },
-            "result_chars": 45,
-            "error": false
-          },
-          {
-            "tool": "write_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.Core/AppleCmsVodItem.cs",
-              "content": "using System.Text.Json.Serialization;\n\nnamespace OrionTV.Desktop.Core.VodCatalog;\n\npublic sealed class AppleCmsVodItem\n{\n    [JsonPropertyName(\"vod_id\")]\n    public object? VodId { get; set; }\n\n    [JsonPropertyName(\"vod_name\")]\n    public string? VodName { get; set; }\n\n    [JsonPropertyName(\"vod_pic\")]\n    public string? VodPic { get; set; }\n\n    [JsonPropertyName(\"vod_play_url\")]\n    public string? VodPlayUrl { get; set; }\n\n    [JsonPropertyName(\"vod_play_from\")]\n    public string? VodPlayFrom { get; set; }\n\n    [JsonPropertyName(\"vod_year\")]\n    public string? VodYear { get; set; }\n\n    [JsonPropertyName(\"vod_blurb\")]\n    public string? VodBlurb { get; set; }\n\n    [JsonPropertyName(\"vod_content\")]\n    public string? VodContent { get; set; }\n\n    [JsonPropertyName(\"vod_remarks\")]\n    public string? VodRemarks { get; set; }\n\n    [JsonPropertyName(\"type_name\")]\n    public string? TypeName { get; set; }\n\n    [JsonPropertyName(\"type_id\")]\n    public object? TypeId { get; set; }\n\n    [JsonPropertyName(\"vod_class\")]\n    public string? VodClass { get; set; }\n\n    [JsonPropertyName(\"vod_area\")]\n    public string? VodArea { get; set; }\n\n    [JsonPropertyName(\"vod_actor\")]\n    public string? VodActor { get; set; }\n\n    [JsonPropertyName(\"vod_director\")]\n    public string? VodDirector { get; set; }\n}\n"
-            },
-            "result_chars": 53,
-            "error": false
-          },
           {
             "tool": "build",
             "input": {},
             "result_chars": 16,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "(GeminiLiveTranslateProtocol|RollingSubtitleBuffer|OpenAiCredentialStore|DeepgramSttProtocol|DoubaoAstProtocol|_subtitle)",
-              "path": "desktop/OrionTV.Desktop.App/Views/LiveView.xaml.cs"
-            },
-            "result_chars": 1879,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "read_file",
-            "input": {
-              "path": "desktop/OrionTV.Desktop.App/Views/LiveView.xaml.cs",
-              "start_line": 545
-            },
-            "result_chars": 19734,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "^namespace OrionTV\\.Desktop\\.(Tests|App|Core);",
-              "path": "desktop"
-            },
-            "result_chars": 1707,
             "error": false
           }
         ]
@@ -2147,10 +1337,10 @@
       }
     ],
     "usage": {
-      "input_tokens": 90,
-      "output_tokens": 84106,
-      "cache_creation_input_tokens": 291532,
-      "cache_read_input_tokens": 7980257
+      "input_tokens": 60,
+      "output_tokens": 62903,
+      "cache_creation_input_tokens": 178202,
+      "cache_read_input_tokens": 3569899
     }
   }
 }

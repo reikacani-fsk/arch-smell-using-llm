@@ -1,187 +1,16 @@
-diff --git a/desktop/OrionTV.Desktop.App/AiCliLauncher.cs b/desktop/OrionTV.Desktop.App/AiCliLauncher.cs
-index ad610e9..4c87067 100644
---- a/desktop/OrionTV.Desktop.App/AiCliLauncher.cs
-+++ b/desktop/OrionTV.Desktop.App/AiCliLauncher.cs
-@@ -3,7 +3,7 @@ using System.IO;
- using System.Text;
- using OrionTV.Desktop.Core;
- 
--namespace OrionTV.Desktop.App;
-+namespace OrionTV.Desktop.App.AiImport;
- 
- public enum AiCliTool
- {
 diff --git a/desktop/OrionTV.Desktop.App/App.xaml b/desktop/OrionTV.Desktop.App/App.xaml
-index a053820..ed05c0b 100644
+index a053820..8546ab9 100644
 --- a/desktop/OrionTV.Desktop.App/App.xaml
 +++ b/desktop/OrionTV.Desktop.App/App.xaml
-@@ -1,7 +1,7 @@
- <Application x:Class="OrionTV.Desktop.App.App"
+@@ -2,7 +2,7 @@
               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
--             xmlns:local="clr-namespace:OrionTV.Desktop.App"
-+             xmlns:local="clr-namespace:OrionTV.Desktop.App.Views"
-              StartupUri="MainWindow.xaml">
+              xmlns:local="clr-namespace:OrionTV.Desktop.App"
+-             StartupUri="MainWindow.xaml">
++             StartupUri="Views/MainWindow.xaml">
      <Application.Resources>
          <!-- 深色主题配色：蓝灰面板 + 绿色强调 -->
-diff --git a/desktop/OrionTV.Desktop.App/AppServices.cs b/desktop/OrionTV.Desktop.App/AppServices.cs
-index ff0caab..08823fe 100644
---- a/desktop/OrionTV.Desktop.App/AppServices.cs
-+++ b/desktop/OrionTV.Desktop.App/AppServices.cs
-@@ -1,6 +1,9 @@
- using System.Net.Http;
- using LibVLCSharp.Shared;
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.Storage;
-+using OrionTV.Desktop.Core.StreamHealth;
-+using OrionTV.Desktop.Core.VodCatalog;
- 
- namespace OrionTV.Desktop.App;
- 
-diff --git a/desktop/OrionTV.Desktop.App/EmptyStringToVisibilityConverter.cs b/desktop/OrionTV.Desktop.App/EmptyStringToVisibilityConverter.cs
-index 1da5532..030e879 100644
---- a/desktop/OrionTV.Desktop.App/EmptyStringToVisibilityConverter.cs
-+++ b/desktop/OrionTV.Desktop.App/EmptyStringToVisibilityConverter.cs
-@@ -2,7 +2,7 @@ using System.Globalization;
- using System.Windows;
- using System.Windows.Data;
- 
--namespace OrionTV.Desktop.App;
-+namespace OrionTV.Desktop.App.Views;
- 
- /// <summary>空字符串 → Visible（用于 TextBox 水印占位）。</summary>
- public sealed class EmptyStringToVisibilityConverter : IValueConverter
-diff --git a/desktop/OrionTV.Desktop.App/ImageLoader.cs b/desktop/OrionTV.Desktop.App/ImageLoader.cs
-index 5c75551..a26067f 100644
---- a/desktop/OrionTV.Desktop.App/ImageLoader.cs
-+++ b/desktop/OrionTV.Desktop.App/ImageLoader.cs
-@@ -5,7 +5,7 @@ using System.Windows;
- using System.Windows.Controls;
- using System.Windows.Media.Imaging;
- 
--namespace OrionTV.Desktop.App;
-+namespace OrionTV.Desktop.App.Controls;
- 
- /// <summary>
- /// Image 的附加属性 ImageLoader.SourceUrl：异步下载远程图片并设为 Source。
-diff --git a/desktop/OrionTV.Desktop.App/LiveChannelViewModel.cs b/desktop/OrionTV.Desktop.App/LiveChannelViewModel.cs
-index 136c968..39d49f7 100644
---- a/desktop/OrionTV.Desktop.App/LiveChannelViewModel.cs
-+++ b/desktop/OrionTV.Desktop.App/LiveChannelViewModel.cs
-@@ -2,8 +2,9 @@ using System.ComponentModel;
- using System.Runtime.CompilerServices;
- using System.Windows.Media;
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.StreamHealth;
- 
--namespace OrionTV.Desktop.App;
-+namespace OrionTV.Desktop.App.Views;
- 
- /// <summary>
- /// 频道列表项视图模型：包裹不可变的 <see cref="LiveChannel"/> 记录，
-diff --git a/desktop/OrionTV.Desktop.App/LiveTranslation/ChatLiveTranslationClient.cs b/desktop/OrionTV.Desktop.App/LiveTranslation/ChatLiveTranslationClient.cs
-index f1da139..733bfa2 100644
---- a/desktop/OrionTV.Desktop.App/LiveTranslation/ChatLiveTranslationClient.cs
-+++ b/desktop/OrionTV.Desktop.App/LiveTranslation/ChatLiveTranslationClient.cs
-@@ -4,7 +4,7 @@ using System.Net.Http.Headers;
- using System.Text;
- using System.Text.Json;
- using System.Threading.Channels;
--using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.Translation;
- 
- namespace OrionTV.Desktop.App.LiveTranslation;
- 
-diff --git a/desktop/OrionTV.Desktop.App/LiveTranslation/DeepgramChatLiveTranslationClient.cs b/desktop/OrionTV.Desktop.App/LiveTranslation/DeepgramChatLiveTranslationClient.cs
-index bb8cbde..845c938 100644
---- a/desktop/OrionTV.Desktop.App/LiveTranslation/DeepgramChatLiveTranslationClient.cs
-+++ b/desktop/OrionTV.Desktop.App/LiveTranslation/DeepgramChatLiveTranslationClient.cs
-@@ -6,7 +6,7 @@ using System.Net.WebSockets;
- using System.Text;
- using System.Text.Json;
- using System.Threading.Channels;
--using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.Translation;
- 
- namespace OrionTV.Desktop.App.LiveTranslation;
- 
-diff --git a/desktop/OrionTV.Desktop.App/LiveTranslation/DoubaoAstTranslateClient.cs b/desktop/OrionTV.Desktop.App/LiveTranslation/DoubaoAstTranslateClient.cs
-index 30588a0..eb0c35a 100644
---- a/desktop/OrionTV.Desktop.App/LiveTranslation/DoubaoAstTranslateClient.cs
-+++ b/desktop/OrionTV.Desktop.App/LiveTranslation/DoubaoAstTranslateClient.cs
-@@ -2,7 +2,7 @@ using System.Buffers;
- using System.IO;
- using System.Net.WebSockets;
- using System.Threading.Channels;
--using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.Translation;
- 
- namespace OrionTV.Desktop.App.LiveTranslation;
- 
-diff --git a/desktop/OrionTV.Desktop.App/LiveTranslation/GeminiLiveTranslateClient.cs b/desktop/OrionTV.Desktop.App/LiveTranslation/GeminiLiveTranslateClient.cs
-index 8105878..ef36ba0 100644
---- a/desktop/OrionTV.Desktop.App/LiveTranslation/GeminiLiveTranslateClient.cs
-+++ b/desktop/OrionTV.Desktop.App/LiveTranslation/GeminiLiveTranslateClient.cs
-@@ -4,7 +4,7 @@ using System.Net.WebSockets;
- using System.Text;
- using System.Text.Json;
- using System.Threading.Channels;
--using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.Translation;
- 
- namespace OrionTV.Desktop.App.LiveTranslation;
- 
-diff --git a/desktop/OrionTV.Desktop.App/LiveTranslation/LibVlcAudioTap.cs b/desktop/OrionTV.Desktop.App/LiveTranslation/LibVlcAudioTap.cs
-index 529dbc8..2cd8466 100644
---- a/desktop/OrionTV.Desktop.App/LiveTranslation/LibVlcAudioTap.cs
-+++ b/desktop/OrionTV.Desktop.App/LiveTranslation/LibVlcAudioTap.cs
-@@ -2,6 +2,7 @@ using System.Buffers;
- using System.Runtime.InteropServices;
- using LibVLCSharp.Shared;
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.Translation;
- 
- namespace OrionTV.Desktop.App.LiveTranslation;
- 
-diff --git a/desktop/OrionTV.Desktop.App/LiveTranslation/LiveTranslationController.cs b/desktop/OrionTV.Desktop.App/LiveTranslation/LiveTranslationController.cs
-index b1f1055..f9726f0 100644
---- a/desktop/OrionTV.Desktop.App/LiveTranslation/LiveTranslationController.cs
-+++ b/desktop/OrionTV.Desktop.App/LiveTranslation/LiveTranslationController.cs
-@@ -1,5 +1,6 @@
- using System.IO;
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.Translation;
- 
- namespace OrionTV.Desktop.App.LiveTranslation;
- 
-diff --git a/desktop/OrionTV.Desktop.App/LiveTranslation/RealtimeTranslationClient.cs b/desktop/OrionTV.Desktop.App/LiveTranslation/RealtimeTranslationClient.cs
-index 3df3cfc..f25b4de 100644
---- a/desktop/OrionTV.Desktop.App/LiveTranslation/RealtimeTranslationClient.cs
-+++ b/desktop/OrionTV.Desktop.App/LiveTranslation/RealtimeTranslationClient.cs
-@@ -4,7 +4,7 @@ using System.Net.WebSockets;
- using System.Security.Cryptography;
- using System.Text;
- using System.Threading.Channels;
--using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.Translation;
- 
- namespace OrionTV.Desktop.App.LiveTranslation;
- 
-diff --git a/desktop/OrionTV.Desktop.App/LocalCachePlaybackCatalog.cs b/desktop/OrionTV.Desktop.App/LocalCachePlaybackCatalog.cs
-index f9515d7..70e6918 100644
---- a/desktop/OrionTV.Desktop.App/LocalCachePlaybackCatalog.cs
-+++ b/desktop/OrionTV.Desktop.App/LocalCachePlaybackCatalog.cs
-@@ -2,8 +2,9 @@ using System.IO;
- using System.Security.Cryptography;
- using System.Text;
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.Storage;
- 
--namespace OrionTV.Desktop.App;
-+namespace OrionTV.Desktop.App.Views;
- 
- internal sealed record LocalCachePlaybackGroup(
-     string Id,
+         <SolidColorBrush x:Key="AppBackgroundBrush" Color="#151718" />
 diff --git a/desktop/OrionTV.Desktop.App/LocalPlayback/MpvLocalEngine.cs b/desktop/OrionTV.Desktop.App/LocalPlayback/MpvLocalEngine.cs
 index 90e6e12..f116a98 100644
 --- a/desktop/OrionTV.Desktop.App/LocalPlayback/MpvLocalEngine.cs
@@ -194,44 +23,29 @@ index 90e6e12..f116a98 100644
  
  namespace OrionTV.Desktop.App.LocalPlayback;
  
-diff --git a/desktop/OrionTV.Desktop.App/MainWindow.xaml b/desktop/OrionTV.Desktop.App/MainWindow.xaml
-index eeaf129..b0ab818 100644
---- a/desktop/OrionTV.Desktop.App/MainWindow.xaml
-+++ b/desktop/OrionTV.Desktop.App/MainWindow.xaml
-@@ -1,4 +1,4 @@
--<Window x:Class="OrionTV.Desktop.App.MainWindow"
-+<Window x:Class="OrionTV.Desktop.App.Views.MainWindow"
-         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-diff --git a/desktop/OrionTV.Desktop.App/MainWindow.xaml.cs b/desktop/OrionTV.Desktop.App/MainWindow.xaml.cs
-index 0259fc5..6dcc46f 100644
---- a/desktop/OrionTV.Desktop.App/MainWindow.xaml.cs
-+++ b/desktop/OrionTV.Desktop.App/MainWindow.xaml.cs
-@@ -1,8 +1,8 @@
- using System.Windows;
- using System.Windows.Controls;
--using OrionTV.Desktop.App.Views;
-+using OrionTV.Desktop.App.AiImport;
+diff --git a/desktop/OrionTV.Desktop.App/Navigation.cs b/desktop/OrionTV.Desktop.App/Navigation.cs
+index 5c35418..9ff2730 100644
+--- a/desktop/OrionTV.Desktop.App/Navigation.cs
++++ b/desktop/OrionTV.Desktop.App/Navigation.cs
+@@ -29,18 +29,6 @@ public interface IAppHost
+     void SetFullscreen(bool enabled);
+ }
  
--namespace OrionTV.Desktop.App;
-+namespace OrionTV.Desktop.App.Views;
- 
- /// <summary>导航壳：左侧侧边栏 + 内容区，实现 <see cref="IAppHost"/>。</summary>
- public partial class MainWindow : Window, IAppHost
-diff --git a/desktop/OrionTV.Desktop.App/OsdController.cs b/desktop/OrionTV.Desktop.App/OsdController.cs
-index 609e2a3..0682f00 100644
---- a/desktop/OrionTV.Desktop.App/OsdController.cs
-+++ b/desktop/OrionTV.Desktop.App/OsdController.cs
-@@ -3,7 +3,7 @@ using System.Windows.Input;
- using System.Windows.Media.Animation;
- using System.Windows.Threading;
- 
--namespace OrionTV.Desktop.App;
-+namespace OrionTV.Desktop.App.Views;
- 
- /// <summary>
- /// 播放器 OSD 自动隐藏：鼠标移动时显示控制层并重置计时，静止数秒后淡出并隐藏光标；
+-/// <summary>页面可选实现：导航到该页时接收参数。</summary>
+-public interface INavigationAware
+-{
+-    void OnNavigatedTo(object? parameter);
+-}
+-
+-public interface INavigationVisibilityAware
+-{
+-    void OnShown();
+-    void OnHidden();
+-}
+-
+ public sealed record PlaybackResumeContext(
+     int EpisodeIndex,
+     double PositionMs,
 diff --git a/desktop/OrionTV.Desktop.App/PlaybackController.cs b/desktop/OrionTV.Desktop.App/PlaybackController.cs
 index 3d4d537..a3ac92a 100644
 --- a/desktop/OrionTV.Desktop.App/PlaybackController.cs
@@ -255,10 +69,126 @@ index 3d4d537..a3ac92a 100644
  /// <summary>
  /// 封装 LibVLC <see cref="MediaPlayer"/> 的稳定播放控制：
  /// - 切换媒体先 Stop、加锁串行化并按代次防抖，避免快速切台/换集导致的黑屏与崩溃；
-diff --git a/desktop/OrionTV.Desktop.App/PlayerKeyboardHook.cs b/desktop/OrionTV.Desktop.App/PlayerKeyboardHook.cs
+diff --git a/desktop/OrionTV.Desktop.App/AiSourceWatcher.cs b/desktop/OrionTV.Desktop.App/Views/AiSourceWatcher.cs
+similarity index 98%
+rename from desktop/OrionTV.Desktop.App/AiSourceWatcher.cs
+rename to desktop/OrionTV.Desktop.App/Views/AiSourceWatcher.cs
+index 2594182..fa690a6 100644
+--- a/desktop/OrionTV.Desktop.App/AiSourceWatcher.cs
++++ b/desktop/OrionTV.Desktop.App/Views/AiSourceWatcher.cs
+@@ -2,7 +2,7 @@ using System.IO;
+ using System.Windows.Threading;
+ using OrionTV.Desktop.Core;
+ 
+-namespace OrionTV.Desktop.App;
++namespace OrionTV.Desktop.App.Views;
+ 
+ /// <summary>
+ /// 监视 AI 写入的 extra_sources.json / settings.json，防抖后通知应用重载源。
+diff --git a/desktop/OrionTV.Desktop.App/LiveChannelViewModel.cs b/desktop/OrionTV.Desktop.App/Views/LiveChannelViewModel.cs
+similarity index 98%
+rename from desktop/OrionTV.Desktop.App/LiveChannelViewModel.cs
+rename to desktop/OrionTV.Desktop.App/Views/LiveChannelViewModel.cs
+index 136c968..abd6803 100644
+--- a/desktop/OrionTV.Desktop.App/LiveChannelViewModel.cs
++++ b/desktop/OrionTV.Desktop.App/Views/LiveChannelViewModel.cs
+@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
+ using System.Windows.Media;
+ using OrionTV.Desktop.Core;
+ 
+-namespace OrionTV.Desktop.App;
++namespace OrionTV.Desktop.App.Views;
+ 
+ /// <summary>
+ /// 频道列表项视图模型：包裹不可变的 <see cref="LiveChannel"/> 记录，
+diff --git a/desktop/OrionTV.Desktop.App/LocalCachePlaybackCatalog.cs b/desktop/OrionTV.Desktop.App/Views/LocalCachePlaybackCatalog.cs
+similarity index 99%
+rename from desktop/OrionTV.Desktop.App/LocalCachePlaybackCatalog.cs
+rename to desktop/OrionTV.Desktop.App/Views/LocalCachePlaybackCatalog.cs
+index f9515d7..0687193 100644
+--- a/desktop/OrionTV.Desktop.App/LocalCachePlaybackCatalog.cs
++++ b/desktop/OrionTV.Desktop.App/Views/LocalCachePlaybackCatalog.cs
+@@ -3,7 +3,7 @@ using System.Security.Cryptography;
+ using System.Text;
+ using OrionTV.Desktop.Core;
+ 
+-namespace OrionTV.Desktop.App;
++namespace OrionTV.Desktop.App.Views;
+ 
+ internal sealed record LocalCachePlaybackGroup(
+     string Id,
+diff --git a/desktop/OrionTV.Desktop.App/MainWindow.xaml b/desktop/OrionTV.Desktop.App/Views/MainWindow.xaml
+similarity index 98%
+rename from desktop/OrionTV.Desktop.App/MainWindow.xaml
+rename to desktop/OrionTV.Desktop.App/Views/MainWindow.xaml
+index eeaf129..b0ab818 100644
+--- a/desktop/OrionTV.Desktop.App/MainWindow.xaml
++++ b/desktop/OrionTV.Desktop.App/Views/MainWindow.xaml
+@@ -1,4 +1,4 @@
+-<Window x:Class="OrionTV.Desktop.App.MainWindow"
++<Window x:Class="OrionTV.Desktop.App.Views.MainWindow"
+         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+diff --git a/desktop/OrionTV.Desktop.App/MainWindow.xaml.cs b/desktop/OrionTV.Desktop.App/Views/MainWindow.xaml.cs
+similarity index 99%
+rename from desktop/OrionTV.Desktop.App/MainWindow.xaml.cs
+rename to desktop/OrionTV.Desktop.App/Views/MainWindow.xaml.cs
+index 0259fc5..42bd728 100644
+--- a/desktop/OrionTV.Desktop.App/MainWindow.xaml.cs
++++ b/desktop/OrionTV.Desktop.App/Views/MainWindow.xaml.cs
+@@ -1,8 +1,7 @@
+ using System.Windows;
+ using System.Windows.Controls;
+-using OrionTV.Desktop.App.Views;
+ 
+-namespace OrionTV.Desktop.App;
++namespace OrionTV.Desktop.App.Views;
+ 
+ /// <summary>导航壳：左侧侧边栏 + 内容区，实现 <see cref="IAppHost"/>。</summary>
+ public partial class MainWindow : Window, IAppHost
+diff --git a/desktop/OrionTV.Desktop.App/Views/NavigationContracts.cs b/desktop/OrionTV.Desktop.App/Views/NavigationContracts.cs
+new file mode 100644
+index 0000000..67a5610
+--- /dev/null
++++ b/desktop/OrionTV.Desktop.App/Views/NavigationContracts.cs
+@@ -0,0 +1,13 @@
++namespace OrionTV.Desktop.App.Views;
++
++/// <summary>页面可选实现：导航到该页时接收参数。</summary>
++public interface INavigationAware
++{
++    void OnNavigatedTo(object? parameter);
++}
++
++public interface INavigationVisibilityAware
++{
++    void OnShown();
++    void OnHidden();
++}
+diff --git a/desktop/OrionTV.Desktop.App/OsdController.cs b/desktop/OrionTV.Desktop.App/Views/OsdController.cs
+similarity index 98%
+rename from desktop/OrionTV.Desktop.App/OsdController.cs
+rename to desktop/OrionTV.Desktop.App/Views/OsdController.cs
+index 609e2a3..0682f00 100644
+--- a/desktop/OrionTV.Desktop.App/OsdController.cs
++++ b/desktop/OrionTV.Desktop.App/Views/OsdController.cs
+@@ -3,7 +3,7 @@ using System.Windows.Input;
+ using System.Windows.Media.Animation;
+ using System.Windows.Threading;
+ 
+-namespace OrionTV.Desktop.App;
++namespace OrionTV.Desktop.App.Views;
+ 
+ /// <summary>
+ /// 播放器 OSD 自动隐藏：鼠标移动时显示控制层并重置计时，静止数秒后淡出并隐藏光标；
+diff --git a/desktop/OrionTV.Desktop.App/PlayerKeyboardHook.cs b/desktop/OrionTV.Desktop.App/Views/PlayerKeyboardHook.cs
+similarity index 99%
+rename from desktop/OrionTV.Desktop.App/PlayerKeyboardHook.cs
+rename to desktop/OrionTV.Desktop.App/Views/PlayerKeyboardHook.cs
 index 2620ae9..8a0624c 100644
 --- a/desktop/OrionTV.Desktop.App/PlayerKeyboardHook.cs
-+++ b/desktop/OrionTV.Desktop.App/PlayerKeyboardHook.cs
++++ b/desktop/OrionTV.Desktop.App/Views/PlayerKeyboardHook.cs
 @@ -3,7 +3,7 @@ using System.Windows;
  using System.Windows.Input;
  using System.Windows.Interop;
@@ -268,458 +198,28 @@ index 2620ae9..8a0624c 100644
  
  /// <summary>
  /// Captures player shortcuts even when keyboard focus belongs to an embedded native video HWND
-diff --git a/desktop/OrionTV.Desktop.App/Views/AiImportDialog.xaml.cs b/desktop/OrionTV.Desktop.App/Views/AiImportDialog.xaml.cs
-index 3b62db1..4012e57 100644
---- a/desktop/OrionTV.Desktop.App/Views/AiImportDialog.xaml.cs
-+++ b/desktop/OrionTV.Desktop.App/Views/AiImportDialog.xaml.cs
-@@ -3,6 +3,7 @@ using System.IO;
- using System.Windows;
- using System.Windows.Input;
- using System.Windows.Media;
-+using OrionTV.Desktop.App.AiImport;
- using OrionTV.Desktop.Core;
- 
- namespace OrionTV.Desktop.App.Views;
-diff --git a/desktop/OrionTV.Desktop.App/Views/DetailView.xaml.cs b/desktop/OrionTV.Desktop.App/Views/DetailView.xaml.cs
-index 6c50b13..1813475 100644
---- a/desktop/OrionTV.Desktop.App/Views/DetailView.xaml.cs
-+++ b/desktop/OrionTV.Desktop.App/Views/DetailView.xaml.cs
-@@ -3,6 +3,7 @@ using System.Windows;
- using System.Windows.Controls;
- using System.Windows.Media;
- using System.Windows.Threading;
-+using OrionTV.Desktop.App.Controls;
- using OrionTV.Desktop.Core;
- 
- namespace OrionTV.Desktop.App.Views;
-diff --git a/desktop/OrionTV.Desktop.App/Views/HomeView.xaml.cs b/desktop/OrionTV.Desktop.App/Views/HomeView.xaml.cs
-index dc063ec..217ccc2 100644
---- a/desktop/OrionTV.Desktop.App/Views/HomeView.xaml.cs
-+++ b/desktop/OrionTV.Desktop.App/Views/HomeView.xaml.cs
-@@ -1,6 +1,7 @@
- using System.Windows;
- using System.Windows.Controls;
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.Storage;
- 
- namespace OrionTV.Desktop.App.Views;
- 
-diff --git a/desktop/OrionTV.Desktop.App/Views/LiveView.xaml.cs b/desktop/OrionTV.Desktop.App/Views/LiveView.xaml.cs
-index 287ed33..eea785c 100644
---- a/desktop/OrionTV.Desktop.App/Views/LiveView.xaml.cs
-+++ b/desktop/OrionTV.Desktop.App/Views/LiveView.xaml.cs
-@@ -6,6 +6,8 @@ using System.Windows.Media;
- using System.Windows.Threading;
- using OrionTV.Desktop.App.LiveTranslation;
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.StreamHealth;
-+using OrionTV.Desktop.Core.Translation;
- 
- namespace OrionTV.Desktop.App.Views;
- 
-diff --git a/desktop/OrionTV.Desktop.App/Views/LocalVideoView.xaml.cs b/desktop/OrionTV.Desktop.App/Views/LocalVideoView.xaml.cs
-index 3770a1d..9eba3b6 100644
---- a/desktop/OrionTV.Desktop.App/Views/LocalVideoView.xaml.cs
-+++ b/desktop/OrionTV.Desktop.App/Views/LocalVideoView.xaml.cs
-@@ -5,6 +5,7 @@ using System.Windows.Controls;
- using System.Windows.Threading;
- using Microsoft.Win32;
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.Storage;
- 
- namespace OrionTV.Desktop.App.Views;
- 
-diff --git a/desktop/OrionTV.Desktop.App/Views/SettingsView.xaml.cs b/desktop/OrionTV.Desktop.App/Views/SettingsView.xaml.cs
-index 129417d..a3a6bb5 100644
---- a/desktop/OrionTV.Desktop.App/Views/SettingsView.xaml.cs
-+++ b/desktop/OrionTV.Desktop.App/Views/SettingsView.xaml.cs
-@@ -9,6 +9,7 @@ using Microsoft.Win32;
- using OrionTV.Desktop.App.LiveTranslation;
- using OrionTV.Desktop.App.LocalPlayback;
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.Translation;
- 
- namespace OrionTV.Desktop.App.Views;
- 
-diff --git a/desktop/OrionTV.Desktop.App/VodCacheLookup.cs b/desktop/OrionTV.Desktop.App/VodCacheLookup.cs
+diff --git a/desktop/OrionTV.Desktop.App/VodCacheLookup.cs b/desktop/OrionTV.Desktop.App/Views/VodCacheLookup.cs
+similarity index 97%
+rename from desktop/OrionTV.Desktop.App/VodCacheLookup.cs
+rename to desktop/OrionTV.Desktop.App/Views/VodCacheLookup.cs
 index 7b25a18..ce6fff1 100644
 --- a/desktop/OrionTV.Desktop.App/VodCacheLookup.cs
-+++ b/desktop/OrionTV.Desktop.App/VodCacheLookup.cs
++++ b/desktop/OrionTV.Desktop.App/Views/VodCacheLookup.cs
 @@ -1,4 +1,4 @@
 -namespace OrionTV.Desktop.App;
 +namespace OrionTV.Desktop.App.Views;
  
  internal sealed class VodCacheLookup
  {
-diff --git a/desktop/OrionTV.Desktop.App/VodSourceHealthProbe.cs b/desktop/OrionTV.Desktop.App/VodSourceHealthProbe.cs
-index a425c58..c77d2f7 100644
---- a/desktop/OrionTV.Desktop.App/VodSourceHealthProbe.cs
-+++ b/desktop/OrionTV.Desktop.App/VodSourceHealthProbe.cs
-@@ -1,6 +1,7 @@
- using System.Runtime.InteropServices;
- using LibVLCSharp.Shared;
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.StreamHealth;
- 
- namespace OrionTV.Desktop.App;
- 
-diff --git a/desktop/OrionTV.Desktop.Core/AppleCms.cs b/desktop/OrionTV.Desktop.Core/AppleCms.cs
-index 0ec14a7..eeee011 100644
---- a/desktop/OrionTV.Desktop.Core/AppleCms.cs
-+++ b/desktop/OrionTV.Desktop.Core/AppleCms.cs
-@@ -1,6 +1,6 @@
- using System.Text.Json;
- 
--namespace OrionTV.Desktop.Core;
-+namespace OrionTV.Desktop.Core.VodCatalog;
- 
- public static class AppleCmsUrlBuilder
- {
-@@ -228,38 +228,6 @@ public static class AppleCmsEpisodeParser
-     }
- }
- 
--public static class SearchResultSources
--{
--    public static string KeyOf(SearchResult result) => KeyOf(result.Source, result.PlaybackSourceKey);
--
--    public static string KeyOf(string source, string? playbackSourceKey) =>
--        $"{source}\u001f{playbackSourceKey ?? ""}";
--
--    public static string SelectionKeyOf(SearchResult result) =>
--        SelectionKeyOf(result.Source, result.Id, result.PlaybackSourceKey);
--
--    public static string SelectionKeyOf(string source, string id, string? playbackSourceKey) =>
--        $"{source}\u001f{id}\u001f{playbackSourceKey ?? ""}";
--
--    public static IReadOnlyList<SearchResult> Expand(SearchResult result)
--    {
--        if (result.PlaybackSources is not { Count: > 0 })
--        {
--            return [result];
--        }
--
--        return result.PlaybackSources
--            .Select(playbackSource => result with
--            {
--                Episodes = playbackSource.Episodes,
--                EpisodeLabels = playbackSource.EpisodeLabels,
--                SourceName = $"{result.SourceName} · {playbackSource.Name}",
--                PlaybackSourceKey = playbackSource.Key,
--            })
--            .ToList();
--    }
--}
--
- public static class AppleCmsMapper
- {
-     public static SearchResult ToSearchResult(VideoSource source, AppleCmsVodItem item)
-diff --git a/desktop/OrionTV.Desktop.Core/AppleCmsVodItem.cs b/desktop/OrionTV.Desktop.Core/AppleCmsVodItem.cs
-new file mode 100644
-index 0000000..5702736
---- /dev/null
-+++ b/desktop/OrionTV.Desktop.Core/AppleCmsVodItem.cs
-@@ -0,0 +1,51 @@
-+using System.Text.Json.Serialization;
-+
-+namespace OrionTV.Desktop.Core.VodCatalog;
-+
-+public sealed class AppleCmsVodItem
-+{
-+    [JsonPropertyName("vod_id")]
-+    public object? VodId { get; set; }
-+
-+    [JsonPropertyName("vod_name")]
-+    public string? VodName { get; set; }
-+
-+    [JsonPropertyName("vod_pic")]
-+    public string? VodPic { get; set; }
-+
-+    [JsonPropertyName("vod_play_url")]
-+    public string? VodPlayUrl { get; set; }
-+
-+    [JsonPropertyName("vod_play_from")]
-+    public string? VodPlayFrom { get; set; }
-+
-+    [JsonPropertyName("vod_year")]
-+    public string? VodYear { get; set; }
-+
-+    [JsonPropertyName("vod_blurb")]
-+    public string? VodBlurb { get; set; }
-+
-+    [JsonPropertyName("vod_content")]
-+    public string? VodContent { get; set; }
-+
-+    [JsonPropertyName("vod_remarks")]
-+    public string? VodRemarks { get; set; }
-+
-+    [JsonPropertyName("type_name")]
-+    public string? TypeName { get; set; }
-+
-+    [JsonPropertyName("type_id")]
-+    public object? TypeId { get; set; }
-+
-+    [JsonPropertyName("vod_class")]
-+    public string? VodClass { get; set; }
-+
-+    [JsonPropertyName("vod_area")]
-+    public string? VodArea { get; set; }
-+
-+    [JsonPropertyName("vod_actor")]
-+    public string? VodActor { get; set; }
-+
-+    [JsonPropertyName("vod_director")]
-+    public string? VodDirector { get; set; }
-+}
-diff --git a/desktop/OrionTV.Desktop.Core/CatalogModels.cs b/desktop/OrionTV.Desktop.Core/CatalogModels.cs
-index 02b5537..a4dfde7 100644
---- a/desktop/OrionTV.Desktop.Core/CatalogModels.cs
-+++ b/desktop/OrionTV.Desktop.Core/CatalogModels.cs
-@@ -17,6 +17,24 @@ public enum CatalogPlayabilityStatus
-     Unavailable,
- }
- 
-+/// <summary>首页/搜索/收藏/历史网格统一展示项。</summary>
-+public sealed record CatalogItem(
-+    string Id,
-+    string Title,
-+    string Poster,
-+    string Source,
-+    string SourceName,
-+    string? Year = null,
-+    string? Rate = null,
-+    double? Progress = null,
-+    int? EpisodeIndex = null,
-+    int? TotalEpisodes = null,
-+    double PlayTime = 0,
-+    CatalogPlayabilityStatus PlayabilityStatus = CatalogPlayabilityStatus.Unknown,
-+    int? PlayableSourceCount = null,
-+    IReadOnlyList<SearchResult>? CandidateSources = null,
-+    IReadOnlyList<SearchResult>? PlayableSources = null);
-+
- /// <summary>详情/海报共用的标题匹配（去空白、大小写归一）。</summary>
- public static class CatalogTitleMatcher
- {
-diff --git a/desktop/OrionTV.Desktop.Core/CatalogService.cs b/desktop/OrionTV.Desktop.Core/CatalogService.cs
-index 95cfcc4..87fe29e 100644
---- a/desktop/OrionTV.Desktop.Core/CatalogService.cs
-+++ b/desktop/OrionTV.Desktop.Core/CatalogService.cs
-@@ -1,22 +1,4 @@
--namespace OrionTV.Desktop.Core;
--
--/// <summary>首页/搜索/收藏/历史网格统一展示项。</summary>
--public sealed record CatalogItem(
--    string Id,
--    string Title,
--    string Poster,
--    string Source,
--    string SourceName,
--    string? Year = null,
--    string? Rate = null,
--    double? Progress = null,
--    int? EpisodeIndex = null,
--    int? TotalEpisodes = null,
--    double PlayTime = 0,
--    CatalogPlayabilityStatus PlayabilityStatus = CatalogPlayabilityStatus.Unknown,
--    int? PlayableSourceCount = null,
--    IReadOnlyList<SearchResult>? CandidateSources = null,
--    IReadOnlyList<SearchResult>? PlayableSources = null);
-+namespace OrionTV.Desktop.Core.VodCatalog;
- 
- /// <summary>
- /// 编排层：移植自安卓 services/api.ts 的订阅模式数据流。
-diff --git a/desktop/OrionTV.Desktop.Core/ChannelHealthProbe.cs b/desktop/OrionTV.Desktop.Core/ChannelHealthProbe.cs
-index d8a2855..7b09e02 100644
---- a/desktop/OrionTV.Desktop.Core/ChannelHealthProbe.cs
-+++ b/desktop/OrionTV.Desktop.Core/ChannelHealthProbe.cs
-@@ -2,7 +2,7 @@ using System.Diagnostics;
- using System.Globalization;
- using System.Text.RegularExpressions;
- 
--namespace OrionTV.Desktop.Core;
-+namespace OrionTV.Desktop.Core.StreamHealth;
- 
- /// <summary>直播频道流畅度等级（对齐 RN 端 channelHealth.ts）。</summary>
- public enum ChannelHealth
-diff --git a/desktop/OrionTV.Desktop.Core/DeepgramSttProtocol.cs b/desktop/OrionTV.Desktop.Core/DeepgramSttProtocol.cs
-index 18847d1..e3dcb8c 100644
---- a/desktop/OrionTV.Desktop.Core/DeepgramSttProtocol.cs
-+++ b/desktop/OrionTV.Desktop.Core/DeepgramSttProtocol.cs
-@@ -1,4 +1,4 @@
--namespace OrionTV.Desktop.Core;
-+namespace OrionTV.Desktop.Core.Translation;
- 
- /// <summary>Deepgram 流式 Speech-to-Text（Nova-3）协议约定。</summary>
- public static class DeepgramSttProtocol
-diff --git a/desktop/OrionTV.Desktop.Core/DoubanClient.cs b/desktop/OrionTV.Desktop.Core/DoubanClient.cs
-index d482d01..4434a43 100644
---- a/desktop/OrionTV.Desktop.Core/DoubanClient.cs
-+++ b/desktop/OrionTV.Desktop.Core/DoubanClient.cs
-@@ -1,6 +1,6 @@
- using System.Text.Json;
- 
--namespace OrionTV.Desktop.Core;
-+namespace OrionTV.Desktop.Core.VodCatalog;
- 
- /// <summary>
- /// 移植自安卓 services/api.ts 的豆瓣移动端公开接口客户端。
-diff --git a/desktop/OrionTV.Desktop.Core/DoubaoAstProtocol.cs b/desktop/OrionTV.Desktop.Core/DoubaoAstProtocol.cs
-index 3001f7a..2d72536 100644
---- a/desktop/OrionTV.Desktop.Core/DoubaoAstProtocol.cs
-+++ b/desktop/OrionTV.Desktop.Core/DoubaoAstProtocol.cs
-@@ -1,6 +1,6 @@
- using System.Text;
- 
--namespace OrionTV.Desktop.Core;
-+namespace OrionTV.Desktop.Core.Translation;
- 
- /// <summary>豆包/火山「同声传译 2.0」(AST) WebSocket + Protobuf 协议约定。</summary>
- public static class DoubaoAstProtocol
-diff --git a/desktop/OrionTV.Desktop.Core/GeminiLiveTranslateProtocol.cs b/desktop/OrionTV.Desktop.Core/GeminiLiveTranslateProtocol.cs
-index 9251142..6cb0171 100644
---- a/desktop/OrionTV.Desktop.Core/GeminiLiveTranslateProtocol.cs
-+++ b/desktop/OrionTV.Desktop.Core/GeminiLiveTranslateProtocol.cs
-@@ -1,4 +1,4 @@
--namespace OrionTV.Desktop.Core;
-+namespace OrionTV.Desktop.Core.Translation;
- 
- /// <summary>Google Gemini Live Translate（语音同传 + 字幕转写）协议约定。</summary>
- public static class GeminiLiveTranslateProtocol
-diff --git a/desktop/OrionTV.Desktop.Core/HomeCategoryMatcher.cs b/desktop/OrionTV.Desktop.Core/HomeCategoryMatcher.cs
-index 976bbe3..28ce611 100644
---- a/desktop/OrionTV.Desktop.Core/HomeCategoryMatcher.cs
-+++ b/desktop/OrionTV.Desktop.Core/HomeCategoryMatcher.cs
-@@ -1,4 +1,4 @@
--namespace OrionTV.Desktop.Core;
-+namespace OrionTV.Desktop.Core.VodCatalog;
- 
- public sealed record HomeCategoryMatch(VideoSourceCategory Category, string Candidate, bool UsedTypeFallback);
- 
-diff --git a/desktop/OrionTV.Desktop.Core/IVodSourceClient.cs b/desktop/OrionTV.Desktop.Core/IVodSourceClient.cs
-index dcdc05a..c205329 100644
---- a/desktop/OrionTV.Desktop.Core/IVodSourceClient.cs
-+++ b/desktop/OrionTV.Desktop.Core/IVodSourceClient.cs
-@@ -1,4 +1,4 @@
--namespace OrionTV.Desktop.Core;
-+namespace OrionTV.Desktop.Core.VodCatalog;
- 
- /// <summary>点播源客户端统一接口（按 VideoSource.Protocol 路由）。</summary>
- public interface IVodSourceClient
-diff --git a/desktop/OrionTV.Desktop.Core/LocalMediaLibrary.cs b/desktop/OrionTV.Desktop.Core/LocalMediaLibrary.cs
-index a21fe08..f0a072c 100644
---- a/desktop/OrionTV.Desktop.Core/LocalMediaLibrary.cs
-+++ b/desktop/OrionTV.Desktop.Core/LocalMediaLibrary.cs
-@@ -1,6 +1,6 @@
- using System.Text.RegularExpressions;
- 
--namespace OrionTV.Desktop.Core;
-+namespace OrionTV.Desktop.Core.Storage;
- 
- public sealed record LocalMediaEpisode(
-     string Path,
-diff --git a/desktop/OrionTV.Desktop.Core/LocalStore.cs b/desktop/OrionTV.Desktop.Core/LocalStore.cs
-index 99a8cc0..13a10aa 100644
---- a/desktop/OrionTV.Desktop.Core/LocalStore.cs
-+++ b/desktop/OrionTV.Desktop.Core/LocalStore.cs
-@@ -1,6 +1,6 @@
- using System.Text.Json;
- 
--namespace OrionTV.Desktop.Core;
-+namespace OrionTV.Desktop.Core.Storage;
- 
- /// <summary>键值 JSON 文件存储基类（线程安全的简单实现）。</summary>
- public abstract class JsonDictionaryStore<T>
-diff --git a/desktop/OrionTV.Desktop.Core/MacCmsJsonClient.cs b/desktop/OrionTV.Desktop.Core/MacCmsJsonClient.cs
-index ec0ff27..ced3836 100644
---- a/desktop/OrionTV.Desktop.Core/MacCmsJsonClient.cs
-+++ b/desktop/OrionTV.Desktop.Core/MacCmsJsonClient.cs
-@@ -1,7 +1,7 @@
- using System.Globalization;
- using System.Text.Json;
- 
--namespace OrionTV.Desktop.Core;
-+namespace OrionTV.Desktop.Core.VodCatalog;
- 
- /// <summary>
- /// MacCMS 类 JSON 方言：字段仍是 vod_*，但 ac 参数可配置。
-diff --git a/desktop/OrionTV.Desktop.Core/MacCmsXmlClient.cs b/desktop/OrionTV.Desktop.Core/MacCmsXmlClient.cs
-index 9f57ae9..8d5333c 100644
---- a/desktop/OrionTV.Desktop.Core/MacCmsXmlClient.cs
-+++ b/desktop/OrionTV.Desktop.Core/MacCmsXmlClient.cs
-@@ -1,7 +1,7 @@
- using System.Globalization;
- using System.Xml.Linq;
- 
--namespace OrionTV.Desktop.Core;
-+namespace OrionTV.Desktop.Core.VodCatalog;
- 
- /// <summary>
- /// MacCMS 经典 XML 输出（at=xml）。将 &lt;class&gt;/&lt;list&gt;/&lt;video&gt;/&lt;dl&gt;&lt;dd&gt; 映射为统一 SearchResult。
-diff --git a/desktop/OrionTV.Desktop.Core/Models.cs b/desktop/OrionTV.Desktop.Core/Models.cs
-index 319e6bc..5bf34ed 100644
---- a/desktop/OrionTV.Desktop.Core/Models.cs
-+++ b/desktop/OrionTV.Desktop.Core/Models.cs
-@@ -122,51 +122,3 @@ public sealed record VideoDetail(
-     string? Area = null,
-     string? Director = null,
-     string? Actor = null);
--
--public sealed class AppleCmsVodItem
--{
--    [JsonPropertyName("vod_id")]
--    public object? VodId { get; set; }
--
--    [JsonPropertyName("vod_name")]
--    public string? VodName { get; set; }
--
--    [JsonPropertyName("vod_pic")]
--    public string? VodPic { get; set; }
--
--    [JsonPropertyName("vod_play_url")]
--    public string? VodPlayUrl { get; set; }
--
--    [JsonPropertyName("vod_play_from")]
--    public string? VodPlayFrom { get; set; }
--
--    [JsonPropertyName("vod_year")]
--    public string? VodYear { get; set; }
--
--    [JsonPropertyName("vod_blurb")]
--    public string? VodBlurb { get; set; }
--
--    [JsonPropertyName("vod_content")]
--    public string? VodContent { get; set; }
--
--    [JsonPropertyName("vod_remarks")]
--    public string? VodRemarks { get; set; }
--
--    [JsonPropertyName("type_name")]
--    public string? TypeName { get; set; }
--
--    [JsonPropertyName("type_id")]
--    public object? TypeId { get; set; }
--
--    [JsonPropertyName("vod_class")]
--    public string? VodClass { get; set; }
--
--    [JsonPropertyName("vod_area")]
--    public string? VodArea { get; set; }
--
--    [JsonPropertyName("vod_actor")]
--    public string? VodActor { get; set; }
--
--    [JsonPropertyName("vod_director")]
--    public string? VodDirector { get; set; }
--}
 diff --git a/desktop/OrionTV.Desktop.Core/PlaybackState.cs b/desktop/OrionTV.Desktop.Core/PlaybackState.cs
 new file mode 100644
-index 0000000..86533fd
+index 0000000..91bceb0
 --- /dev/null
 +++ b/desktop/OrionTV.Desktop.Core/PlaybackState.cs
 @@ -0,0 +1,13 @@
 +namespace OrionTV.Desktop.Core;
 +
-+/// <summary>播放状态（聚合播放引擎事件，供 UI 显示加载/缓冲/错误/暂停态）。</summary>
++/// <summary>播放状态（由各播放引擎聚合原生事件，供 UI 显示加载/缓冲/错误/暂停态）。</summary>
 +public enum PlaybackState
 +{
 +    Idle,
@@ -730,361 +230,23 @@ index 0000000..86533fd
 +    Ended,
 +    Error,
 +}
-diff --git a/desktop/OrionTV.Desktop.Core/RealtimeTranslationProtocol.cs b/desktop/OrionTV.Desktop.Core/RealtimeTranslationProtocol.cs
-index 7bfeee4..7256509 100644
---- a/desktop/OrionTV.Desktop.Core/RealtimeTranslationProtocol.cs
-+++ b/desktop/OrionTV.Desktop.Core/RealtimeTranslationProtocol.cs
-@@ -1,7 +1,7 @@
- using System.Text;
- using System.Text.Json;
- 
--namespace OrionTV.Desktop.Core;
-+namespace OrionTV.Desktop.Core.Translation;
- 
- public enum RealtimeTranslationEventKind
- {
-diff --git a/desktop/OrionTV.Desktop.Core/SearchResultSources.cs b/desktop/OrionTV.Desktop.Core/SearchResultSources.cs
-new file mode 100644
-index 0000000..5c7e28d
---- /dev/null
-+++ b/desktop/OrionTV.Desktop.Core/SearchResultSources.cs
-@@ -0,0 +1,33 @@
-+namespace OrionTV.Desktop.Core;
-+
-+public static class SearchResultSources
-+{
-+    public static string KeyOf(SearchResult result) => KeyOf(result.Source, result.PlaybackSourceKey);
-+
-+    public static string KeyOf(string source, string? playbackSourceKey) =>
-+        $"{source}\u001f{playbackSourceKey ?? ""}";
-+
-+    public static string SelectionKeyOf(SearchResult result) =>
-+        SelectionKeyOf(result.Source, result.Id, result.PlaybackSourceKey);
-+
-+    public static string SelectionKeyOf(string source, string id, string? playbackSourceKey) =>
-+        $"{source}\u001f{id}\u001f{playbackSourceKey ?? ""}";
-+
-+    public static IReadOnlyList<SearchResult> Expand(SearchResult result)
-+    {
-+        if (result.PlaybackSources is not { Count: > 0 })
-+        {
-+            return [result];
-+        }
-+
-+        return result.PlaybackSources
-+            .Select(playbackSource => result with
-+            {
-+                Episodes = playbackSource.Episodes,
-+                EpisodeLabels = playbackSource.EpisodeLabels,
-+                SourceName = $"{result.SourceName} · {playbackSource.Name}",
-+                PlaybackSourceKey = playbackSource.Key,
-+            })
-+            .ToList();
-+    }
-+}
-diff --git a/desktop/OrionTV.Desktop.Core/Settings.cs b/desktop/OrionTV.Desktop.Core/Settings.cs
-index ef17385..f2c42ce 100644
---- a/desktop/OrionTV.Desktop.Core/Settings.cs
-+++ b/desktop/OrionTV.Desktop.Core/Settings.cs
-@@ -1,4 +1,5 @@
- using System.Text.Json;
-+using OrionTV.Desktop.Core.Translation;
- 
- namespace OrionTV.Desktop.Core;
- 
-diff --git a/desktop/OrionTV.Desktop.Tests/AiCliLauncherTests.cs b/desktop/OrionTV.Desktop.Tests/AiCliLauncherTests.cs
-index a522f60..0e13d32 100644
---- a/desktop/OrionTV.Desktop.Tests/AiCliLauncherTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/AiCliLauncherTests.cs
-@@ -1,9 +1,9 @@
- using System.Diagnostics;
- using System.Text;
- using System.Xml.Linq;
--using OrionTV.Desktop.App;
-+using OrionTV.Desktop.App.AiImport;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.AppTests;
- 
- public sealed class AiCliLauncherTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/AppleCmsServiceTests.cs b/desktop/OrionTV.Desktop.Tests/AppleCmsServiceTests.cs
-index 6be474e..3be8c24 100644
---- a/desktop/OrionTV.Desktop.Tests/AppleCmsServiceTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/AppleCmsServiceTests.cs
-@@ -1,7 +1,8 @@
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.VodCatalog;
- using System.Net;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.CoreTests;
- 
- public class AppleCmsServiceTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/ChannelHealthScoringTests.cs b/desktop/OrionTV.Desktop.Tests/ChannelHealthScoringTests.cs
-index 9082a95..25fe8a0 100644
---- a/desktop/OrionTV.Desktop.Tests/ChannelHealthScoringTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/ChannelHealthScoringTests.cs
-@@ -1,6 +1,7 @@
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.StreamHealth;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.CoreTests;
- 
- public class ChannelHealthScoringTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/DesktopSettingsTests.cs b/desktop/OrionTV.Desktop.Tests/DesktopSettingsTests.cs
-index 6fb2608..c5f5ca2 100644
---- a/desktop/OrionTV.Desktop.Tests/DesktopSettingsTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/DesktopSettingsTests.cs
-@@ -1,7 +1,9 @@
- using System.Text.Json;
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.Storage;
-+using OrionTV.Desktop.Core.Translation;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.CoreTests;
- 
- public class DesktopSettingsTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/DesktopUpdateServiceTests.cs b/desktop/OrionTV.Desktop.Tests/DesktopUpdateServiceTests.cs
-index caae9a5..9973a33 100644
---- a/desktop/OrionTV.Desktop.Tests/DesktopUpdateServiceTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/DesktopUpdateServiceTests.cs
-@@ -4,7 +4,7 @@ using System.Security.Cryptography;
- using System.Text;
- using OrionTV.Desktop.App;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.AppTests;
- 
- public sealed class DesktopUpdateServiceTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/ExtraVideoSourcesTests.cs b/desktop/OrionTV.Desktop.Tests/ExtraVideoSourcesTests.cs
-index 252e163..6a7f73b 100644
---- a/desktop/OrionTV.Desktop.Tests/ExtraVideoSourcesTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/ExtraVideoSourcesTests.cs
-@@ -1,6 +1,6 @@
- using OrionTV.Desktop.Core;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.CoreTests;
- 
- public class ExtraVideoSourcesTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/HlsAdSkipTests.cs b/desktop/OrionTV.Desktop.Tests/HlsAdSkipTests.cs
-index 588a318..dca0bd4 100644
---- a/desktop/OrionTV.Desktop.Tests/HlsAdSkipTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/HlsAdSkipTests.cs
-@@ -1,6 +1,6 @@
- using OrionTV.Desktop.Core;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.CoreTests;
- 
- public class HlsAdSkipTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/HomeCategoryMatcherTests.cs b/desktop/OrionTV.Desktop.Tests/HomeCategoryMatcherTests.cs
-index ce728e6..e337704 100644
---- a/desktop/OrionTV.Desktop.Tests/HomeCategoryMatcherTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/HomeCategoryMatcherTests.cs
-@@ -1,6 +1,7 @@
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.VodCatalog;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.CoreTests;
- 
- public class HomeCategoryMatcherTests
- {
 diff --git a/desktop/OrionTV.Desktop.Tests/LocalCachePlaybackCatalogTests.cs b/desktop/OrionTV.Desktop.Tests/LocalCachePlaybackCatalogTests.cs
-index bfb9ea8..4479c1f 100644
+index bfb9ea8..a684ba7 100644
 --- a/desktop/OrionTV.Desktop.Tests/LocalCachePlaybackCatalogTests.cs
 +++ b/desktop/OrionTV.Desktop.Tests/LocalCachePlaybackCatalogTests.cs
-@@ -1,6 +1,7 @@
+@@ -1,4 +1,5 @@
  using OrionTV.Desktop.App;
 +using OrionTV.Desktop.App.Views;
  
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.AppTests;
+ namespace OrionTV.Desktop.Tests;
  
- public sealed class LocalCachePlaybackCatalogTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/LocalMediaLibraryTests.cs b/desktop/OrionTV.Desktop.Tests/LocalMediaLibraryTests.cs
-index 437b540..77bfc4d 100644
---- a/desktop/OrionTV.Desktop.Tests/LocalMediaLibraryTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/LocalMediaLibraryTests.cs
-@@ -1,6 +1,7 @@
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.Storage;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.CoreTests;
- 
- public sealed class LocalMediaLibraryTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/M3uParserTests.cs b/desktop/OrionTV.Desktop.Tests/M3uParserTests.cs
-index 3dd421e..67807da 100644
---- a/desktop/OrionTV.Desktop.Tests/M3uParserTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/M3uParserTests.cs
-@@ -1,6 +1,6 @@
- using OrionTV.Desktop.Core;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.CoreTests;
- 
- public class M3uParserTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/MpvLocalEngineTests.cs b/desktop/OrionTV.Desktop.Tests/MpvLocalEngineTests.cs
-index 172e24a..f562299 100644
---- a/desktop/OrionTV.Desktop.Tests/MpvLocalEngineTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/MpvLocalEngineTests.cs
-@@ -2,7 +2,7 @@ using OrionTV.Desktop.App.LocalPlayback;
- using System.Text.Json;
- using System.Windows.Threading;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.AppTests;
- 
- public sealed class MpvLocalEngineTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/PlayRecordHistoryTests.cs b/desktop/OrionTV.Desktop.Tests/PlayRecordHistoryTests.cs
-index 4a1091a..7be637a 100644
---- a/desktop/OrionTV.Desktop.Tests/PlayRecordHistoryTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/PlayRecordHistoryTests.cs
-@@ -1,7 +1,8 @@
- using System.Text.Json;
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.Storage;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.CoreTests;
- 
- public sealed class PlayRecordHistoryTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/PlaybackResumePolicyTests.cs b/desktop/OrionTV.Desktop.Tests/PlaybackResumePolicyTests.cs
-index 48f449a..750e9d1 100644
---- a/desktop/OrionTV.Desktop.Tests/PlaybackResumePolicyTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/PlaybackResumePolicyTests.cs
-@@ -1,8 +1,9 @@
- using OrionTV.Desktop.App;
- using OrionTV.Desktop.App.Views;
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.Storage;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.AppTests;
- 
- public sealed class PlaybackResumePolicyTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/PlayerNavigationSurfaceTests.cs b/desktop/OrionTV.Desktop.Tests/PlayerNavigationSurfaceTests.cs
-index 37f3d31..8ae1ae3 100644
---- a/desktop/OrionTV.Desktop.Tests/PlayerNavigationSurfaceTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/PlayerNavigationSurfaceTests.cs
-@@ -5,7 +5,7 @@ using System.Windows.Threading;
- using OrionTV.Desktop.App;
- using OrionTV.Desktop.App.Views;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.AppTests;
- 
- [CollectionDefinition(Name, DisableParallelization = true)]
- public sealed class WpfNavigationCollection
-diff --git a/desktop/OrionTV.Desktop.Tests/PlayerShortcutTests.cs b/desktop/OrionTV.Desktop.Tests/PlayerShortcutTests.cs
-index bc0eeab..5b343e2 100644
---- a/desktop/OrionTV.Desktop.Tests/PlayerShortcutTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/PlayerShortcutTests.cs
-@@ -1,7 +1,7 @@
- using System.Windows.Input;
- using OrionTV.Desktop.App.Views;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.AppTests;
- 
- public sealed class PlayerShortcutTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/RealtimeTranslationProtocolTests.cs b/desktop/OrionTV.Desktop.Tests/RealtimeTranslationProtocolTests.cs
-index 5734d6b..2b6cb31 100644
---- a/desktop/OrionTV.Desktop.Tests/RealtimeTranslationProtocolTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/RealtimeTranslationProtocolTests.cs
-@@ -1,8 +1,8 @@
- using System.Text;
- using System.Text.Json;
--using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.Translation;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.CoreTests;
- 
- public class RealtimeTranslationProtocolTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/SubscriptionParserTests.cs b/desktop/OrionTV.Desktop.Tests/SubscriptionParserTests.cs
-index e7a5502..d6d9d80 100644
---- a/desktop/OrionTV.Desktop.Tests/SubscriptionParserTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/SubscriptionParserTests.cs
-@@ -1,6 +1,6 @@
- using OrionTV.Desktop.Core;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.CoreTests;
- 
- public class SubscriptionParserTests
- {
 diff --git a/desktop/OrionTV.Desktop.Tests/VodCacheLookupTests.cs b/desktop/OrionTV.Desktop.Tests/VodCacheLookupTests.cs
-index 9d9ce0d..d194184 100644
+index 9d9ce0d..911da21 100644
 --- a/desktop/OrionTV.Desktop.Tests/VodCacheLookupTests.cs
 +++ b/desktop/OrionTV.Desktop.Tests/VodCacheLookupTests.cs
-@@ -1,6 +1,7 @@
+@@ -1,4 +1,5 @@
  using OrionTV.Desktop.App;
 +using OrionTV.Desktop.App.Views;
  
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.AppTests;
+ namespace OrionTV.Desktop.Tests;
  
- public sealed class VodCacheLookupTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/VodCacheServiceTests.cs b/desktop/OrionTV.Desktop.Tests/VodCacheServiceTests.cs
-index 6459db5..ccd2c7c 100644
---- a/desktop/OrionTV.Desktop.Tests/VodCacheServiceTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/VodCacheServiceTests.cs
-@@ -6,7 +6,7 @@ using System.Text;
- using System.Text.Json;
- using OrionTV.Desktop.App;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.AppTests;
- 
- public sealed class VodCacheServiceTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/VodProtocolTests.cs b/desktop/OrionTV.Desktop.Tests/VodProtocolTests.cs
-index 7783bfa..e516f52 100644
---- a/desktop/OrionTV.Desktop.Tests/VodProtocolTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/VodProtocolTests.cs
-@@ -1,8 +1,9 @@
- using System.Net;
- using System.Text;
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.VodCatalog;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.CoreTests;
- 
- public class VodProtocolTests
- {
-diff --git a/desktop/OrionTV.Desktop.Tests/VodSourceHealthProbeTests.cs b/desktop/OrionTV.Desktop.Tests/VodSourceHealthProbeTests.cs
-index df92d7a..74f378b 100644
---- a/desktop/OrionTV.Desktop.Tests/VodSourceHealthProbeTests.cs
-+++ b/desktop/OrionTV.Desktop.Tests/VodSourceHealthProbeTests.cs
-@@ -1,7 +1,8 @@
- using OrionTV.Desktop.App;
- using OrionTV.Desktop.Core;
-+using OrionTV.Desktop.Core.StreamHealth;
- 
--namespace OrionTV.Desktop.Tests;
-+namespace OrionTV.Desktop.Tests.AppTests;
- 
- public class VodSourceHealthProbeTests
- {
