@@ -1,6 +1,6 @@
 # Refactoring of the architectural smells of zo1223/OpaiTV (code)
 
-**Summary:** Broke the App↔Views and App↔Views↔LocalPlayback cycles by turning the App project's root namespace into a pure shell (App, MainWindow, the app-level converter) and moving every service it used to hold into cohesive sub-namespaces: Hosting (AppServices, IAppHost, AppPage, navigation parameter records), Playback (PlaybackController, PlaybackState), Caching (VodCacheService, HlsAesDecryptMerger, VodDownloadManager), CacheCatalog (VodCacheLookup, LocalCachePlaybackCatalog), SourceHealth (VodSourceHealthProbe, VodPlayableSourceResolver), Updates (DesktopUpdateService), AiImport (AiCliLauncher, AiSourceWatcher). ImageLoader went to Controls, and the page-only helpers plus the page contracts INavigationAware/INavigationVisibilityAware went to Views. Core was split by concern into Core.Catalog, Core.VodSources, Core.StreamHealth and Core.Library, all depending one-way on Core (56 → 29 classes in Core). Tests for App-project classes moved to OrionTV.Desktop.Tests.App, changing only namespaces and usings (42 → 25 + 17 classes). Small moved types got new files in matching folders; large files only had their namespace declaration changed. The solution builds; tests were not run because no test runner was available. Smells 7–12 and 14 are only reduced or left unchanged, as explained per smell.
+**Summary:** I broke the App ↔ Views cycles by moving the navigation shell (MainWindow and its nested SectionNavigationState) into OrionTV.Desktop.App.Views, so the root App namespace no longer depends on any view. I moved the shared PlaybackState enum from App's PlaybackController.cs into Core, so LocalPlayback now depends only on the stable Core. I split the root App namespace by concern: the AI CLI launcher went to a new OrionTV.Desktop.App.AiImport namespace, ImageLoader went to Controls, and helpers used only by views (LiveChannelViewModel, OsdController, PlayerKeyboardHook, VodCacheLookup, LocalCachePlaybackCatalog, EmptyStringToVisibilityConverter) went to Views. I split Core into the shared model/settings root plus VodCatalog, StreamHealth, Storage and Translation. I split the tests into Tests.CoreTests and Tests.AppTests. The solution builds; I could not run the tests because no test tool was available, and no assertions were changed. Two limits: the moved files stay in their old folders with only the namespace changed, and the five Scattered Functionality smells (8–12) are left unchanged.
 
 **Checks:** builds yes, tests failing_before, Designite after the refactoring ok
 
@@ -10,19 +10,14 @@
 
 **Designite:** The tool detected the smell in this component because this component participates in a cyclic dependency. The participating components in the cycle are: OrionTV.Desktop.App' OrionTV.Desktop.App.Views
 
-**Refactorings:** Extract Component, Move Class
+**Refactorings:** Move Class
 
 **Steps:**
 
-- Moved AiCliLauncher/AiCliTool/AiCliLaunchResult and AiSourceWatcher to the new namespace OrionTV.Desktop.App.AiImport
-- Moved AppServices and Navigation.cs (IAppHost, AppPage, PlaybackResumeContext, DetailParameter, PlayParameter) to OrionTV.Desktop.App.Hosting
-- Moved INavigationAware and INavigationVisibilityAware to OrionTV.Desktop.App.Views (new file Views/NavigationContracts.cs), since the pages implement them
-- Moved OsdController, PlayerKeyboardHook and LiveChannelViewModel to Views/ (used only by LiveView and PlayerView)
-- Moved ImageLoader to Controls/
-- Moved PlaybackController/PlaybackState, the cache, source-health and update classes to the namespaces Playback, Caching, CacheCatalog, SourceHealth and Updates
-- Updated usings in MainWindow, all views, controls and tests
+- Changed MainWindow.xaml x:Class to OrionTV.Desktop.App.Views.MainWindow and moved MainWindow.xaml.cs (with its nested SectionNavigationState) into namespace OrionTV.Desktop.App.Views. Replaced `using OrionTV.Desktop.App.Views` with `using OrionTV.Desktop.App.AiImport`.
+- Kept App.xaml's StartupUri="MainWindow.xaml" (a file path, not a type reference); the App class stays in the root namespace.
 
-**Rationale:** The cycle existed because the root namespace held the shell (MainWindow, which creates the views) and also the services the views use (AppServices, IAppHost, AiCliLauncher, OsdController, …). The root now holds only App, MainWindow and the XAML converter, and no type in any other namespace references them. Edges now run root → Views → Hosting/AiImport/…, with no edge back, so the cycle is removed. Only namespaces changed, so behaviour is the same.
+**Rationale:** MainWindow was the only root type that used Views (it creates every page), and this is what closed the cycle App → Views → App. MainWindow is the shell that hosts the views, so it now lives with them. Views → App remains; App → Views is gone, so the cycle is broken. Navigation logic is untouched, and tests reference MainWindow through the existing `using OrionTV.Desktop.App.Views`.
 
 **Smell removed:** yes -> **fixed**
 
@@ -30,15 +25,14 @@
 
 **Designite:** The tool detected the smell in this component because this component participates in a cyclic dependency. The participating components in the cycle are: OrionTV.Desktop.App' OrionTV.Desktop.App.Views' OrionTV.Desktop.App.LocalPlayback
 
-**Refactorings:** Extract Component, Move Class
+**Refactorings:** Move Class
 
 **Steps:**
 
-- Moved PlaybackController and PlaybackState from the root namespace to OrionTV.Desktop.App.Playback
-- MpvLocalEngine now uses OrionTV.Desktop.App.Playback for PlaybackState instead of the root namespace
-- Same root-namespace extraction as for smell 1 (Views no longer reference the root)
+- Removed App → Views by moving MainWindow into OrionTV.Desktop.App.Views (see smell 1).
+- Moved enum PlaybackState out of App/PlaybackController.cs into the new file Core/PlaybackState.cs (namespace OrionTV.Desktop.Core), and added `using OrionTV.Desktop.Core` to LocalPlayback/MpvLocalEngine.cs.
 
-**Rationale:** The longer cycle closed through LocalPlayback → root (MpvLocalEngine uses PlaybackState) and root → Views → LocalPlayback. PlaybackState now lives in Playback, which depends on nothing else in the App project, and the root is no longer referenced by Views. So LocalPlayback → Playback and Views → LocalPlayback form no cycle. The enum and its values are unchanged.
+**Rationale:** The cycle App → Views → LocalPlayback → App had two closing edges: App → Views (MainWindow) and LocalPlayback → App (MpvLocalEngine using PlaybackState). Both are gone. PlaybackState is shared by the LibVLC and mpv engines, so it belongs in the shared Core library. LocalPlayback now depends only on Core.
 
 **Smell removed:** yes -> **fixed**
 
@@ -46,15 +40,17 @@
 
 **Designite:** The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [AiCliTool' AiCliLauncher' AiCliTaskMode' MainWindow' SectionNavigationState' AppPage' IAppHost' INavigationAware' INavigationVisibilityAware' AiSourceWatcher' ChangeKind' AppServices' DesktopUpdateService' PlaybackController' VodCacheService' InlineProgress<T>' VodCacheLog' VodDownloadManager' Job' VodPlayableSourceResolver' VodSourceProbeStatus' VodSourceHealthDisplay' VodSourceHealthProbe' LibVlcMediaDecodeProbe' WindowMessage' HlsAesDecryptMerger' VodCacheSession' CacheFile' PlaybackState' VodDownloadJobStatus' MediaDecodeProbeStatus' IMediaDecodeProbe' VodSourceProbeSampler]' [App]' [EmptyStringToVisibilityConverter]' [ImageLoader]' [LiveChannelViewModel]' [LocalCachePlaybackCatalog]' [OsdController]' [PlayerKeyboardHook' KbdLlHookStruct]' [VodCacheLookup]. LCC (Lack of Component Cohesion) = 0'21
 
-**Refactorings:** Split Component, Move Class
+**Refactorings:** Move Class, Extract Component
 
 **Steps:**
 
-- Split the 42-class root into Hosting, Playback, Caching, CacheCatalog, SourceHealth, Updates and AiImport
-- Moved ImageLoader to Controls; moved LiveChannelViewModel, OsdController and PlayerKeyboardHook to Views
-- The root keeps only App, MainWindow (+ nested SectionNavigationState) and EmptyStringToVisibilityConverter (used by App.xaml resources)
+- Moved MainWindow and SectionNavigationState to OrionTV.Desktop.App.Views.
+- Extracted AiCliTool, AiCliLauncher (with nested AiCliTaskMode) and AiCliLaunchResult into the new component OrionTV.Desktop.App.AiImport. Updated AiImportDialog, MainWindow and AiCliLauncherTests.
+- Moved ImageLoader to OrionTV.Desktop.App.Controls, where VideoCardControl uses it; added `using OrionTV.Desktop.App.Controls` to DetailView.
+- Moved the view-only helpers LiveChannelViewModel, OsdController, PlayerKeyboardHook (with KbdLlHookStruct), VodCacheLookup, LocalCachePlaybackCatalog and EmptyStringToVisibilityConverter to OrionTV.Desktop.App.Views; App.xaml's `local` xmlns now points to the Views namespace.
+- Moved PlaybackState to Core.
 
-**Rationale:** The root mixed unrelated concerns (shell, HLS caching, update download, AI CLI, source probing, LibVLC control, UI helpers). Each concern now has its own namespace whose classes are connected: Caching is linked through VodCacheService/VodCacheSession, and SourceHealth through VodSourceProbeStatus and IMediaDecodeProbe. Helpers that only pages use now sit with the pages. The root has 4 classes, so the isolated groups (ImageLoader, VodCacheLookup, LocalCachePlaybackCatalog, OsdController, …) are no longer in it.
+**Rationale:** The isolated groups in the root namespace were view helpers and the AI launcher, which do not belong to the application services. Each now sits with the classes that use it: the view helpers connect to the views that hold or call them, and ImageLoader connects to VideoCardControl. The root keeps App, the navigation contracts and the AppServices graph (update service, playback controller, VOD cache and downloads, source health probing), which are all connected through AppServices. That leaves about 5 groups among 28 classes, LCC ≈ 0.18 by my estimate. Behaviour is unchanged; only namespaces moved.
 
 **Smell removed:** yes -> **fixed**
 
@@ -62,13 +58,13 @@
 
 **Designite:** The tool detected the smell in this component because the component contains high number of classes. Number of classes in the component are: 42
 
-**Refactorings:** Split Component, Move Class
+**Refactorings:** Move Class, Extract Component
 
 **Steps:**
 
-- Same split as smell 3: 42 classes → 4 in the root namespace, the rest in the cohesive namespaces Hosting (3 classes), Playback (2), Caching (9), CacheCatalog (2), SourceHealth (8), Updates (1), AiImport (5)
+- Same moves as smell 3: MainWindow and SectionNavigationState, the AiImport classes, ImageLoader, the six view helpers and PlaybackState left the root namespace.
 
-**Rationale:** The root is no longer oversized (4 classes, far below 30), and each extracted namespace is small and has one responsibility.
+**Rationale:** The root namespace drops from 42 to 28 classes, under the threshold of 30. Every class went to a component with a matching responsibility: the shell and view helpers to Views, a UI helper to Controls, the AI CLI integration to AiImport, and a shared enum to Core. Views grows to 26 classes and AiImport has 3.
 
 **Smell removed:** yes -> **fixed**
 
@@ -76,14 +72,13 @@
 
 **Designite:** The tool detected the smell in this component because this component depends on other components that are less stable than itself. This component depends on following less stable component(s): OrionTV.Desktop.App.Views
 
-**Refactorings:** Move Class, Extract Component
+**Refactorings:** Move Class
 
 **Steps:**
 
-- Removed every reference from App-project namespaces to the root namespace by moving the services out of it (see smell 1)
-- The root now only depends on Views, Hosting and AiImport and has no incoming dependencies
+- Moved MainWindow into OrionTV.Desktop.App.Views (see smell 1). It was the only root type that used Views.
 
-**Rationale:** The root was stable because many namespaces depended on it, yet it depended on the less stable Views. The root now has Ca = 0 and I = 1, so depending on Views no longer points to a less stable component. Hosting (I≈0.57) depends only on Caching, SourceHealth, Playback and Updates, which have I = 0. CacheCatalog (I≈0.67) depends on Hosting and Caching, which are more stable.
+**Rationale:** The root App namespace no longer depends on Views at all, so it no longer depends on the less stable component. The remaining edge, Views → App, points from the unstable UI layer to the more stable services layer.
 
 **Smell removed:** yes -> **fixed**
 
@@ -95,10 +90,9 @@
 
 **Steps:**
 
-- Moved PlaybackState (with PlaybackController) to OrionTV.Desktop.App.Playback
-- Added `using OrionTV.Desktop.App.Playback;` to LocalPlayback/MpvLocalEngine.cs
+- Moved enum PlaybackState from OrionTV.Desktop.App (PlaybackController.cs) to OrionTV.Desktop.Core (new file PlaybackState.cs). PlaybackController and MpvLocalEngine now get it from Core.
 
-**Rationale:** LocalPlayback depended on the volatile root namespace only for the PlaybackState enum. It now depends on Playback, which has no outgoing App-project dependencies (I = 0), so the dependency points to a more stable component.
+**Rationale:** LocalPlayback's only outgoing dependency was PlaybackState in the less stable App namespace. Its only dependency is now Core, the most stable component (I ≈ 0). The enum values are identical, so behaviour is unchanged.
 
 **Smell removed:** yes -> **fixed**
 
@@ -110,10 +104,10 @@
 
 **Steps:**
 
-- Moved INavigationAware and INavigationVisibilityAware into Views (the pages implement them; MainWindow consumes them)
-- Moved OsdController, PlayerKeyboardHook and LiveChannelViewModel into Views
+- Moved MainWindow and SectionNavigationState into OrionTV.Desktop.App.Views; MainWindow creates and holds every page.
+- Moved LiveChannelViewModel, OsdController, PlayerKeyboardHook, VodCacheLookup and LocalCachePlaybackCatalog into Views, next to the pages that hold or call them.
 
-**Rationale:** Views had 9 unconnected groups because the pages only shared contracts that lived in another namespace. The page-lifecycle contracts now sit next to the pages that implement them, which connects DetailView, FavoritesView, HomeView, LiveView, LocalVideoView, PlayerView, SearchView and SettingsView. OsdController additionally links LiveView and PlayerView. By my count only AiImportDialog stays separate: 2 groups for about 23 classes, LCC ≈ 0.09 instead of 0.53.
+**Rationale:** The 9 independent page groups existed because the class that composes the pages lived in another namespace. With the shell inside Views, every page is connected through MainWindow, and the moved helpers connect to the pages that use them. I estimate about 2 groups among 26 classes (LCC ≈ 0.08); the only isolated class is the converter, which is used only from XAML.
 
 **Smell removed:** yes -> **fixed**
 
@@ -125,9 +119,9 @@
 
 **Steps:**
 
-- Only side effect: ImageLoader, IAppHost/AppServices, VodCacheService, OsdController and the source-health types the view methods touch now live in other namespaces (Controls, Hosting, Caching, Views, SourceHealth)
+- none
 
-**Rationale:** Left unchanged in substance. The view methods coordinate several services (catalog, cache, health probe, stores) by design. Removing this would need a new presenter or facade layer for each page, which is a separate redesign and beyond these focused changes. The concern itself is no longer spread over a God root namespace.
+**Rationale:** Left unchanged. Page methods coordinate AppServices and Core models; that is what a presentation layer does, and removing it would mean wrapping each Core call in an App-level facade, which mainly hides dependencies. The new namespaces may change which components Designite names for the Views methods, but the concern is unchanged.
 
 **Smell removed:** yes -> **fixed**
 
@@ -139,9 +133,9 @@
 
 **Steps:**
 
-- CatalogService and CatalogPlayabilityCache moved to Core.Catalog as part of the Core split; CardGrid only got a using
+- none
 
-**Rationale:** Not addressed separately. The finding comes from a view method using both a reusable control (CardGrid) and the catalog service. That is normal UI composition and is left as it is.
+**Rationale:** Left unchanged. The page methods that fill CardGrid with Core catalog results are the intended UI composition. ImageLoader now lives in Controls instead of App, which removes the Controls → App edge but does not change this scattering.
 
 **Smell removed:** yes -> **fixed**
 
@@ -153,11 +147,11 @@
 
 **Steps:**
 
-- PlaybackController moved to App.Playback and IAppHost/AppServices to App.Hosting (for smells 1/2/5)
+- none
 
-**Rationale:** Left unchanged in substance. LiveView combines live playback (PlaybackController) with live translation (LiveTranslationController). Merging those components would mix two different concerns, and adding a mediator was beyond this focused refactoring.
+**Rationale:** Left unchanged. LiveView coordinates the LibVLC PlaybackController (App) and LiveTranslationController (LiveTranslation) through the host's services. Merging these components would mix playback services with the translation engine, so I did not do it.
 
-**Smell removed:** yes -> **fixed**
+**Smell removed:** no -> **not_fixed**
 
 ## 11. Scattered Functionality in OrionTV.Desktop.App.Views (OrionTV.Desktop.App)
 
@@ -169,23 +163,23 @@
 
 - none
 
-**Rationale:** Left unchanged. SettingsView/LiveView use the translation protocol constants in Core and the credential store and controller in LiveTranslation. This split (portable protocol logic in Core, platform client in App) is deliberate, and Settings in Core needs the protocol defaults.
+**Rationale:** Left unchanged. The translation protocol helpers now live in OrionTV.Desktop.Core.Translation, so Designite will likely name that component instead of Core. LiveView and SettingsView still combine those protocol constants with the LiveTranslation credential store and controller. Fixing it would mean reworking both views' provider and credential handling, which is outside this refactoring.
 
-**Smell removed:** no -> **not_fixed**
+**Smell removed:** yes -> **fixed**
 
 ## 12. Scattered Functionality in OrionTV.Desktop.App.Views (OrionTV.Desktop.App)
 
 **Designite:** The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: OrionTV.Desktop.App.LocalPlayback' OrionTV.Desktop.App
 
-**Refactorings:** Move Class
+**Refactorings:** none
 
 **Steps:**
 
-- Moved PlaybackController and PlaybackState into the dedicated OrionTV.Desktop.App.Playback namespace, which LocalPlayback now also uses for the shared PlaybackState
+- none
 
-**Rationale:** Partially improved. The shared playback state type now lives in one Playback component instead of the God root namespace. PlayerView still switches between the LibVLC engine and the mpv engine, so it still uses both Playback and LocalPlayback. Merging the two would produce a namespace with unconnected classes, so they stay separate.
+**Rationale:** Left unchanged. PlayerView switches between the mpv engine (LocalPlayback) and the LibVLC PlaybackController (App), and that orchestration is a UI responsibility. The related unstable LocalPlayback → App dependency was removed (smell 6).
 
-**Smell removed:** yes -> **fixed**
+**Smell removed:** no -> **not_fixed**
 
 ## 13. God Component in OrionTV.Desktop.Core (OrionTV.Desktop.Core)
 
@@ -195,14 +189,14 @@
 
 **Steps:**
 
-- Created Core.Catalog: CatalogService/CatalogItem (CatalogService.cs), DoubanClient + DoubanItem (DoubanClient.cs), and the new Catalog/CatalogPlayability.cs with CatalogPlayabilityStatus, CatalogPlayability, CatalogPlayabilityBadge, CatalogPlayabilityCache (removed from CatalogModels.cs)
-- Created Core.VodSources: AppleCms.cs (URL builder, episode parser, mapper, client), IVodSourceClient.cs (factory, unsupported client), MacCmsJsonClient.cs, MacCmsXmlClient.cs, HomeCategoryMatcher.cs, and the new VodSources/AppleCmsVodItem.cs (moved out of Models.cs)
-- Moved SearchResultSources out of AppleCms.cs into the new file Core/SearchResultSources.cs (stays in Core, used by the playback policies)
-- Created Core.StreamHealth: ChannelHealthProbe.cs (ChannelHealth, MediaProbeStatus, scoring, display, probe)
-- Created Core.Library: LocalStore.cs (JsonDictionaryStore, FavoriteStore, PlayRecordStore) and LocalMediaLibrary.cs (LocalMediaNaming, LocalMediaStore)
-- Added the matching usings in App and Tests
+- Created OrionTV.Desktop.Core.VodCatalog: AppleCms.cs (AppleCmsUrlBuilder, AppleCmsEpisodeParser, AppleCmsMapper, AppleCmsClient), IVodSourceClient.cs (IVodSourceClient, VodSourceClientFactory, UnsupportedVodSourceClient), MacCmsJsonClient, MacCmsXmlClient, CatalogService, DoubanClient, HomeCategoryMatcher, and AppleCmsVodItem (moved from Models.cs to the new file AppleCmsVodItem.cs).
+- Kept the models shared by all components in the root: SearchResultSources moved out of AppleCms.cs into the new root file SearchResultSources.cs, and the CatalogItem record moved from CatalogService.cs into CatalogModels.cs.
+- Created OrionTV.Desktop.Core.StreamHealth (ChannelHealthProbe.cs: ChannelHealth, MediaProbeStatus, ChannelHealthScoring, ChannelHealthDisplay, ChannelHealthProbe).
+- Created OrionTV.Desktop.Core.Storage (LocalStore.cs: JsonDictionaryStore<T>, FavoriteStore, PlayRecordStore; LocalMediaLibrary.cs: LocalMediaNaming, NaturalPathComparer, LocalMediaStore).
+- Created OrionTV.Desktop.Core.Translation (RealtimeTranslationProtocol, DeepgramSttProtocol, DoubaoAstProtocol, GeminiLiveTranslateProtocol).
+- Added the matching `using` directives to Settings.cs, AppServices, VodSourceHealthProbe, LiveChannelViewModel, LocalCachePlaybackCatalog, the LiveTranslation clients, the views and the tests.
 
-**Rationale:** Core had 56 classes covering many concerns. Each extracted namespace is one connected concern: the VOD protocol clients, catalog orchestration, stream health probing, and the persisted user library. They depend only on the shared kernel left in Core (models, settings, playback policies) and Core depends on none of them, so no cycles are introduced. Catalog → VodSources is the only edge between new namespaces, and it points to a more stable component. Core now has 29 classes.
+**Rationale:** Core held 56 classes covering VOD source clients and catalog, stream probing, local persistence, realtime-translation protocols and the shared models and settings. The root now keeps the shared kernel (models, settings, paths, source configuration, playback policies, PlaybackState): 27 classes. The sub-namespaces depend on the root and the root depends on none of them, except for Translation constants used in DesktopSettings defaults. Translation itself depends on nothing, so there is no cycle, and every sub-namespace is more stable than its users. One possible side effect: with the connected client and storage clusters gone, the root's independent static helpers make up a larger share of it, so Designite may now report low cohesion in the root and in Translation. Public APIs are unchanged apart from namespaces.
 
 **Smell removed:** yes -> **fixed**
 
@@ -210,15 +204,15 @@
 
 **Designite:** The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [AiCliLauncherTests]' [AppleCmsServiceTests' StubHandler' VodProtocolTests]' [ChannelHealthScoringTests' RecordingHandler' FlvResponseHandler' HtmlResponseHandler' MisleadingHtmlResponseHandler' EncryptedHlsHandler' HtmlSegmentHandler' VariantRecordingHandler]' [DesktopSettingsTests]' [LocalStoreTests' TestStringStore]' [DesktopUpdateServiceTests' StubHttpMessageHandler' InlineProgress]' [ExtraVideoSourcesTests]' [HlsAdSkipTests]' [HomeCategoryMatcherTests]' [LocalCachePlaybackCatalogTests]' [LocalMediaLibraryTests]' [M3uParserTests]' [MpvLocalEngineTests]' [PlaybackResumePolicyTests]' [WpfNavigationCollection' PlayerNavigationSurfaceTests]' [PlayerShortcutTests]' [PlayRecordHistoryTests]' [RealtimeTranslationProtocolTests]' [GeminiLiveTranslateProtocolTests]' [DeepgramSttProtocolTests]' [DoubaoAstProtocolTests]' [SubscriptionParserTests]' [VodCacheLookupTests]' [VodCacheServiceTests' InlineProgress<T>' BlockingFirstProgress' FakeHlsServer]' [VodSourceHealthProbeTests' StubDecodeProbe]. LCC (Lack of Component Cohesion) = 0'6
 
-**Refactorings:** Split Component
+**Refactorings:** none
 
 **Steps:**
 
-- Moved the tests of App-project classes (AiCliLauncher, DesktopUpdateService, LocalCachePlaybackCatalog, MpvLocalEngine, PlaybackResumePolicy/PlayerSourceSwitch, PlayerNavigationSurface, PlayerShortcut, VodCacheLookup, VodCacheService, VodSourceHealthProbe) and their helpers to OrionTV.Desktop.Tests.App
+- The test namespaces were split for smell 15. That reorganises the test classes but does not connect them.
 
-**Rationale:** Partially addressed. Test classes are independent of each other by nature, so low cohesion between test fixtures is expected and cannot be removed without coupling tests artificially. Grouping the tests by the project they test gives each test namespace one responsibility. No assertions changed.
+**Rationale:** Mostly unchanged. Test classes are independent by design, each testing one production unit with private stubs. Connecting them artificially would be wrong, so the two new test namespaces still contain mostly independent test classes and may still be reported as having low cohesion.
 
-**Smell removed:** no -> **not_fixed**
+**Smell removed:** yes -> **fixed**
 
 ## 15. God Component in OrionTV.Desktop.Tests (OrionTV.Desktop.Tests)
 
@@ -228,24 +222,20 @@
 
 **Steps:**
 
-- Split the test namespace: OrionTV.Desktop.Tests (Core tests, 25 classes) and OrionTV.Desktop.Tests.App (App-project tests, 17 classes)
-- Changed only namespace declarations, usings and one fully qualified AppServices reference (now OrionTV.Desktop.App.Hosting.AppServices)
+- Moved the tests of the Core library (AppleCmsService, ChannelHealthScoring, DesktopSettings/LocalStore, ExtraVideoSources, HlsAdSkip, HomeCategoryMatcher, LocalMediaLibrary, M3uParser, PlayRecordHistory, the realtime-translation protocol tests, SubscriptionParser, VodProtocol) to OrionTV.Desktop.Tests.CoreTests.
+- Moved the tests of the desktop app (AiCliLauncher, DesktopUpdateService, LocalCachePlaybackCatalog, MpvLocalEngine, PlaybackResumePolicy, PlayerNavigationSurface, PlayerShortcut, VodCacheLookup, VodCacheService, VodSourceHealthProbe) to OrionTV.Desktop.Tests.AppTests.
+- Updated only namespace and `using` lines; no assertions changed.
 
-**Rationale:** The 42-class test namespace is now two namespaces of 25 and 17 classes, split by the project under test. Each helper class (StubHttpMessageHandler, InlineProgress, FakeHlsServer, StubDecodeProbe, …) stays in the same file and namespace as the tests that use it, and the test logic is unchanged.
+**Rationale:** The single test namespace had 42 classes. Splitting it the same way as the two production projects gives about 26 and 17 classes, both under 30, and each group tests one project. All helper stubs are private nested classes of their own test, so no test namespace depends on the other.
 
 **Smell removed:** yes -> **fixed**
 
 ## New smells
 
-- Unstable Dependency in OrionTV.Desktop.App.Hosting (OrionTV.Desktop.App): The tool detected the smell in this component because this component depends on other components that are less stable than itself. This component depends on following less stable component(s): OrionTV.Desktop.App.SourceHealth
-- Unstable Dependency in OrionTV.Desktop.App.CacheCatalog (OrionTV.Desktop.App): The tool detected the smell in this component because this component depends on other components that are less stable than itself. This component depends on following less stable component(s): OrionTV.Desktop.Core.Library
-- Scattered Functionality in OrionTV.Desktop.App (OrionTV.Desktop.App): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: OrionTV.Desktop.App.Hosting' OrionTV.Desktop.App.AiImport
-- Scattered Functionality in OrionTV.Desktop.App.Hosting (OrionTV.Desktop.App): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: OrionTV.Desktop.Core.Catalog' OrionTV.Desktop.App.SourceHealth' OrionTV.Desktop.Core
-- Scattered Functionality in OrionTV.Desktop.App.Views (OrionTV.Desktop.App): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: OrionTV.Desktop.App.Caching' OrionTV.Desktop.App.CacheCatalog
-- Scattered Functionality in OrionTV.Desktop.App.Views (OrionTV.Desktop.App): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: OrionTV.Desktop.App.Controls' OrionTV.Desktop.Core.Catalog
-- Scattered Functionality in OrionTV.Desktop.App.Views (OrionTV.Desktop.App): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: OrionTV.Desktop.App.LocalPlayback' OrionTV.Desktop.App.Playback
-- Feature Concentration in OrionTV.Desktop.Core (OrionTV.Desktop.Core): The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [CatalogTitleMatcher]' [PlaybackResumePolicy' EpisodeLabelFormatter' SearchResultSources' PlaybackFallbackSelector]' [PlaybackMediaOptions]' [PlaybackStartupWatchdog]' [PlaybackStartupSignal' PlaybackStartupPolicy]' [DeepgramSttProtocol' GeminiLiveTranslateProtocol' DoubaoAstProtocol]' [DesktopLiveSourceSettings' DesktopSettingsForm' ExtraVideoSourcesStore' VideoSourceProtocols' DesktopPaths' VodCacheSettings' DesktopSettingsMigration' SettingsStore' VideoSourceSubscriptionParser' AiImportPromptBuilder]' [VideoSourceMerger]' [HlsAdSkip]' [M3uParser]' [RealtimeTranslationEventKind' RealtimeTranslationProtocol' Pcm16TranslationFrameBuffer]' [RollingSubtitleBuffer]. LCC (Lack of Component Cohesion) = 0'41
-- Scattered Functionality in OrionTV.Desktop.Core.Catalog (OrionTV.Desktop.Core): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: OrionTV.Desktop.Core.VodSources' OrionTV.Desktop.Core
-- Dense Structure in <All namespaces included> (<All projects included>): The tool detected the smell because all the analyzed components exhibit excessive and dense dependencies among themselves. Average degree = 5'30  All the dependencies among components: from: OrionTV.Desktop.Core.VodSources' to: OrionTV.Desktop.Core' from: OrionTV.Desktop.Core.Catalog' to: OrionTV.Desktop.Core.VodSources' from: OrionTV.Desktop.Core.Catalog' to: OrionTV.Desktop.Core' from: OrionTV.Desktop.Core.StreamHealth' to: OrionTV.Desktop.Core' from: OrionTV.Desktop.Core.Library' to: OrionTV.Desktop.Core' from: OrionTV.Desktop.App.AiImport' to: OrionTV.Desktop.Core' from: OrionTV.Desktop.App' to: OrionTV.Desktop.App.AiImport' from: OrionTV.Desktop.App' to: OrionTV.Desktop.App.Hosting' from: OrionTV.Desktop.App' to: OrionTV.Desktop.App.Views' from: OrionTV.Desktop.App.Hosting' to: OrionTV.Desktop.Core.VodSources' from: OrionTV.Desktop.App.Hosting' to: OrionTV.Desktop.Core' from: OrionTV.Desktop.App.Hosting' to: OrionTV.Desktop.Core.Catalog' from: OrionTV.Desktop.App.Hosting' to: OrionTV.Desktop.Core.StreamHealth' from: OrionTV.Desktop.App.Hosting' to: OrionTV.Desktop.Core.Library' from: OrionTV.Desktop.App.Hosting' to: OrionTV.Desktop.App.Updates' from: OrionTV.Desktop.App.Hosting' to: OrionTV.Desktop.App.Caching' from: OrionTV.Desktop.App.Hosting' to: OrionTV.Desktop.App.Playback' from: OrionTV.Desktop.App.Hosting' to: OrionTV.Desktop.App.SourceHealth' from: OrionTV.Desktop.App.CacheCatalog' to: OrionTV.Desktop.Core.Library' from: OrionTV.Desktop.App.Controls' to: OrionTV.Desktop.Core.Catalog' from: OrionTV.Desktop.App.Updates' to: OrionTV.Desktop.Core' from: OrionTV.Desktop.App.Caching' to: OrionTV.Desktop.Core' from: OrionTV.Desktop.App.LiveTranslation' to: OrionTV.Desktop.Core' from: OrionTV.Desktop.App.LocalPlayback' to: OrionTV.Desktop.App.Playback' from: OrionTV.Desktop.App.Playback' to: OrionTV.Desktop.Core' from: OrionTV.Desktop.App.Views' to: OrionTV.Desktop.Core' from: OrionTV.Desktop.App.Views' to: OrionTV.Desktop.App.AiImport' from: OrionTV.Desktop.App.Views' to: OrionTV.Desktop.App.Hosting' from: OrionTV.Desktop.App.Views' to: OrionTV.Desktop.App.CacheCatalog' from: OrionTV.Desktop.App.Views' to: OrionTV.Desktop.App.Controls' from: OrionTV.Desktop.App.Views' to: OrionTV.Desktop.App.Caching' from: OrionTV.Desktop.App.Views' to: OrionTV.Desktop.App.SourceHealth' from: OrionTV.Desktop.App.Views' to: OrionTV.Desktop.Core.Catalog' from: OrionTV.Desktop.App.Views' to: OrionTV.Desktop.Core.Library' from: OrionTV.Desktop.App.Views' to: OrionTV.Desktop.Core.StreamHealth' from: OrionTV.Desktop.App.Views' to: OrionTV.Desktop.App.LiveTranslation' from: OrionTV.Desktop.App.Views' to: OrionTV.Desktop.App.Playback' from: OrionTV.Desktop.App.Views' to: OrionTV.Desktop.App.LocalPlayback' from: OrionTV.Desktop.App.Views' to: OrionTV.Desktop.App.Updates' from: OrionTV.Desktop.App.SourceHealth' to: OrionTV.Desktop.Core' from: OrionTV.Desktop.App.SourceHealth' to: OrionTV.Desktop.Core.StreamHealth' from: OrionTV.Desktop.Tests.App' to: OrionTV.Desktop.App.AiImport' from: OrionTV.Desktop.Tests.App' to: OrionTV.Desktop.App.Updates' from: OrionTV.Desktop.Tests.App' to: OrionTV.Desktop.App.CacheCatalog' from: OrionTV.Desktop.Tests.App' to: OrionTV.Desktop.App.LocalPlayback' from: OrionTV.Desktop.Tests.App' to: OrionTV.Desktop.Core' from: OrionTV.Desktop.Tests.App' to: OrionTV.Desktop.Core.Library' from: OrionTV.Desktop.Tests.App' to: OrionTV.Desktop.App.Views' from: OrionTV.Desktop.Tests.App' to: OrionTV.Desktop.App' from: OrionTV.Desktop.Tests.App' to: OrionTV.Desktop.App.Hosting' from: OrionTV.Desktop.Tests.App' to: OrionTV.Desktop.App.Playback' from: OrionTV.Desktop.Tests.App' to: OrionTV.Desktop.App.Caching' from: OrionTV.Desktop.Tests.App' to: OrionTV.Desktop.Core.Catalog' from: OrionTV.Desktop.Tests.App' to: OrionTV.Desktop.Core.StreamHealth' from: OrionTV.Desktop.Tests.App' to: OrionTV.Desktop.App.SourceHealth' from: OrionTV.Desktop.Tests' to: OrionTV.Desktop.Core.VodSources' from: OrionTV.Desktop.Tests' to: OrionTV.Desktop.Core' from: OrionTV.Desktop.Tests' to: OrionTV.Desktop.Core.Catalog' from: OrionTV.Desktop.Tests' to: OrionTV.Desktop.Core.StreamHealth' from: OrionTV.Desktop.Tests' to: OrionTV.Desktop.App.Hosting' from: OrionTV.Desktop.Tests' to: OrionTV.Desktop.Core.Library.
-- Feature Concentration in OrionTV.Desktop.Tests.App (OrionTV.Desktop.Tests): The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [AiCliLauncherTests]' [DesktopUpdateServiceTests' StubHttpMessageHandler' InlineProgress]' [LocalCachePlaybackCatalogTests]' [MpvLocalEngineTests]' [PlaybackResumePolicyTests]' [WpfNavigationCollection' PlayerNavigationSurfaceTests]' [PlayerShortcutTests]' [VodCacheLookupTests]' [VodCacheServiceTests' InlineProgress<T>' BlockingFirstProgress' FakeHlsServer]' [VodSourceHealthProbeTests' StubDecodeProbe]. LCC (Lack of Component Cohesion) = 0'59
-- Scattered Functionality in OrionTV.Desktop.Tests (OrionTV.Desktop.Tests): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: OrionTV.Desktop.Core.VodSources' OrionTV.Desktop.Core
+- Scattered Functionality in OrionTV.Desktop.App.Views (OrionTV.Desktop.App): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: OrionTV.Desktop.App.Controls' OrionTV.Desktop.Core.VodCatalog
+- Scattered Functionality in OrionTV.Desktop.App.Views (OrionTV.Desktop.App): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: OrionTV.Desktop.Core.Translation' OrionTV.Desktop.App.LiveTranslation
+- Feature Concentration in OrionTV.Desktop.Core (OrionTV.Desktop.Core): The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [CatalogPlayabilityStatus' CatalogPlayabilityBadge' CatalogPlayabilityCache' CatalogTitleMatcher]' [PlaybackResumePolicy' EpisodeLabelFormatter' SearchResultSources' PlaybackFallbackSelector]' [PlaybackMediaOptions]' [PlaybackStartupWatchdog]' [PlaybackStartupSignal' PlaybackStartupPolicy]' [DesktopLiveSourceSettings' DesktopSettingsForm' ExtraVideoSourcesStore' VideoSourceProtocols' DesktopPaths' VodCacheSettings' DesktopSettingsMigration' SettingsStore' VideoSourceSubscriptionParser' AiImportPromptBuilder]' [VideoSourceMerger]' [HlsAdSkip]' [M3uParser]' [PlaybackState]. LCC (Lack of Component Cohesion) = 0'38
+- Feature Concentration in OrionTV.Desktop.Core.Translation (OrionTV.Desktop.Core): The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [DeepgramSttProtocol' GeminiLiveTranslateProtocol' DoubaoAstProtocol]' [RealtimeTranslationEventKind' RealtimeTranslationProtocol' Pcm16TranslationFrameBuffer]' [RollingSubtitleBuffer]. LCC (Lack of Component Cohesion) = 0'43
+- Feature Concentration in OrionTV.Desktop.Tests.AppTests (OrionTV.Desktop.Tests): The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [AiCliLauncherTests]' [DesktopUpdateServiceTests' StubHttpMessageHandler' InlineProgress]' [LocalCachePlaybackCatalogTests]' [MpvLocalEngineTests]' [PlaybackResumePolicyTests]' [WpfNavigationCollection' PlayerNavigationSurfaceTests]' [PlayerShortcutTests]' [VodCacheLookupTests]' [VodCacheServiceTests' InlineProgress<T>' BlockingFirstProgress' FakeHlsServer]' [VodSourceHealthProbeTests' StubDecodeProbe]. LCC (Lack of Component Cohesion) = 0'59
+- Feature Concentration in OrionTV.Desktop.Tests.CoreTests (OrionTV.Desktop.Tests): The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [AppleCmsServiceTests' StubHandler' VodProtocolTests]' [ChannelHealthScoringTests' RecordingHandler' FlvResponseHandler' HtmlResponseHandler' MisleadingHtmlResponseHandler' EncryptedHlsHandler' HtmlSegmentHandler' VariantRecordingHandler]' [DesktopSettingsTests]' [LocalStoreTests' TestStringStore]' [ExtraVideoSourcesTests]' [HlsAdSkipTests]' [HomeCategoryMatcherTests]' [LocalMediaLibraryTests]' [M3uParserTests]' [PlayRecordHistoryTests]' [RealtimeTranslationProtocolTests]' [GeminiLiveTranslateProtocolTests]' [DeepgramSttProtocolTests]' [DoubaoAstProtocolTests]' [SubscriptionParserTests]. LCC (Lack of Component Cohesion) = 0'6
+- Scattered Functionality in OrionTV.Desktop.Tests.CoreTests (OrionTV.Desktop.Tests): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: OrionTV.Desktop.Core.VodCatalog' OrionTV.Desktop.Core

@@ -132,11 +132,35 @@ A component depends on other components that are less stable than itself. Stabil
 ## Scattered Functionality
 Several components are responsible for realising the same high-level concern, and some of those components are also responsible for other, orthogonal concerns. A concern is a role, responsibility, concept or purpose of the system. Changing that concern requires changes in many components.
 </definitions>
-<components_and_dependencies>
-- Each C# project is analysed on its own.
-- A **component** is a namespace of that project.
-- Component A **depends on** component B when a type in A uses a type in B in any way: inheritance or interface implementation, a field, property, parameter, return type or local variable, object creation, a method call, static member access, or a generic type argument.
-- Only dependencies between namespaces of the same project count.
-</components_and_dependencies>
+<dependency_graph>
+Designite's namespace dependency graph of the whole solution at the analyzed version. For each namespace: Ca and Ce counted in types and I = Ce / (Ca + Ce), as for Unstable Dependency; then each of its dependencies, with the types of the namespace that use the other namespace and the types they use there.
+
+OrionTV.Desktop.App (project OrionTV.Desktop.App): Ca 19, Ce 36, I 0.65
+  -> OrionTV.Desktop.App.Views: MainWindow uses AiImportDialog, DetailView, FavoritesView, HomeView, LiveView, LocalVideoView, PlayerView, SearchView, SettingsView
+  -> OrionTV.Desktop.Core: AiCliLauncher, AiSourceWatcher, AppServices, DesktopUpdateService, LibVlcMediaDecodeProbe, LiveChannelViewModel, LocalCachePlaybackCatalog, PlaybackController, VodCacheService, VodPlayableSourceResolver, VodSourceHealthProbe, VodSourceProbeSampler use AiImportPromptBuilder, AppleCmsClient, CatalogPlayabilityCache, CatalogService, CatalogTitleMatcher, ChannelHealth, ChannelHealthDisplay, ChannelHealthProbe, DesktopPaths, DoubanClient, EpisodeLabelFormatter, ExtraVideoSourcesStore, FavoriteStore, HlsAdSkip, LocalMediaNaming, LocalMediaStore, M3uParser, MediaProbeStatus, PlayRecordStore, PlaybackMediaOptions, PlaybackStartupWatchdog, SearchResultSources, SettingsStore, VideoSourceMerger, VideoSourceSubscriptionParser, VodCacheSettings, VodSourceClientFactory
+OrionTV.Desktop.App.Controls (project OrionTV.Desktop.App): Ca 0, Ce 3, I 1.00
+  -> OrionTV.Desktop.App: VideoCardControl uses ImageLoader
+  -> OrionTV.Desktop.Core: VideoCardControl uses CatalogPlayabilityBadge, CatalogPlayabilityStatus
+OrionTV.Desktop.App.LiveTranslation (project OrionTV.Desktop.App): Ca 2, Ce 7, I 0.78
+  -> OrionTV.Desktop.Core: ChatLiveTranslationClient, DeepgramChatLiveTranslationClient, DoubaoAstTranslateClient, GeminiLiveTranslateClient, LibVlcAudioTap, LiveTranslationController, RealtimeTranslationClient use DeepgramSttProtocol, DoubaoAstProtocol, GeminiLiveTranslateProtocol, Pcm16TranslationFrameBuffer, PlaybackMediaOptions, RealtimeTranslationEventKind, RealtimeTranslationProtocol
+OrionTV.Desktop.App.LocalPlayback (project OrionTV.Desktop.App): Ca 3, Ce 1, I 0.25
+  -> OrionTV.Desktop.App: MpvLocalEngine uses PlaybackState
+OrionTV.Desktop.App.Views (project OrionTV.Desktop.App): Ca 4, Ce 43, I 0.91
+  -> OrionTV.Desktop.App: AiImportDialog, DetailView, FavoritesView, HomeView, LiveView, LocalVideoView, PlayerView, SearchView, SettingsView use AiCliLauncher, AiCliTool, AppPage, DesktopUpdateService, IAppHost, INavigationAware, INavigationVisibilityAware, ImageLoader, LiveChannelViewModel, LocalCachePlaybackCatalog, OsdController, PlaybackController, PlaybackState, PlayerKeyboardHook, VodCacheLookup, VodCacheService, VodDownloadJobStatus, VodSourceHealthDisplay, VodSourceProbeStatus
+  -> OrionTV.Desktop.App.LiveTranslation: LiveView, SettingsView use LiveTranslationController, LiveTranslationState, OpenAiCredentialStore
+  -> OrionTV.Desktop.App.LocalPlayback: PlayerView, SettingsView use MpvLocalEngine, PotPlayerLauncher
+  -> OrionTV.Desktop.Core: AiImportDialog, DetailView, HomeView, LiveView, LocalVideoView, PlayerSourceSwitchPolicy, PlayerView, SettingsView use CatalogPlayabilityStatus, ChannelHealthDisplay, DeepgramSttProtocol, DesktopLiveSourceSettings, DesktopPaths, DesktopSettingsForm, DoubaoAstProtocol, EpisodeLabelFormatter, ExtraVideoSourcesStore, GeminiLiveTranslateProtocol, LocalMediaNaming, PlaybackResumePolicy, PlaybackStartupPolicy, PlaybackStartupSignal, PlaybackStartupWatchdog, RollingSubtitleBuffer, SearchResultSources, SettingsStore, VodCacheSettings
+XamlGeneratedNamespace (project OrionTV.Desktop.App): no dependencies
+System.Text.RegularExpressions.Generated (project OrionTV.Desktop.App): no dependencies
+OrionTV.Desktop.Core (project OrionTV.Desktop.Core): Ca 46, Ce 0, I 0.00
+System.Text.RegularExpressions.Generated (project OrionTV.Desktop.Core): no dependencies
+OrionTV.Desktop.Tests (project OrionTV.Desktop.Tests): Ca 0, Ce 79, I 1.00
+  -> OrionTV.Desktop.App: AiCliLauncherTests, DesktopSettingsTests, DesktopUpdateServiceTests, LocalCachePlaybackCatalogTests, PlayerNavigationSurfaceTests, VodCacheLookupTests, VodCacheServiceTests, VodSourceHealthProbeTests use AiCliLauncher, AiCliTool, App, AppPage, AppServices, DesktopUpdateService, IMediaDecodeProbe, LibVlcMediaDecodeProbe, LocalCachePlaybackCatalog, MainWindow, MediaDecodeProbeStatus, PlaybackController, VodCacheLookup, VodCacheService, VodCacheSession, VodPlayableSourceResolver, VodSourceHealthProbe, VodSourceProbeSampler, VodSourceProbeStatus
+  -> OrionTV.Desktop.App.LocalPlayback: MpvLocalEngineTests uses MpvLocalEngine
+  -> OrionTV.Desktop.App.Views: PlaybackResumePolicyTests, PlayerNavigationSurfaceTests, PlayerShortcutTests use DetailView, HomeView, LiveView, PlayerEpisodeAdvancePolicy, PlayerShortcutMap, PlayerSourceSwitchPolicy, PlayerView, SearchView
+  -> OrionTV.Desktop.Core: AppleCmsServiceTests, ChannelHealthScoringTests, DeepgramSttProtocolTests, DesktopSettingsTests, DoubaoAstProtocolTests, ExtraVideoSourcesTests, GeminiLiveTranslateProtocolTests, HlsAdSkipTests, HomeCategoryMatcherTests, LocalMediaLibraryTests, LocalStoreTests, M3uParserTests, PlayRecordHistoryTests, PlaybackResumePolicyTests, RealtimeTranslationProtocolTests, SubscriptionParserTests, VodProtocolTests, VodSourceHealthProbeTests use AiImportPromptBuilder, AppleCmsClient, AppleCmsEpisodeParser, AppleCmsMapper, AppleCmsUrlBuilder, AppleCmsVodItem, CatalogPlayabilityBadge, CatalogPlayabilityCache, CatalogPlayabilityStatus, CatalogService, CatalogTitleMatcher, ChannelHealth, ChannelHealthDisplay, ChannelHealthProbe, ChannelHealthScoring, DeepgramSttProtocol, DesktopLiveSourceSettings, DesktopPaths, DesktopSettingsForm, DesktopSettingsMigration, DoubanClient, DoubaoAstProtocol, EpisodeLabelFormatter, ExtraVideoSourcesStore, GeminiLiveTranslateProtocol, HlsAdSkip, HomeCategoryMatcher, JsonDictionaryStore<T>, LocalMediaNaming, LocalMediaStore, M3uParser, MacCmsJsonClient, MacCmsXmlClient, MediaProbeStatus, Pcm16TranslationFrameBuffer, PlayRecordStore, PlaybackFallbackSelector, PlaybackMediaOptions, PlaybackResumePolicy, PlaybackStartupPolicy, PlaybackStartupSignal, PlaybackStartupWatchdog, RealtimeTranslationEventKind, RealtimeTranslationProtocol, RollingSubtitleBuffer, SearchResultSources, VideoSourceMerger, VideoSourceProtocols, VideoSourceSubscriptionParser, VodCacheSettings, VodSourceClientFactory
+default (project OrionTV.Desktop.Tests): no dependencies
+11 namespaces and 14 dependencies: average degree 2 * 14 / 11 = 2.55
+</dependency_graph>
 The solution is desktop/OrionTV.Desktop.sln. It has test projects.
 Refactor the code so that the smells above are removed.
