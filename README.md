@@ -269,23 +269,41 @@ Designite found in a repo, in one session, and then checks the result once:
 |---|-----------------|-------------------------------------------------------------------------------------------|
 | 1 | `builds`        | `dotnet build` of the solution succeeds (one value for the whole refactoring)              |
 | 2 | `tests_pass`    | `dotnet test` succeeds; `no_tests` if the solution has no test project, `failing_before` if the tests already fail at the analyzed commit |
-| 3 | `smell_removed` | per smell: Designite no longer finds it (the same smell as in `verify.py`)                 |
-| 4 | new smells      | each smell Designite finds after the refactoring but not at the analyzed commit gets its own row, with verdict `new_smell` |
+| 3 | `smell_removed` | per smell: Designite no longer finds it (the same smell as in `verify.py`), and does not find it again under other names either (`renamed`, see below) |
+| 4 | new smells      | each smell Designite finds after the refactoring, neither at the analyzed commit nor as an old smell under other names, gets its own row, with verdict `new_smell` |
+
+Renaming or moving a component changes how `verify.py` identifies its smells
+(by namespace, and for Cyclic Dependency and Scattered Functionality by the
+components Designite names), so an unchanged smell would count as fixed plus a
+new smell. A smell Designite finds after the refactoring but not at the
+analyzed commit is therefore an old smell found again if it is the same smell
+in the same project and at least half of its participating classes, compared by
+simple name, are the old smell's. A smell between components (Cyclic
+Dependency, Unstable Dependency, Scattered Functionality) must also be in the
+same namespace; a component's own smell (God Component, Feature Concentration,
+Ambiguous Interface) may move with its classes, e.g. to the namespaces the
+component was split into. Each such smell belongs to the old smell it shares
+most classes with, and is listed in that smell's `found_as` column instead of
+as a new smell. An old smell found only under other names gets
+`smell_removed` = `renamed` and the verdict `renamed`, which counts as not
+fixed. `verify.py` (RQ2) keeps its own matching.
 
 Repos that do not build or that Designite fails on at the analyzed commit are
 skipped. Smells Designite does not find at the analyzed commit in this run are
 not given to the LLM (`not_reproduced`). For the other smells the `verdict` is
 the first failed check: `broken_build`, `tests_fail`, `unverifiable` (Designite
-failed on the refactored code), `not_fixed`, otherwise `fixed`; `no_answer` if
+failed on the refactored code), `not_fixed`, `renamed`, otherwise `fixed`; `no_answer` if
 the session failed or the LLM did not answer the smell. Since all smells are
 refactored together, a broken build or failing tests count for every smell,
 and a new smell cannot be traced to the refactoring of one smell.
 
 Results go to `output/refactoring/<variant>/<owner>_<repo>/` (variant `code`, or
 `explanation`): `refactoring.csv` (one row per smell and per new smell: `id`,
-smell, project, namespace, description, `refactoring_type`, the checks and
-`verdict`), `refactorings.json` (the summary; per smell its finding, answer and
-checks; the new smells; every step of the session and token usage),
+smell, project, namespace, description, `refactoring_type`, the checks,
+`found_as` and `verdict`), `refactorings.json` (the summary; the refactored
+commit, which names its folder in `designite/`; per smell its finding, answer,
+checks and the smells it was found again as; the new smells; every step of the
+session and token usage),
 `refactorings.md` (readable), `refactoring.patch` (the code changes),
 `prompt.md` (the first message) and `designite/` (Designite's results per
 commit, cached).

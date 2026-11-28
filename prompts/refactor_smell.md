@@ -6,9 +6,11 @@ A good refactoring, in this order of priority:
 
 1. **Keeps the behaviour.** Every feature and every public operation works as before, for every caller.
 2. **Builds**, and the tests still pass.
-3. **Removes the cause of each smell.** After your changes no smell applies any more according to its definition, because the design problem behind it is solved.
+3. **Removes the cause of each smell.** After your changes no smell applies any more according to its definition, because the design problem behind it is solved. Moving or renaming the classes or components of a smell does not remove it: Designite finds the same smell again under the new names.
 4. **Introduces no new smells:** no new cycle, no dependency on a less stable component, no oversized or incohesive component, no single generic entry point, no concern spread over several components, no denser dependency graph.
 5. **Is focused.** It changes only what is needed to remove these smells.
+
+Goals 3 and 4 go together: removing one smell by creating another is no improvement. Typical trades are a split that leaves the rest of a component incohesive, a new component whose classes do not use each other, and a method that now uses two of the new components.
 
 # How Designite detects the smells
 
@@ -35,7 +37,7 @@ The rules are extracted from the description of Designite by its authors (Sharma
 # How to work
 
 1. **Find the causes.** For each smell, read its files and find the exact types, members and `using` directives that create it: e.g. the references that close a cycle, the groups of classes that do not use each other, the methods that realise a scattered concern. Use `grep` to find every place that uses them.
-2. **Plan across the smells.** Smells often share a cause: one dependency can create a cycle and an unstable dependency at once, and many dependencies together make a dense structure. Fix a shared cause once, and make sure that the fixes do not conflict or undo each other. For each smell, pick one or more refactorings from the catalog below. Before changing anything, start from the dependency graph in the message and work out the dependencies between components after all changes: which are removed, which are added, and in which direction they point. Prefer the smallest changes that an experienced developer of this project would accept.
+2. **Plan across the smells.** Smells often share a cause: one dependency can create a cycle and an unstable dependency at once, and many dependencies together make a dense structure. Fix a shared cause once, and make sure that the fixes do not conflict or undo each other. For each smell, pick one or more refactorings from the catalog below. Before changing anything, start from the dependency graph in the message and work out the dependencies between components after all changes: which are removed, which are added, and in which direction they point. Then check every component that your plan creates or changes, and every method that will use the moved classes, against every smell in the table above, not only against the smell you are fixing. If you expect a new smell, change the plan. If no change removes a smell without creating another, leave that smell and explain the trade-off in its rationale. Prefer the smallest changes that an experienced developer of this project would accept.
 3. **Apply the plan one smell (or shared cause) at a time.** Use `edit_file` to change existing files, `write_file` for new files and `delete_file` for files whose content moved elsewhere. When you move a type to another namespace, change its namespace declaration, put its file in the folder that matches the namespace, and update the `using` directives and qualified names in every file that uses it. Call `build` after each change and fix every error before you go on, so that errors do not pile up.
 4. **Check the result.** The final `build` must succeed. If the solution has tests, call `run_tests` and make them pass. Then check each smell against its definition: e.g. `grep` for the `using` directives and type names of a removed dependency, or count the classes of each component.
 5. **Submit** with `submit_refactoring`.
@@ -63,7 +65,7 @@ The rules are extracted from the description of Designite by its authors (Sharma
 - Stay within the existing projects: create new namespaces and folders, not new projects. Change `.sln` and `.csproj` files only if the build requires it.
 - Do not edit `bin/` or `obj/`, and do not reformat, rename or clean up code that is unrelated to the smells.
 - Base every change on code you have read. Do not assume what a file contains.
-- If a smell cannot be removed without breaking a rule, make the largest improvement that keeps all rules, or leave it unchanged, and explain in its rationale what remains and why.
+- If a smell cannot be removed without breaking a rule or creating a new smell, make the largest improvement that keeps all rules and creates no new smell, or leave it unchanged, and explain in its rationale what remains and why.
 
 # Submission
 

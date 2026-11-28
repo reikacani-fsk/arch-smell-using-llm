@@ -14,8 +14,12 @@ Its changes are committed in the worktree and checked once:
   2. tests_pass      dotnet test succeeds; no_tests if the solution has no test project, failing_before if the tests
                      already fail at the analyzed commit
   3. smell_removed   per smell: Designite no longer finds it (the same smell as in verify.py: smell, project and
-                     namespace, and for Cyclic Dependency and Scattered Functionality the components)
-  4. new smells      smells Designite finds after the refactoring but not at the analyzed commit: one row each
+                     namespace, and for Cyclic Dependency and Scattered Functionality the components), and does not
+                     find it again under other names either: a smell Designite finds after the refactoring but not at
+                     the analyzed commit is the old smell found again (renamed, or split into several) if it is the
+                     same smell in the same project with mostly the same participating classes (found_again)
+  4. new smells      smells Designite finds after the refactoring but not at the analyzed commit, and that are not an
+                     old smell found again: one row each
 Needs:   Windows (Designite), the .NET SDK, tools/designite/DesigniteConsole.dll, repos cloned and Designite results from
          scripts/analyze.sh, ANTHROPIC_API_KEY in .env, and for --with-explanation the results of scripts/explain.py
 Usage:   python scripts/refactor.py owner/repo [...]                      refactor the smells of the given repos
@@ -61,12 +65,18 @@ COLUMNS = {
     "builds": "yes or no: dotnet build succeeds after the refactoring (the same for all rows)",
     "tests_pass": "yes, no, no_tests (no test project) or failing_before (the tests fail at the analyzed commit); "
                   "the same for all rows",
-    "smell_removed": "yes or no: Designite no longer finds the smell; empty if Designite failed, and for new smells",
-    "verdict": "fixed, not_fixed, tests_fail, broken_build, unverifiable (Designite failed on the refactored code), "
-               "not_reproduced (Designite does not find the smell at the analyzed commit in this run; not given to "
-               "the LLM), no_answer (the session failed, or the LLM did not answer this smell) or new_smell (found "
-               "after the refactoring but not at the analyzed commit)",
+    "smell_removed": "yes: Designite no longer finds the smell; no: it finds it as before; renamed: it finds it only "
+                     "under other names (see found_as); empty if Designite failed, and for new smells",
+    "found_as": "where Designite finds the smell under other names after the refactoring (renamed, or split off): "
+                "namespace, and for a smell between components the components it names; several separated by ' | '",
+    "verdict": "fixed, not_fixed, renamed (only found under other names: not fixed), tests_fail, broken_build, "
+               "unverifiable (Designite failed on the refactored code), not_reproduced (Designite does not find the "
+               "smell at the analyzed commit in this run; not given to the LLM), no_answer (the session failed, or "
+               "the LLM did not answer this smell) or new_smell (found after the refactoring, neither at the analyzed "
+               "commit nor as an old smell under other names)",
 }
+RELATIONS = {"Cyclic Dependency", "Unstable Dependency", "Scattered Functionality"}   # smells between components
+FOUND_AGAIN = 0.5   # share of a new smell's participating classes that must be in an old smell for it to be that smell
 
 FILE = {"type": "string", "description": "repo-relative file path"}
 DIR = {"type": "string", "description": "repo-relative directory, or empty for the whole repo"}
@@ -291,7 +301,53 @@ def verdict(row):
         return "tests_fail"
     if not row["smell_removed"]:
         return "unverifiable"
-    return "fixed" if row["smell_removed"] == "yes" else "not_fixed"
+    return {"yes": "fixed", "no": "not_fixed", "renamed": "renamed"}[row["smell_removed"]]
+
+
+def class_names(d):
+    """The participating classes of a Designite row by simple name (e.g. InlineProgress<T>), so that moving them to
+    another namespace does not change them."""
+    names = set()
+    for c in d["Participating classes"].split(";"):
+        c = c.strip()
+        if c:
+            names.add(c[c.split("<")[0].rfind(".") + 1:])
+    return names
+
+
+def place(d):
+    """Where Designite finds a smell: its namespace, and for a smell between components the components it names."""
+    if d["Smell"] not in RELATIONS:
+        return d["Namespace"]
+    components = [c.strip(" .") for c in d["Description"].split(":")[-1].split("'")]
+    return f"{d['Namespace']} ({', '.join(c for c in components if c)})"
+
+
+def found_again(old, new):
+    """Which of the `new` smells (Designite rows after the refactoring that are not at the analyzed commit) are an `old`
+    smell found again under other names. A new smell is the old smell it shares most participating classes with
+    (by simple name) if it is the same smell in the same project and at least FOUND_AGAIN of its participating
+    classes are the old smell's. A smell between components (RELATIONS) must also be in the same namespace, since
+    the namespace is where it is reported: e.g. a scattered method that now uses renamed components. A component's own
+    smell (God Component, Feature Concentration, Ambiguous Interface) moves with its classes, e.g. to the namespaces a
+    component was split into. Dense Structure is one per solution, so key() already matches it.
+    Returns {index in old: [the new smells it is found again as]}."""
+    found = {}
+    for n in new:
+        names = class_names(n)
+        if n["Smell"] == "Dense Structure" or not names:
+            continue
+        best = None
+        for i, o in enumerate(old):
+            if (o["Smell"], o["Project"]) != (n["Smell"], n["Project"]) or \
+                    (o["Smell"] in RELATIONS and o["Namespace"] != n["Namespace"]):
+                continue
+            shared = len(names & class_names(o))
+            if shared >= FOUND_AGAIN * len(names) and (best is None or shared > best[0]):
+                best = (shared, i)
+        if best:
+            found.setdefault(best[1], []).append(n)
+    return found
 
 
 def refactor(client, smells, text, worktree, commit, sln, tests, before, cache, out):
@@ -325,13 +381,19 @@ def refactor(client, smells, text, worktree, commit, sln, tests, before, cache, 
                   "yes" if dotnet(worktree, "test", sln)[0] else "no")
     after = smells_at(worktree, sha, cache)
     after_rows = designite(sha, base=cache)[0] if after is not None else []
+    new = [d for d in after_rows if key(d) not in before]
+    again = found_again([s["designite"] for s in given], new)
+    new = [d for d in new if not any(d is f for fs in again.values() for f in fs)]
 
     answers = {a["smell_id"]: a for a in answer["smells"]}
-    for s in given:
+    for i, s in enumerate(given):
         k = key(s["designite"])
         a = answers.get(s["id"])
-        row = row_of(s["designite"], id=s["id"], builds=builds, tests_pass=tests_pass,
-                     smell_removed="" if after is None else "no" if k in after else "yes")
+        removed = "" if after is None else "no" if k in after else "renamed" if i in again else "yes"
+        row = row_of(s["designite"], id=s["id"], builds=builds, tests_pass=tests_pass, smell_removed=removed,
+                     found_as=" | ".join(place(d) for d in again.get(i, [])))
+        if i in again:
+            s["found_as"] = again[i]
         row["verdict"] = verdict(row) if a else "no_answer"
         if a:
             s["answer"] = a
@@ -340,9 +402,8 @@ def refactor(client, smells, text, worktree, commit, sln, tests, before, cache, 
             s["error"] = "the LLM gave no answer for this smell"
         s["checks"] = {c: row[c] for c in ("builds", "tests_pass", "smell_removed", "verdict")}
         rows.append(row)
-    new = [d for d in after_rows if key(d) not in before]
     rows += [row_of(d, builds=builds, tests_pass=tests_pass, verdict="new_smell") for d in new]
-    return rows, {"summary": answer["summary"], "builds": builds, "tests_pass": tests_pass,
+    return rows, {"summary": answer["summary"], "commit_after": sha, "builds": builds, "tests_pass": tests_pass,
                   "designite_after": "failed" if after is None else "ok", "new_smells": new,
                   "steps": steps, "usage": usage}
 
@@ -366,6 +427,8 @@ def markdown(repo, variant, smells, session):
         lines += [f"- {step}" for step in a["steps"]] or ["- none"]
         lines += ["", f"**Rationale:** {a['rationale']}", "",
                   f"**Smell removed:** {c.get('smell_removed') or 'unknown'} -> **{c.get('verdict')}**", ""]
+        if s.get("found_as"):
+            lines += ["**Found again as:** " + "; ".join(f"{d['Smell']} in {place(d)}" for d in s["found_as"]), ""]
     lines += ["## New smells", ""]
     lines += [f"- {d['Smell']} in {d['Namespace']} ({d['Project']}): {d['Description']}"
               for d in session["new_smells"]] or ["none"]
@@ -468,8 +531,10 @@ def main(selected, with_explanation, dry_run):
         for r in rows:
             print(f"    {r['id'] or '-'}. {r['smell']} in {r['namespace']}: {r['verdict']}")
         fixed = sum(r["verdict"] == "fixed" for r in rows)
+        renamed = sum(r["verdict"] == "renamed" for r in rows)
         new = sum(r["verdict"] == "new_smell" for r in rows)
-        print(f"    {fixed}/{len(smells)} fixed, {new} new smells -> {out.relative_to(ROOT).as_posix()}/")
+        print(f"    {fixed}/{len(smells)} fixed, {renamed} only renamed, {new} new smells "
+              f"-> {out.relative_to(ROOT).as_posix()}/")
 
 
 if __name__ == "__main__":
