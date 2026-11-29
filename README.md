@@ -152,6 +152,22 @@ false positive) when they are the same smell and:
 | Dense Structure | nothing: Designite reports at most one per solution |
 | any other smell | same project and namespace |
 
+```bash
+python scripts/plot.py                   # after compare.py
+python scripts/plot.py --variant 1shot   # the counts chart for another variant
+```
+
+`plot.py` draws two figures from `scores.csv`, each summed over all repos, as
+`.png` in `output/comparison/`:
+
+- `f1`: F1 per smell type, one bar per variant. Designite is the reference, so
+  a bar at the dashed line (F1 = 1) means the LLM found exactly Designite's
+  smells; under each smell type, `n` is the number Designite found.
+- `counts_<variant>`: for one variant (by default the one with the highest F1
+  over all smells), per smell type a Designite bar (D) and an LLM bar (L). Dark
+  is what both found, light what the LLM missed, hatched what only the LLM
+  reported. An LLM close to Designite has two equal bars, almost all dark.
+
 ## Explaining how smells emerged (RQ2)
 
 ```bash
