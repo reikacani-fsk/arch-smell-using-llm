@@ -134,6 +134,23 @@ and raw answer are saved in `response.json` next to it.
   the repo.
 - `output/comparison/instances.csv`: every instance found by Designite or a
   variant, one row each, with a `tool` column (`designite`, `0shot`, `1shot`, ...)
+- `output/comparison/scores.csv`: how well each variant agrees with Designite,
+  per smell and for all smells together, summed over the repos the variant has
+  results for. Designite is the reference: `tp` are Designite's instances the
+  LLM found, `fp` the LLM's instances Designite does not have, `fn` Designite's
+  instances the LLM missed; `precision` = tp / (tp + fp), `recall` =
+  tp / (tp + fn), and `f1` their harmonic mean.
+
+An LLM instance and a Designite instance count as the same smell (each matched
+at most once, so a smell reported twice counts once as found and once as a
+false positive) when they are the same smell and:
+
+| Smell | Also needed |
+|---|---|
+| Cyclic Dependency | same project and the same components in the cycle (the LLM's: those named in its description, plus its namespace); the namespace it is reported in does not matter, as either tool may report a cycle in any of its components |
+| Scattered Functionality | same project, and the LLM names every component Designite lists (in its description or as namespace); Designite reports it in the namespace of the scattered method, the LLM in one of the components |
+| Dense Structure | nothing: Designite reports at most one per solution |
+| any other smell | same project and namespace |
 
 ## Explaining how smells emerged (RQ2)
 
