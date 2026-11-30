@@ -1,0 +1,19 @@
+Designite Console (Version 5.3.0.0)
+(c) 2026 Designite. All rights reserved.
+Analyzing projects...
+Analyzing projects - Done.
+Exporting results in CSV files...
+The trial version allows you to analyze an application lesser than 50000 lines of code in size. The selected application has crossed the threshold, therefore the requested operation cannot be completed. Please consider buying a Professional edition of Designite for unrestricted access to the functionality.
+Exporting results in CSV files - Done.
+--------Analysis summary--------
+Solution path: C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\kangarooking_Ta\windows\Ta.sln
+Total namespaces: 80	Total classes: 743
+Total methods: 4164	Total lines of code: 77529
+Total architecture smells: 61
+Total design smells: 455
+Total implementation smells: 6644
+Total testability smells: 391
+Total test smells: 0
+Total duplication: 0,14%
+--------------------------------
+Processing complete.

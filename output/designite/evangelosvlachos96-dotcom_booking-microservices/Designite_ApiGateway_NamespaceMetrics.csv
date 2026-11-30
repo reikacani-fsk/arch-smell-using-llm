@@ -1,0 +1,4 @@
+Project,Namespace,Ca types,Ce types
+ApiGateway,default,,
+ApiGateway,System.Runtime.CompilerServices,,
+ApiGateway,Microsoft.AspNetCore.OpenApi.Generated,,

@@ -1,0 +1,21 @@
+  Determining projects to restore...
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast\src\DesktopDlnaCast.Streaming\DesktopDlnaCast.Streaming.csproj (in 536 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast\tools\MockRenderer\DesktopDlnaCast.MockRenderer.csproj (in 539 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast\src\DesktopDlnaCast.Core\DesktopDlnaCast.Core.csproj (in 5,35 sec).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast\src\DesktopDlnaCast.Upnp\DesktopDlnaCast.Upnp.csproj (in 5,35 sec).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast\tools\StreamProbe\DesktopDlnaCast.StreamProbe.csproj (in 5,35 sec).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast\tests\DesktopDlnaCast.Upnp.Tests\DesktopDlnaCast.Upnp.Tests.csproj (in 5,41 sec).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast\tests\DesktopDlnaCast.Streaming.Tests\DesktopDlnaCast.Streaming.Tests.csproj (in 5,41 sec).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast\tests\DesktopDlnaCast.Core.Tests\DesktopDlnaCast.Core.Tests.csproj (in 5,41 sec).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast\tests\DesktopDlnaCast.IntegrationTests\DesktopDlnaCast.IntegrationTests.csproj (in 20,34 sec).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast\src\DesktopDlnaCast.Media.Interop\DesktopDlnaCast.Media.Interop.csproj (in 1,21 min).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast\tools\NativeCaptureProbe\DesktopDlnaCast.NativeCaptureProbe.csproj (in 1,71 min).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast\tools\NativeCastProbe\DesktopDlnaCast.NativeCastProbe.csproj (in 1,71 min).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast\tests\DesktopDlnaCast.Media.Interop.Tests\DesktopDlnaCast.Media.Interop.Tests.csproj (in 1,71 min).
+  Failed to download package 'Microsoft.Windows.AI.MachineLearning.2.1.70' from 'https://api.nuget.org/v3-flatcontainer/microsoft.windows.ai.machinelearning/2.1.70/microsoft.windows.ai.machinelearning.2.1.70.nupkg'.
+  Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..
+    An existing connection was forcibly closed by the remote host.
+  Failed to download package 'Microsoft.WindowsAppSDK.Foundation.2.0.21' from 'https://api.nuget.org/v3-flatcontainer/microsoft.windowsappsdk.foundation/2.0.21/microsoft.windowsappsdk.foundation.2.0.21.nupkg'.
+  Unable to read data from the transport connection: An existing connection was forcibly closed by the remote host..
+    An existing connection was forcibly closed by the remote host.
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast\src\DesktopDlnaCast.App\DesktopDlnaCast.App.csproj (in 3,39 min).

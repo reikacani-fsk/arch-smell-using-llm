@@ -1,0 +1,15 @@
+Project,Namespace,Class,Method,LOC,CC,PC
+ServiceDefaults,ServiceDefaults,Extensions,AddServiceDefaults,18,1,1
+ServiceDefaults,ServiceDefaults,Extensions,UseServiceDefaults,5,1,1
+ServiceDefaults,System.Runtime.CompilerServices,InterceptsLocationAttribute,InterceptsLocationAttribute,2,1,2
+ServiceDefaults,Microsoft.AspNetCore.OpenApi.Generated,XmlCommentCache,GenerateCacheEntries,5,1,0
+ServiceDefaults,Microsoft.AspNetCore.OpenApi.Generated,DocumentationCommentIdHelper,CreateDocumentationId,7,2,1
+ServiceDefaults,Microsoft.AspNetCore.OpenApi.Generated,DocumentationCommentIdHelper,CreateDocumentationId,30,6,1
+ServiceDefaults,Microsoft.AspNetCore.OpenApi.Generated,DocumentationCommentIdHelper,CreateDocumentationId,16,3,2
+ServiceDefaults,Microsoft.AspNetCore.OpenApi.Generated,DocumentationCommentIdHelper,CreateDocumentationId,52,9,1
+ServiceDefaults,Microsoft.AspNetCore.OpenApi.Generated,DocumentationCommentIdHelper,GetTypeDocId,64,12,3
+ServiceDefaults,Microsoft.AspNetCore.OpenApi.Generated,DocumentationCommentIdHelper,NormalizeDocId,17,3,1
+ServiceDefaults,Microsoft.AspNetCore.OpenApi.Generated,XmlCommentOperationTransformer,TransformAsync,135,30,3
+ServiceDefaults,Microsoft.AspNetCore.OpenApi.Generated,XmlCommentOperationTransformer,UnwrapOpenApiParameter,21,4,1
+ServiceDefaults,Microsoft.AspNetCore.OpenApi.Generated,XmlCommentSchemaTransformer,TransformAsync,51,11,3
+ServiceDefaults,Microsoft.AspNetCore.OpenApi.Generated,JsonNodeExtensions,Parse,22,2,1

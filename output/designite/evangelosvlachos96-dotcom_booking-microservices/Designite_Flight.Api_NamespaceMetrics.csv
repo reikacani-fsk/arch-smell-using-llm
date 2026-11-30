@@ -1,0 +1,5 @@
+Project,Namespace,Ca types,Ce types
+Flight.Api,Flight.Api,,
+Flight.Api,default,EndToEnd.Test.FlightEndToEndTestBase' EndToEnd.Test.EndToEndTestCollection' Contract.Test.FlightProviderContractFixture' EndToEnd.Test.Flight.Features.CreateFlightTests' EndToEnd.Test.Flight.Features.GetFlightByIdTests' Integration.Test.Aircraft.Features.CreateAircraftTests' Integration.Test.Airport.Features.CreateAirportTests' Integration.Test.FlightIntegrationTestBase' Integration.Test.IntegrationTestCollection' Integration.Test.Flight.Features.CreateFlightTests' Integration.Test.Flight.Features.GetAvailableFlightsTests' Integration.Test.Flight.Features.DeleteFlightTests' Integration.Test.Flight.Features.GetFlightByIdTests' Integration.Test.Flight.Features.UpdateFlightTests' Integration.Test.Seat.Features.GetAvailableSeatsTests' Integration.Test.Seat.Features.ReserveSeatTests,
+Flight.Api,System.Runtime.CompilerServices,,
+Flight.Api,Microsoft.AspNetCore.OpenApi.Generated,,

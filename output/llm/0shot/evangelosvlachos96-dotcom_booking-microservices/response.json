@@ -1,0 +1,223 @@
+{
+  "repo": "evangelosvlachos96-dotcom/booking-microservices",
+  "commit": "40789dcb8a17b5503ef5d61db408d9c6f8de6602",
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "shots": 0,
+  "history": false,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 265548,
+    "output_tokens": 7502,
+    "output_tokens_details": {
+      "thinking_tokens": 3147
+    },
+    "server_tool_use": null,
+    "service_tier": "standard",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "Cyclic Dependency",
+      "project": "Booking",
+      "namespace": "Booking.Booking.Models",
+      "description": "Cycle Booking.Booking.Models <-> Booking.Booking.Features.CreatingBook.V1. The Booking aggregate creates and applies BookingCreatedDomainEvent, and CreateBookingCommandHandler uses Models.Booking.",
+      "participating_classes": [
+        "Booking.Booking.Models.Booking",
+        "Booking.Booking.Features.CreatingBook.V1.CreateBookingCommandHandler",
+        "Booking.Booking.Features.CreatingBook.V1.BookingCreatedDomainEvent"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "Flight",
+      "namespace": "Flight.Aircrafts.Models",
+      "description": "Cycle Flight.Aircrafts.Models <-> Flight.Aircrafts.Features.CreatingAircraft.V1. Aircraft raises AircraftCreatedDomainEvent, and the CreateAircraft handlers use Aircraft and AircraftReadModel.",
+      "participating_classes": [
+        "Flight.Aircrafts.Models.Aircraft",
+        "Flight.Aircrafts.Features.CreatingAircraft.V1.CreateAircraftHandler",
+        "Flight.Aircrafts.Features.CreatingAircraft.V1.CreateAircraftMongoHandler"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "Flight",
+      "namespace": "Flight.Airports.Models",
+      "description": "Cycle Flight.Airports.Models <-> Flight.Airports.Features.CreatingAirport.V1. Airport raises AirportCreatedDomainEvent, and the CreateAirport handlers use Airport and AirportReadModel.",
+      "participating_classes": [
+        "Flight.Airports.Models.Airport",
+        "Flight.Airports.Features.CreatingAirport.V1.CreateAirportHandler",
+        "Flight.Airports.Features.CreatingAirport.V1.CreateAirportMongoHandler"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "Flight",
+      "namespace": "Flight.Flights.Models",
+      "description": "Cycle Flight.Flights.Models <-> Flight.Flights.Features.CreatingFlight.V1. Flight raises FlightCreatedDomainEvent, and CreateFlightHandler and CreateFlightMongoHandler use Models.Flight and FlightReadModel.",
+      "participating_classes": [
+        "Flight.Flights.Models.Flight",
+        "Flight.Flights.Features.CreatingFlight.V1.CreateFlightHandler",
+        "Flight.Flights.Features.CreatingFlight.V1.CreateFlightMongoHandler"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "Flight",
+      "namespace": "Flight.Flights.Models",
+      "description": "Cycle Flight.Flights.Models <-> Flight.Flights.Features.UpdatingFlight.V1. Flight.Update raises FlightUpdatedDomainEvent, and UpdateFlightMongoCommandHandler uses FlightReadModel.",
+      "participating_classes": [
+        "Flight.Flights.Models.Flight",
+        "Flight.Flights.Features.UpdatingFlight.V1.UpdateFlightMongoCommandHandler"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "Flight",
+      "namespace": "Flight.Flights.Models",
+      "description": "Cycle Flight.Flights.Models <-> Flight.Flights.Features.DeletingFlight.V1. Flight.Delete raises FlightDeletedDomainEvent, and DeleteFlightMongoCommandHandler uses FlightReadModel.",
+      "participating_classes": [
+        "Flight.Flights.Models.Flight",
+        "Flight.Flights.Features.DeletingFlight.V1.DeleteFlightMongoCommandHandler"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "Flight",
+      "namespace": "Flight.Seats.Models",
+      "description": "Cycle Flight.Seats.Models <-> Flight.Seats.Features.CreatingSeat.V1. Seat raises SeatCreatedDomainEvent, and the CreateSeat handlers use Seat and SeatReadModel.",
+      "participating_classes": [
+        "Flight.Seats.Models.Seat",
+        "Flight.Seats.Features.CreatingSeat.V1.CreateSeatCommandHandler",
+        "Flight.Seats.Features.CreatingSeat.V1.CreateSeatMongoHandler"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "Flight",
+      "namespace": "Flight.Seats.Models",
+      "description": "Cycle Flight.Seats.Models <-> Flight.Seats.Features.ReservingSeat.V1. Seat.ReserveSeat raises SeatReservedDomainEvent, and ReserveSeatMongoHandler uses SeatReadModel.",
+      "participating_classes": [
+        "Flight.Seats.Models.Seat",
+        "Flight.Seats.Features.ReservingSeat.V1.ReserveSeatMongoHandler"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "Flight",
+      "namespace": "Flight.Data",
+      "description": "Cycle Flight -> Flight.Aircrafts.Features.CreatingAircraft.V1 -> Flight.Data -> Flight. FlightEventMapper uses the feature commands, the handlers use FlightDbContext, and FlightDbContext references FlightRoot.",
+      "participating_classes": [
+        "Flight.FlightEventMapper",
+        "Flight.Aircrafts.Features.CreatingAircraft.V1.CreateAircraftHandler",
+        "Flight.Data.FlightDbContext"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "Passenger",
+      "namespace": "Passenger.Passengers.Models",
+      "description": "Cycle Passenger.Passengers.Models <-> Passenger.Identity.Consumers.RegisteringNewUser.V1. Passenger raises PassengerCreatedDomainEvent, and RegisterNewUserHandler calls Passenger.Create.",
+      "participating_classes": [
+        "Passenger.Passengers.Models.Passenger",
+        "Passenger.Identity.Consumers.RegisteringNewUser.V1.RegisterNewUserHandler"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "Passenger",
+      "namespace": "Passenger.Passengers.Models",
+      "description": "Cycle Passenger.Passengers.Models <-> Passenger.Passengers.Features.CompletingRegisterPassenger.V1. Passenger raises PassengerRegistrationCompletedDomainEvent, and CompleteRegisterPassengerMongoHandler uses PassengerReadModel.",
+      "participating_classes": [
+        "Passenger.Passengers.Models.Passenger",
+        "Passenger.Passengers.Features.CompletingRegisterPassenger.V1.CompleteRegisterPassengerMongoHandler"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "BuildingBlocks",
+      "namespace": "BuildingBlocks.EventStoreDB.Events",
+      "description": "Cycle BuildingBlocks.EventStoreDB.Events <-> BuildingBlocks.EventStoreDB.Serialization. AggregateStreamExtensions and StreamEventExtensions use the Deserialize extension, and EventStoreDBSerializer uses EventTypeMapper.",
+      "participating_classes": [
+        "BuildingBlocks.EventStoreDB.Events.AggregateStreamExtensions",
+        "BuildingBlocks.EventStoreDB.Events.StreamEventExtensions",
+        "BuildingBlocks.EventStoreDB.Serialization.EventStoreDBSerializer"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "BuildingBlocks",
+      "namespace": "BuildingBlocks.OpenTelemetryCollector",
+      "description": "Cycle BuildingBlocks.OpenTelemetryCollector <-> BuildingBlocks.OpenTelemetryCollector.DiagnosticsProvider. Extensions registers CustomeDiagnosticsProvider, which uses CreateActivityInfo, ObservabilityOptions and ActivityExtensions.",
+      "participating_classes": [
+        "BuildingBlocks.OpenTelemetryCollector.Extensions",
+        "BuildingBlocks.OpenTelemetryCollector.DiagnosticsProvider.CustomeDiagnosticsProvider",
+        "BuildingBlocks.OpenTelemetryCollector.DiagnosticsProvider.IDiagnosticsProvider"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "BuildingBlocks",
+      "namespace": "BuildingBlocks.OpenTelemetryCollector.CoreDiagnostics.Commands",
+      "description": "Cycle BuildingBlocks.OpenTelemetryCollector <-> BuildingBlocks.OpenTelemetryCollector.CoreDiagnostics.Commands. Extensions registers CommandHandlerActivity and CommandHandlerMetrics, which use TelemetryTags, ObservabilityConstant and CreateActivityInfo.",
+      "participating_classes": [
+        "BuildingBlocks.OpenTelemetryCollector.Extensions",
+        "BuildingBlocks.OpenTelemetryCollector.CoreDiagnostics.Commands.CommandHandlerActivity",
+        "BuildingBlocks.OpenTelemetryCollector.CoreDiagnostics.Commands.CommandHandlerMetrics"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "BuildingBlocks",
+      "namespace": "BuildingBlocks.OpenTelemetryCollector.CoreDiagnostics.Query",
+      "description": "Cycle BuildingBlocks.OpenTelemetryCollector <-> BuildingBlocks.OpenTelemetryCollector.CoreDiagnostics.Query. Extensions registers QueryHandlerActivity and QueryHandlerMetrics, which use TelemetryTags, ObservabilityConstant and CreateActivityInfo.",
+      "participating_classes": [
+        "BuildingBlocks.OpenTelemetryCollector.Extensions",
+        "BuildingBlocks.OpenTelemetryCollector.CoreDiagnostics.Query.QueryHandlerActivity",
+        "BuildingBlocks.OpenTelemetryCollector.CoreDiagnostics.Query.QueryHandlerMetrics"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "BuildingBlocks",
+      "namespace": "BuildingBlocks.Web",
+      "description": "BuildingBlocks.Web mixes unrelated concerns that do not use each other. These include API versioning, configuration binding, correlation ids, current user resolution, minimal endpoint registration, an MVC base controller, route slugification and test-only DI replacement and hosted-service helpers.",
+      "participating_classes": [
+        "BuildingBlocks.Web.ApiVersioningExtensions",
+        "BuildingBlocks.Web.ConfigurationExtensions",
+        "BuildingBlocks.Web.CorrelationExtensions",
+        "BuildingBlocks.Web.CurrentUserProvider",
+        "BuildingBlocks.Web.MinimalApiExtensions",
+        "BuildingBlocks.Web.BaseController",
+        "BuildingBlocks.Web.SlugifyParameterTransformer",
+        "BuildingBlocks.Web.ServiceCollectionExtensions",
+        "BuildingBlocks.Web.ServiceProviderExtensions"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "Passenger",
+      "namespace": "Passenger.Exceptions",
+      "description": "Passenger domain error handling is split between Passenger.Exceptions and Passenger.Passengers.Exceptions, which both define InvalidAgeException, InvalidNameException, InvalidPassportNumberException, PassengerNotExist and PassengerNotFoundException. Passenger.Passengers.ValueObjects.PassengerId uses the first namespace while the other value objects use the second.",
+      "participating_classes": [
+        "Passenger.Exceptions.InvalidAgeException",
+        "Passenger.Exceptions.InvalidNameException",
+        "Passenger.Exceptions.InvalidPassportNumberException",
+        "Passenger.Exceptions.PassengerNotExist",
+        "Passenger.Exceptions.PassengerNotFoundException",
+        "Passenger.Exceptions.InvalidPassengerIdException",
+        "Passenger.Passengers.Exceptions.InvalidAgeException",
+        "Passenger.Passengers.Exceptions.InvalidNameException",
+        "Passenger.Passengers.Exceptions.InvalidPassportNumberException",
+        "Passenger.Passengers.Exceptions.PassengerNotExist",
+        "Passenger.Passengers.Exceptions.PassengerNotFoundException"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+Project,Namespace,Ca types,Ce types
+Booking.Api,Booking.Api,,
+Booking.Api,System.Runtime.CompilerServices,,
+Booking.Api,Microsoft.AspNetCore.OpenApi.Generated,,
+Booking.Api,default,Integration.Test.Booking.Features.CreateBookingTests' Integration.Test.BookingIntegrationTestBase' Integration.Test.IntegrationTestCollection' Contract.Test.BookingProviderContractFixture,

@@ -1,0 +1,4 @@
+Project,Namespace,Ca types,Ce types
+ServiceDefaults,ServiceDefaults,,
+ServiceDefaults,System.Runtime.CompilerServices,,
+ServiceDefaults,Microsoft.AspNetCore.OpenApi.Generated,,

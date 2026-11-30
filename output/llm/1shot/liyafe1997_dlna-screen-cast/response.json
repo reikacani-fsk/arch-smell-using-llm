@@ -1,0 +1,90 @@
+{
+  "repo": "liyafe1997/dlna-screen-cast",
+  "commit": "38d127866cb8723ac99c8504d8c59185df00397d",
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "shots": 1,
+  "history": false,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 217684,
+    "output_tokens": 3332,
+    "output_tokens_details": {
+      "thinking_tokens": 1749
+    },
+    "server_tool_use": null,
+    "service_tier": "standard",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Abstractions",
+      "description": "DesktopDlnaCast.Core.Abstractions and DesktopDlnaCast.Core.Casting depend on each other. The session interfaces in Abstractions (IStaticMediaTestSession, ICastSession) expose CastSessionState, CastFailure and CastStopReason from Casting, and LiveCastSession, StaticMediaTestSession and UnavailableMediaCaptureSessionFactory in Casting implement and consume the Abstractions interfaces.",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Abstractions.IStaticMediaTestSession",
+        "DesktopDlnaCast.Core.Abstractions.ICastSession",
+        "DesktopDlnaCast.Core.Casting.LiveCastSession",
+        "DesktopDlnaCast.Core.Casting.StaticMediaTestSession",
+        "DesktopDlnaCast.Core.Casting.UnavailableMediaCaptureSessionFactory"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Abstractions",
+      "description": "DesktopDlnaCast.Core.Abstractions (Ce=2, Ca=3, I=0.40) depends on the less stable DesktopDlnaCast.Core.Casting (Ce=2, Ca=2, I=0.50) through its session interfaces.",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Abstractions.IStaticMediaTestSession",
+        "DesktopDlnaCast.Core.Abstractions.ICastSession"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Upnp",
+      "namespace": "DesktopDlnaCast.Upnp.Description",
+      "description": "DesktopDlnaCast.Upnp.Description and DesktopDlnaCast.Upnp.Discovery depend on each other. DeviceDescriptionParser uses SsdpUsn from Discovery, and SsdpDiscoveryService uses IDeviceDescriptionClient and RendererDeviceDescription from Description.",
+      "participating_classes": [
+        "DesktopDlnaCast.Upnp.Description.DeviceDescriptionParser",
+        "DesktopDlnaCast.Upnp.Discovery.SsdpDiscoveryService"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "DesktopDlnaCast.Upnp",
+      "namespace": "DesktopDlnaCast.Upnp.Description",
+      "description": "DesktopDlnaCast.Upnp.Description (Ce=3, Ca=7, I=0.30) is used by most of the UPnP components, yet it depends on the less stable DesktopDlnaCast.Upnp.Discovery (Ce=1, Ca=2, I=0.33) through DeviceDescriptionParser's use of SsdpUsn.",
+      "participating_classes": [
+        "DesktopDlnaCast.Upnp.Description.DeviceDescriptionParser"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Media.Interop",
+      "namespace": "DesktopDlnaCast.Media.Interop",
+      "description": "DesktopDlnaCast.Media.Interop and DesktopDlnaCast.Media.Interop.Native depend on each other. NativeMediaCaptureSession and NativeMediaCaptureSessionFactory use NativeMethods, NativeResult and the native structures, while NativeMethods references NativeAbi.LibraryName from the root namespace.",
+      "participating_classes": [
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSession",
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSessionFactory",
+        "DesktopDlnaCast.Media.Interop.Native.NativeMethods"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "DesktopDlnaCast.Media.Interop",
+      "namespace": "DesktopDlnaCast.Media.Interop",
+      "description": "DesktopDlnaCast.Media.Interop (Ce=1, Ca=2, I=0.33) depends on the less stable DesktopDlnaCast.Media.Interop.Native (Ce=1, Ca=1, I=0.50).",
+      "participating_classes": [
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSession",
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSessionFactory"
+      ]
+    }
+  ]
+}

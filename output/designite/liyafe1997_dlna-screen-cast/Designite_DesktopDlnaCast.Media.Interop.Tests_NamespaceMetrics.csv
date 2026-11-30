@@ -1,0 +1,6 @@
+Project,Namespace,Ca types,Ce types
+DesktopDlnaCast.Media.Interop.Tests,DesktopDlnaCast.Media.Interop.Tests.NativeCaptureProbe,,
+DesktopDlnaCast.Media.Interop.Tests,DesktopDlnaCast.Media.Interop.Tests.NativeCastProbe,,
+DesktopDlnaCast.Media.Interop.Tests,DesktopDlnaCast.Media.Interop.Tests.Native,,DesktopDlnaCast.Media.Interop.NativeAbi' DesktopDlnaCast.Media.Interop.Native.NativeResult' DesktopDlnaCast.Media.Interop.Native.NativeStreamConfiguration' DesktopDlnaCast.Media.Interop.Native.NativeSessionStatistics' DesktopDlnaCast.Media.Interop.Native.NativeEncoderDiagnostics
+DesktopDlnaCast.Media.Interop.Tests,DesktopDlnaCast.Media.Interop.Tests,,DesktopDlnaCast.Core.Models.CaptureSourceKind' DesktopDlnaCast.Media.Interop.WindowsDisplayCaptureSourceProvider' DesktopDlnaCast.Media.Interop.WindowsDisplayPreviewProvider
+DesktopDlnaCast.Media.Interop.Tests,default,,

@@ -1,9 +1,4 @@
 repo,url,tag,commit
-evangelosvlachos96-dotcom/booking-microservices,https://github.com/evangelosvlachos96-dotcom/booking-microservices,,40789dcb8a17b5503ef5d61db408d9c6f8de6602
-chenjie2010/BlueSolution,https://github.com/chenjie2010/BlueSolution,,7546bfde5336186c007e6c70b04562a117a20008
-michelegibson/Tweaker,https://github.com/michelegibson/Tweaker,,837a65d2c50a5f60a50f29eeffb2162a97bc805b
-kangarooking/Ta,https://github.com/kangarooking/Ta,windows-v0.1.0,7c93d2ef57bd9e0b17a4ef83ce12016ffb177fbc
-liyafe1997/dlna-screen-cast,https://github.com/liyafe1997/dlna-screen-cast,1.2.0.0,38d127866cb8723ac99c8504d8c59185df00397d
 ky2421/Windows-Environment-Management-Platform-WEMP-,https://github.com/ky2421/Windows-Environment-Management-Platform-WEMP-,v1.0.1,531c67e59fae54f0a7c5085796546d08c3c8a780
 keeleycenc/cc-our-story,https://github.com/keeleycenc/cc-our-story,v1.7.1,174c0075ae0a74592b64fa7577605fdef8e7195e
 Matteo842/CrashBandicoot-Launcher,https://github.com/Matteo842/CrashBandicoot-Launcher,2.1,df6767309961f1df1557357402a14c24d1d00d50
@@ -32,3 +27,8 @@ ckidwell/DMG-Godot-Starter-Template,https://github.com/ckidwell/DMG-Godot-Starte
 elmdodnirbrimoj9390-blip/HV,https://github.com/elmdodnirbrimoj9390-blip/HV,,22960bb73b248c6a16fe67e74417d296ae73f2e0
 zo1223/OpaiTV,https://github.com/zo1223/OpaiTV,v1.3.17,e137971afcca15d93b1c87f5eccd705bed82894c
 rkacani/bookstore,https://github.com/rkacani/bookstore,,9a6634f70ff10ff582d81f07717736af4041242c
+evangelosvlachos96-dotcom/booking-microservices,https://github.com/evangelosvlachos96-dotcom/booking-microservices,,40789dcb8a17b5503ef5d61db408d9c6f8de6602
+chenjie2010/BlueSolution,https://github.com/chenjie2010/BlueSolution,,7546bfde5336186c007e6c70b04562a117a20008
+michelegibson/Tweaker,https://github.com/michelegibson/Tweaker,,837a65d2c50a5f60a50f29eeffb2162a97bc805b
+kangarooking/Ta,https://github.com/kangarooking/Ta,v1.1.0,ae3ad497d4c8026dc0e7089f7bedc9a92560296c
+liyafe1997/dlna-screen-cast,https://github.com/liyafe1997/dlna-screen-cast,1.2.0.0,38d127866cb8723ac99c8504d8c59185df00397d

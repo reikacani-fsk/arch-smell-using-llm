@@ -1,0 +1,5 @@
+Project,Namespace,Ca types,Ce types
+Identity.Api,Identity.Api,,
+Identity.Api,default,Integration.Test.Identity.Features.RegisterNewUserTests' Integration.Test.IdentityIntegrationTestBase' Integration.Test.IntegrationTestCollection' Contract.Test.IdentityProviderContractFixture,
+Identity.Api,System.Runtime.CompilerServices,,
+Identity.Api,Microsoft.AspNetCore.OpenApi.Generated,,
