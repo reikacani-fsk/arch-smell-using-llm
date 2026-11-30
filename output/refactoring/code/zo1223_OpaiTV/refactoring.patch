@@ -1,0 +1,252 @@
+diff --git a/desktop/OrionTV.Desktop.App/App.xaml b/desktop/OrionTV.Desktop.App/App.xaml
+index a053820..8546ab9 100644
+--- a/desktop/OrionTV.Desktop.App/App.xaml
++++ b/desktop/OrionTV.Desktop.App/App.xaml
+@@ -2,7 +2,7 @@
+              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+              xmlns:local="clr-namespace:OrionTV.Desktop.App"
+-             StartupUri="MainWindow.xaml">
++             StartupUri="Views/MainWindow.xaml">
+     <Application.Resources>
+         <!-- 深色主题配色：蓝灰面板 + 绿色强调 -->
+         <SolidColorBrush x:Key="AppBackgroundBrush" Color="#151718" />
+diff --git a/desktop/OrionTV.Desktop.App/LocalPlayback/MpvLocalEngine.cs b/desktop/OrionTV.Desktop.App/LocalPlayback/MpvLocalEngine.cs
+index 90e6e12..f116a98 100644
+--- a/desktop/OrionTV.Desktop.App/LocalPlayback/MpvLocalEngine.cs
++++ b/desktop/OrionTV.Desktop.App/LocalPlayback/MpvLocalEngine.cs
+@@ -5,6 +5,7 @@ using System.IO.Pipes;
+ using System.Text;
+ using System.Text.Json;
+ using System.Windows.Threading;
++using OrionTV.Desktop.Core;
+ 
+ namespace OrionTV.Desktop.App.LocalPlayback;
+ 
+diff --git a/desktop/OrionTV.Desktop.App/Navigation.cs b/desktop/OrionTV.Desktop.App/Navigation.cs
+index 5c35418..9ff2730 100644
+--- a/desktop/OrionTV.Desktop.App/Navigation.cs
++++ b/desktop/OrionTV.Desktop.App/Navigation.cs
+@@ -29,18 +29,6 @@ public interface IAppHost
+     void SetFullscreen(bool enabled);
+ }
+ 
+-/// <summary>页面可选实现：导航到该页时接收参数。</summary>
+-public interface INavigationAware
+-{
+-    void OnNavigatedTo(object? parameter);
+-}
+-
+-public interface INavigationVisibilityAware
+-{
+-    void OnShown();
+-    void OnHidden();
+-}
+-
+ public sealed record PlaybackResumeContext(
+     int EpisodeIndex,
+     double PositionMs,
+diff --git a/desktop/OrionTV.Desktop.App/PlaybackController.cs b/desktop/OrionTV.Desktop.App/PlaybackController.cs
+index 3d4d537..a3ac92a 100644
+--- a/desktop/OrionTV.Desktop.App/PlaybackController.cs
++++ b/desktop/OrionTV.Desktop.App/PlaybackController.cs
+@@ -4,18 +4,6 @@ using OrionTV.Desktop.Core;
+ 
+ namespace OrionTV.Desktop.App;
+ 
+-/// <summary>播放状态（聚合 LibVLC 事件，供 UI 显示加载/缓冲/错误/暂停态）。</summary>
+-public enum PlaybackState
+-{
+-    Idle,
+-    Opening,
+-    Buffering,
+-    Playing,
+-    Paused,
+-    Ended,
+-    Error,
+-}
+-
+ /// <summary>
+ /// 封装 LibVLC <see cref="MediaPlayer"/> 的稳定播放控制：
+ /// - 切换媒体先 Stop、加锁串行化并按代次防抖，避免快速切台/换集导致的黑屏与崩溃；
+diff --git a/desktop/OrionTV.Desktop.App/AiSourceWatcher.cs b/desktop/OrionTV.Desktop.App/Views/AiSourceWatcher.cs
+similarity index 98%
+rename from desktop/OrionTV.Desktop.App/AiSourceWatcher.cs
+rename to desktop/OrionTV.Desktop.App/Views/AiSourceWatcher.cs
+index 2594182..fa690a6 100644
+--- a/desktop/OrionTV.Desktop.App/AiSourceWatcher.cs
++++ b/desktop/OrionTV.Desktop.App/Views/AiSourceWatcher.cs
+@@ -2,7 +2,7 @@ using System.IO;
+ using System.Windows.Threading;
+ using OrionTV.Desktop.Core;
+ 
+-namespace OrionTV.Desktop.App;
++namespace OrionTV.Desktop.App.Views;
+ 
+ /// <summary>
+ /// 监视 AI 写入的 extra_sources.json / settings.json，防抖后通知应用重载源。
+diff --git a/desktop/OrionTV.Desktop.App/LiveChannelViewModel.cs b/desktop/OrionTV.Desktop.App/Views/LiveChannelViewModel.cs
+similarity index 98%
+rename from desktop/OrionTV.Desktop.App/LiveChannelViewModel.cs
+rename to desktop/OrionTV.Desktop.App/Views/LiveChannelViewModel.cs
+index 136c968..abd6803 100644
+--- a/desktop/OrionTV.Desktop.App/LiveChannelViewModel.cs
++++ b/desktop/OrionTV.Desktop.App/Views/LiveChannelViewModel.cs
+@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
+ using System.Windows.Media;
+ using OrionTV.Desktop.Core;
+ 
+-namespace OrionTV.Desktop.App;
++namespace OrionTV.Desktop.App.Views;
+ 
+ /// <summary>
+ /// 频道列表项视图模型：包裹不可变的 <see cref="LiveChannel"/> 记录，
+diff --git a/desktop/OrionTV.Desktop.App/LocalCachePlaybackCatalog.cs b/desktop/OrionTV.Desktop.App/Views/LocalCachePlaybackCatalog.cs
+similarity index 99%
+rename from desktop/OrionTV.Desktop.App/LocalCachePlaybackCatalog.cs
+rename to desktop/OrionTV.Desktop.App/Views/LocalCachePlaybackCatalog.cs
+index f9515d7..0687193 100644
+--- a/desktop/OrionTV.Desktop.App/LocalCachePlaybackCatalog.cs
++++ b/desktop/OrionTV.Desktop.App/Views/LocalCachePlaybackCatalog.cs
+@@ -3,7 +3,7 @@ using System.Security.Cryptography;
+ using System.Text;
+ using OrionTV.Desktop.Core;
+ 
+-namespace OrionTV.Desktop.App;
++namespace OrionTV.Desktop.App.Views;
+ 
+ internal sealed record LocalCachePlaybackGroup(
+     string Id,
+diff --git a/desktop/OrionTV.Desktop.App/MainWindow.xaml b/desktop/OrionTV.Desktop.App/Views/MainWindow.xaml
+similarity index 98%
+rename from desktop/OrionTV.Desktop.App/MainWindow.xaml
+rename to desktop/OrionTV.Desktop.App/Views/MainWindow.xaml
+index eeaf129..b0ab818 100644
+--- a/desktop/OrionTV.Desktop.App/MainWindow.xaml
++++ b/desktop/OrionTV.Desktop.App/Views/MainWindow.xaml
+@@ -1,4 +1,4 @@
+-<Window x:Class="OrionTV.Desktop.App.MainWindow"
++<Window x:Class="OrionTV.Desktop.App.Views.MainWindow"
+         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+diff --git a/desktop/OrionTV.Desktop.App/MainWindow.xaml.cs b/desktop/OrionTV.Desktop.App/Views/MainWindow.xaml.cs
+similarity index 99%
+rename from desktop/OrionTV.Desktop.App/MainWindow.xaml.cs
+rename to desktop/OrionTV.Desktop.App/Views/MainWindow.xaml.cs
+index 0259fc5..42bd728 100644
+--- a/desktop/OrionTV.Desktop.App/MainWindow.xaml.cs
++++ b/desktop/OrionTV.Desktop.App/Views/MainWindow.xaml.cs
+@@ -1,8 +1,7 @@
+ using System.Windows;
+ using System.Windows.Controls;
+-using OrionTV.Desktop.App.Views;
+ 
+-namespace OrionTV.Desktop.App;
++namespace OrionTV.Desktop.App.Views;
+ 
+ /// <summary>导航壳：左侧侧边栏 + 内容区，实现 <see cref="IAppHost"/>。</summary>
+ public partial class MainWindow : Window, IAppHost
+diff --git a/desktop/OrionTV.Desktop.App/Views/NavigationContracts.cs b/desktop/OrionTV.Desktop.App/Views/NavigationContracts.cs
+new file mode 100644
+index 0000000..67a5610
+--- /dev/null
++++ b/desktop/OrionTV.Desktop.App/Views/NavigationContracts.cs
+@@ -0,0 +1,13 @@
++namespace OrionTV.Desktop.App.Views;
++
++/// <summary>页面可选实现：导航到该页时接收参数。</summary>
++public interface INavigationAware
++{
++    void OnNavigatedTo(object? parameter);
++}
++
++public interface INavigationVisibilityAware
++{
++    void OnShown();
++    void OnHidden();
++}
+diff --git a/desktop/OrionTV.Desktop.App/OsdController.cs b/desktop/OrionTV.Desktop.App/Views/OsdController.cs
+similarity index 98%
+rename from desktop/OrionTV.Desktop.App/OsdController.cs
+rename to desktop/OrionTV.Desktop.App/Views/OsdController.cs
+index 609e2a3..0682f00 100644
+--- a/desktop/OrionTV.Desktop.App/OsdController.cs
++++ b/desktop/OrionTV.Desktop.App/Views/OsdController.cs
+@@ -3,7 +3,7 @@ using System.Windows.Input;
+ using System.Windows.Media.Animation;
+ using System.Windows.Threading;
+ 
+-namespace OrionTV.Desktop.App;
++namespace OrionTV.Desktop.App.Views;
+ 
+ /// <summary>
+ /// 播放器 OSD 自动隐藏：鼠标移动时显示控制层并重置计时，静止数秒后淡出并隐藏光标；
+diff --git a/desktop/OrionTV.Desktop.App/PlayerKeyboardHook.cs b/desktop/OrionTV.Desktop.App/Views/PlayerKeyboardHook.cs
+similarity index 99%
+rename from desktop/OrionTV.Desktop.App/PlayerKeyboardHook.cs
+rename to desktop/OrionTV.Desktop.App/Views/PlayerKeyboardHook.cs
+index 2620ae9..8a0624c 100644
+--- a/desktop/OrionTV.Desktop.App/PlayerKeyboardHook.cs
++++ b/desktop/OrionTV.Desktop.App/Views/PlayerKeyboardHook.cs
+@@ -3,7 +3,7 @@ using System.Windows;
+ using System.Windows.Input;
+ using System.Windows.Interop;
+ 
+-namespace OrionTV.Desktop.App;
++namespace OrionTV.Desktop.App.Views;
+ 
+ /// <summary>
+ /// Captures player shortcuts even when keyboard focus belongs to an embedded native video HWND
+diff --git a/desktop/OrionTV.Desktop.App/VodCacheLookup.cs b/desktop/OrionTV.Desktop.App/Views/VodCacheLookup.cs
+similarity index 97%
+rename from desktop/OrionTV.Desktop.App/VodCacheLookup.cs
+rename to desktop/OrionTV.Desktop.App/Views/VodCacheLookup.cs
+index 7b25a18..ce6fff1 100644
+--- a/desktop/OrionTV.Desktop.App/VodCacheLookup.cs
++++ b/desktop/OrionTV.Desktop.App/Views/VodCacheLookup.cs
+@@ -1,4 +1,4 @@
+-namespace OrionTV.Desktop.App;
++namespace OrionTV.Desktop.App.Views;
+ 
+ internal sealed class VodCacheLookup
+ {
+diff --git a/desktop/OrionTV.Desktop.Core/PlaybackState.cs b/desktop/OrionTV.Desktop.Core/PlaybackState.cs
+new file mode 100644
+index 0000000..91bceb0
+--- /dev/null
++++ b/desktop/OrionTV.Desktop.Core/PlaybackState.cs
+@@ -0,0 +1,13 @@
++namespace OrionTV.Desktop.Core;
++
++/// <summary>播放状态（由各播放引擎聚合原生事件，供 UI 显示加载/缓冲/错误/暂停态）。</summary>
++public enum PlaybackState
++{
++    Idle,
++    Opening,
++    Buffering,
++    Playing,
++    Paused,
++    Ended,
++    Error,
++}
+diff --git a/desktop/OrionTV.Desktop.Tests/LocalCachePlaybackCatalogTests.cs b/desktop/OrionTV.Desktop.Tests/LocalCachePlaybackCatalogTests.cs
+index bfb9ea8..a684ba7 100644
+--- a/desktop/OrionTV.Desktop.Tests/LocalCachePlaybackCatalogTests.cs
++++ b/desktop/OrionTV.Desktop.Tests/LocalCachePlaybackCatalogTests.cs
+@@ -1,4 +1,5 @@
+ using OrionTV.Desktop.App;
++using OrionTV.Desktop.App.Views;
+ 
+ namespace OrionTV.Desktop.Tests;
+ 
+diff --git a/desktop/OrionTV.Desktop.Tests/VodCacheLookupTests.cs b/desktop/OrionTV.Desktop.Tests/VodCacheLookupTests.cs
+index 9d9ce0d..911da21 100644
+--- a/desktop/OrionTV.Desktop.Tests/VodCacheLookupTests.cs
++++ b/desktop/OrionTV.Desktop.Tests/VodCacheLookupTests.cs
+@@ -1,4 +1,5 @@
+ using OrionTV.Desktop.App;
++using OrionTV.Desktop.App.Views;
+ 
+ namespace OrionTV.Desktop.Tests;
+ 
