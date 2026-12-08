@@ -1,0 +1,18 @@
+Designite Console (Version 5.3.0.0)
+(c) 2026 Designite. All rights reserved.
+Analyzing projects...
+Analyzing projects - Done.
+Exporting results in CSV files...
+Exporting results in CSV files - Done.
+--------Analysis summary--------
+Solution path: C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\idlerunner00_procedural-pixel-creatures\ProceduralPixelCreatures.sln
+Total namespaces: 16	Total classes: 264
+Total methods: 1346	Total lines of code: 28213
+Total architecture smells: 39
+Total design smells: 260
+Total implementation smells: 12438
+Total testability smells: 327
+Total test smells: 0
+Total duplication: 0%
+--------------------------------
+Processing complete.

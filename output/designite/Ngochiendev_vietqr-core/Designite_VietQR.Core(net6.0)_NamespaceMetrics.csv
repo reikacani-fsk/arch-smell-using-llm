@@ -1,0 +1,2 @@
+Project,Namespace,Ca types,Ce types
+VietQR.Core(net6.0),VietQR.Core,VietQR.Api.Controllers.BanksController' VietQR.Api.Controllers.QrCodesController' VietQR.Deeplink.Client.VietQrExtensions' VietQR.Deeplink.Client.IVietQrDeeplinkClient' VietQR.Api.Controllers.DeeplinkController' VietQR.Deeplink.Client.VietQrDeeplinkClient' VietQR.Api.Controllers.DiagnosticsController,

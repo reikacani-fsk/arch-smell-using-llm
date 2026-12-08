@@ -1,0 +1,2 @@
+Smell,Project,Namespace,Class,File,Description
+Global State,CPURacer.Capture,CPURacer.Capture,DiagLog,C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.Capture\DiagLog.cs,The tool detected the smell in this class because the class can be accessed as a `global` state.

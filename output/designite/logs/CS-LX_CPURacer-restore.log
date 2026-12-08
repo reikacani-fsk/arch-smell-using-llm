@@ -1,0 +1,10 @@
+C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.TrackNative\CPURacer.TrackNative.vcxproj : warning NU1503: Skipping restore for project 'C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.TrackNative\CPURacer.TrackNative.vcxproj'. The project file may be invalid or missing targets required for restore. [C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.sln]
+  Determining projects to restore...
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.Localization\CPURacer.Localization.csproj (in 504 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.Native\CPURacer.Native.csproj (in 481 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.Taskmgr\CPURacer.Taskmgr.csproj (in 497 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.Capture\CPURacer.Capture.csproj (in 4,25 sec).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.Game\CPURacer.Game.csproj (in 4,25 sec).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.Overlay\CPURacer.Overlay.csproj (in 4,28 sec).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.App\CPURacer.App.csproj (in 4,28 sec).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.Tests\CPURacer.Tests.csproj (in 5,17 sec).
