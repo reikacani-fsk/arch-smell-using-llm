@@ -42,6 +42,12 @@ bash scripts/screen.sh    # settings (date, size, limit) at the top of the scrip
 bash scripts/analyze.sh   # needs tools/designite/DesigniteConsole.dll
 ```
 
+`screen.sh` leaves out repos with more than 30,000 lines of C# (`MAX_LOC`), so
+that one LLM request stays under ~420k tokens (Designite's free edition allows
+50,000 lines), and repos with two projects of the same name, whose Designite
+results would overwrite each other. Besides the search results it always
+screens `EXTRA_REPOS`, the RQ2 testbed.
+
 `analyze.sh` runs on every repo with solution type `sln` in `data/screened.tsv`.
 To run only some, pass their names as in the `repo` column:
 
@@ -58,6 +64,9 @@ from scratch; with arguments only the rows of the given repos are replaced.
 Before Designite, each solution is restored with `dotnet restore`. Some repos
 make Designite crash once restored; for those the restore output is removed and
 Designite runs again without it (shown as `done (without restore)`).
+A run counts as failed unless Designite finished, was not stopped by the free
+edition's size limit and found classes; a failed repo gets no results folder,
+so later steps skip it. `verify.py` and `refactor.py` use the same check.
 
 ## LLM analysis and comparison
 
@@ -75,7 +84,9 @@ the C# projects in the `.sln` closest to the repo root. The system prompt
 (`prompts/arch_smells.md`) defines the seven architecture smells Designite
 detects: Cyclic Dependency, Unstable Dependency, Ambiguous Interface, God
 Component, Feature Concentration, Scattered Functionality and Dense Structure.
-The model and effort are set at the top of the script.
+The model and effort are set at the top of the script. Before each request the
+prompt's tokens are counted; a repo whose prompt plus the longest answer
+(`MAX_TOKENS`) does not fit in the context window (`CONTEXT`) is skipped.
 
 `--shots N` (default 0) shows the LLM N worked examples before the repo. Each
 example is one earlier exchange: its code as the user turn and its correct
@@ -140,6 +151,11 @@ and raw answer are saved in `response.json` next to it.
   LLM found, `fp` the LLM's instances Designite does not have, `fn` Designite's
   instances the LLM missed; `precision` = tp / (tp + fp), `recall` =
   tp / (tp + fn), and `f1` their harmonic mean.
+
+Designite instances in code the LLM did not get, such as code generated during
+the build (`*.OpenApi.Generated` in `obj/`), are left out: an instance is kept
+only if one of its participating classes is declared in the LLM's `.cs` files.
+This needs the repos in `repos/`.
 
 An LLM instance and a Designite instance count as the same smell (each matched
 at most once, so a smell reported twice counts once as found and once as a

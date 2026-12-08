@@ -24,12 +24,17 @@ export GIT_LFS_SKIP_SMUDGE=1   # don't download Git LFS files
 # Designite is a Windows program: give it Windows paths (C:\...) when running in Git Bash
 winpath() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else echo "$1"; fi; }
 
-# designite <sln> <name>: runs Designite into output/designite/<name>/, fails if Designite reports an exception
+# designite <sln> <name>: runs Designite into output/designite/<name>/. Fails unless Designite finished
+# ("Processing complete") without an exception, was not stopped by the free edition's size limit, and found classes:
+# otherwise it can end with no or empty results and still exit 0
 designite() {
   local log="$OUT/logs/$2-designite.log"
   rm -rf "$OUT/$2" && mkdir -p "$OUT/$2"
   (cd "$DESIGNITE_DIR" && dotnet ./DesigniteConsole.dll -i "$(winpath "$1")" -o "$(winpath "$OUT/$2")") \
-    > "$log" 2>&1 </dev/null && ! grep -q "Exception occurred" "$log"
+    > "$log" 2>&1 </dev/null \
+    && grep -q "Processing complete" "$log" \
+    && ! grep -qE "Exception occurred|trial version allows" "$log" \
+    && ! grep -qE "Total classes: 0([^0-9]|$)" "$log"
 }
 
 [ -f "$SCREENED" ] || { echo "Missing data/screened.tsv - run scripts/screen.sh first."; exit 1; }
@@ -86,10 +91,15 @@ printf '%s\n' "$ALL" | while read -r repo; do
     echo "    Designite failed after restore, retrying without restore"
     mv "$OUT/logs/$name-designite.log" "$OUT/logs/$name-designite-restored.log"
     git -C "$dir" clean -fdxq
-    designite "$sln" "$name" \
-      && echo "    done (without restore) -> output/designite/$name/" \
-      || echo "    Designite failed (see output/designite/logs/$name-designite.log)"
+    if designite "$sln" "$name"; then
+      echo "    done (without restore) -> output/designite/$name/"
+    else
+      # no results folder: later steps must not take a failed run for a repo without smells
+      rm -rf "$OUT/$name"
+      echo "    Designite failed (see output/designite/logs/$name-designite.log)"
+    fi
   else
+    rm -rf "$OUT/$name"
     echo "    Designite failed (see output/designite/logs/$name-designite.log)"
   fi
 done

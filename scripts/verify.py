@@ -18,6 +18,7 @@ Output:  output/verification/<owner>_<repo>/verification.csv     one row per sme
 import argparse
 import csv
 import json
+import re
 import shutil
 import subprocess
 
@@ -56,6 +57,14 @@ def key(row):
     return row["Smell"], row["Project"], row["Namespace"], components
 
 
+def designite_ok(log):
+    """Whether a Designite log shows a finished analysis, as in analyze.sh: no exception, not stopped by the free
+    edition's size limit, and classes found. Otherwise Designite can end with no or empty results and still exit 0,
+    which would read as a commit without smells."""
+    return ("Processing complete" in log and "Exception occurred" not in log
+            and "trial version allows" not in log and not re.search(r"Total classes: 0(?!\d)", log))
+
+
 def run_designite(worktree, sha, out):
     """Runs Designite on commit `sha` into `out`. Returns False if it failed; no .sln counts as no smells."""
     git(worktree, "checkout", "-q", "--force", "--detach", sha)
@@ -69,7 +78,7 @@ def run_designite(worktree, sha, out):
         with open(log, "w") as f:
             done = subprocess.run(["dotnet", "./DesigniteConsole.dll", "-i", str(slns[0]), "-o", str(out)],
                                   cwd=DESIGNITE_DIR, stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
-        return done.returncode == 0 and "Exception occurred" not in log.read_text(errors="replace")
+        return done.returncode == 0 and designite_ok(log.read_text(errors="replace"))
 
     if RESTORE:
         with open(out / "restore.log", "w") as f:

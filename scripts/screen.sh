@@ -4,7 +4,8 @@ export PATH="$PATH:/c/Program Files/GitHub CLI"
 # Usage:   bash scripts/screen.sh
 # Output:  data/screened.tsv  repos Designite can analyze (repo, namespaces, .csproj files, lines of C#, solution type),
 #                        most namespaces first
-#          data/skipped.tsv   repos left out, with the reason (clone failed / Unity project / no .csproj)
+#          data/skipped.tsv   repos left out, with the reason (clone failed / Unity project / no .csproj /
+#                             duplicate project names / too large)
 
 # ---- settings: adjust these ----
 LANGUAGE="csharp"
@@ -12,6 +13,8 @@ CREATED_AFTER="2026-07-01"   # set this to after your LLM's training data cutoff
 MIN_SIZE_KB=500
 MAX_SIZE_KB=20000
 LIMIT=100
+MAX_LOC=30000                # at most ~420k tokens per LLM request (~14 tokens per line); also under Designite's free-edition limit of 50,000
+EXTRA_REPOS="rkacani/bookstore"   # always screened, besides the search results: the RQ2 testbed (testbed/README.md)
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$ROOT/data" && cd "$ROOT/data" || exit 1   # all files below are written to data/
@@ -23,6 +26,7 @@ export GIT_LFS_SKIP_SMUDGE=1   # don't download Git LFS files (images, binaries)
 echo "Searching GitHub..."
 gh search repos --language="$LANGUAGE" --created=">$CREATED_AFTER" --size="$MIN_SIZE_KB..$MAX_SIZE_KB" \
   --archived=false --limit "$LIMIT" --json fullName --jq '.[].fullName' > candidates.txt || exit 1
+for repo in $EXTRA_REPOS; do grep -qxF "$repo" candidates.txt || echo "$repo" >> candidates.txt; done
 total=$(wc -l < candidates.txt | tr -d ' ')
 echo "Found $total candidates."
 
@@ -59,6 +63,15 @@ while read -r repo; do
     continue
   fi
 
+  # Projects with the same name: Designite writes one Designite_<project>_*.csv per name, so they overwrite each other
+  dup=$(find "$dir" -name '*.csproj' -exec basename {} \; | sort | uniq -d | head -1)
+  if [ -n "$dup" ]; then
+    echo "    skipped: duplicate project names ($dup)"
+    printf '%s\tduplicate project names (%s)\n' "$repo" "$dup" >> skipped.tsv
+    rm -rf "$dir"
+    continue
+  fi
+
   # Solution type: "sln" works directly; "slnx-only" needs a classic .sln created first; "none" = only .csproj files
   if [ -n "$(find "$dir" -name '*.sln' | head -1)" ]; then
     sol="sln"
@@ -70,8 +83,13 @@ while read -r repo; do
 
   ns=$(grep -rhoE '^[[:space:]]*namespace[[:space:]]+[A-Za-z0-9_.]+' --include='*.cs' "$dir" | awk '{print $2}' | sort -u | wc -l)
   loc=$(find "$dir" -name '*.cs' -exec cat {} + | wc -l)
-  printf '%s\t%d\t%d\t%d\t%s\n' "$repo" "$ns" "$proj" "$loc" "$sol" >> results.tsv
   rm -rf "$dir"
+  if [ "$loc" -gt "$MAX_LOC" ]; then
+    echo "    skipped: too large ($loc lines of C#)"
+    printf '%s\ttoo large (%d lines of C#)\n' "$repo" "$loc" >> skipped.tsv
+    continue
+  fi
+  printf '%s\t%d\t%d\t%d\t%s\n' "$repo" "$ns" "$proj" "$loc" "$sol" >> results.tsv
 done < candidates.txt
 
 # 3) Sort by number of namespaces and show the top 20

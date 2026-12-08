@@ -1,5 +1,0 @@
-Project,Namespace,Ca types,Ce types
-Passenger.Api,Passenger.Api,,
-Passenger.Api,System.Runtime.CompilerServices,,
-Passenger.Api,Microsoft.AspNetCore.OpenApi.Generated,,
-Passenger.Api,default,Integration.Test.PassengerIntegrationTestBase' Integration.Test.IntegrationTestCollection' Integration.Test.Passenger.Features.CompleteRegisterPassengerTests' Integration.Test.Passenger.Features.GetPassengerByIdTests' Integration.Test.Passenger.Features.RegisterNewUserTests' Contract.Test.PassengerProviderContractFixture,

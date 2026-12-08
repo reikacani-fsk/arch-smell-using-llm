@@ -1,7 +1,0 @@
-Project,Namespace,Ca types,Ce types
-Integration.Test,Integration.Test,Integration.Test.Booking.Features.CreateBookingTests,default.Program' Booking.Data.BookingReadDbContext' BuildingBlocks.TestBase.TestReadFixture<TEntryPoint;TRContext>' BuildingBlocks.TestBase.TestReadBase<TEntryPoint;TRContext>
-Integration.Test,Integration.Test.Booking.Features,,default.Program' Booking.Data.BookingReadDbContext' Flight.GetByIdRequest' Flight.GetAvailableSeatsRequest' Flight.ReserveSeatRequest' Flight.FlightGrpcService' Flight.FlightGrpcServiceClient' Passenger.GetByIdRequest' Passenger.PassengerGrpcService' Passenger.PassengerGrpcServiceClient' BuildingBlocks.TestBase.TestReadFixture<TEntryPoint;TRContext>' Integration.Test.BookingIntegrationTestBase' Integration.Test.Fakes.FakeCreateBookingCommand' Integration.Test.Fakes.FakeFlightResponse' Integration.Test.Fakes.FakeGetAvailableSeatsResponse' Integration.Test.Fakes.FakePassengerResponse' Integration.Test.Fakes.FakeReserveSeatResponse
-Integration.Test,Integration.Test.Fakes,Integration.Test.Booking.Features.CreateBookingTests,Flight.FlightStatus' Flight.GetFlightByIdResult' Flight.FlightResponse' Flight.SeatType' Flight.SeatClass' Flight.GetAvailableSeatsResult' Flight.SeatDtoResponse' Passenger.GetPassengerByIdResult' Passenger.PassengerResponse' Flight.ReserveSeatResult
-Integration.Test,default,,
-Integration.Test,System.Runtime.CompilerServices,,
-Integration.Test,Microsoft.AspNetCore.OpenApi.Generated,,

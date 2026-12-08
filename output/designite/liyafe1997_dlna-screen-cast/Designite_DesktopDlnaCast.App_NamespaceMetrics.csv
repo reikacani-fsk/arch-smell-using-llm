@@ -1,8 +1,0 @@
-Project,Namespace,Ca types,Ce types
-DesktopDlnaCast.App,DesktopDlnaCast.App,,DesktopDlnaCast.App.Diagnostics.IAppLogStore' DesktopDlnaCast.App.Diagnostics.AppLogStore' DesktopDlnaCast.App.ViewModels.MainViewModel' DesktopDlnaCast.Core.Abstractions.IUserSettingsStore' DesktopDlnaCast.Core.Configuration.JsonUserSettingsStore
-DesktopDlnaCast.App,DesktopDlnaCast.App.Commands,DesktopDlnaCast.App.ViewModels.MainViewModel,
-DesktopDlnaCast.App,DesktopDlnaCast.App.Diagnostics,DesktopDlnaCast.App.MainWindow' DesktopDlnaCast.App.App,
-DesktopDlnaCast.App,DesktopDlnaCast.App.ViewModels,DesktopDlnaCast.App.App' DesktopDlnaCast.App.MainWindow,DesktopDlnaCast.App.Commands.AsyncCommand' DesktopDlnaCast.Core.Abstractions.IDlnaDiscoveryService' DesktopDlnaCast.Core.Abstractions.IDlnaRendererClient' DesktopDlnaCast.Core.Abstractions.IDisplayCaptureSourceProvider' DesktopDlnaCast.Core.Abstractions.IDisplayPreviewProvider' DesktopDlnaCast.Core.Abstractions.IUserSettingsStore' DesktopDlnaCast.Core.Abstractions.IStaticMediaTestSession' DesktopDlnaCast.Core.Abstractions.ICastSession' DesktopDlnaCast.Core.Casting.CastSessionState' DesktopDlnaCast.Core.Casting.CastSessionStateChangedEventArgs' DesktopDlnaCast.Core.Casting.CastSessionStateMachine' DesktopDlnaCast.Core.Casting.CastStopReason' DesktopDlnaCast.Core.Models.CaptureSourceKind' DesktopDlnaCast.Core.Models.AspectRatioMode
-DesktopDlnaCast.App,Microsoft.Windows.Foundation.UndockedRegFreeWinRTCS,Microsoft.Windows.ApplicationModel.WindowsAppRuntime.Common.AutoInitialize,
-DesktopDlnaCast.App,Microsoft.Windows.ApplicationModel.WindowsAppRuntime.Common,,Microsoft.Windows.Foundation.UndockedRegFreeWinRTCS.AutoInitialize
-DesktopDlnaCast.App,WinRT.DLNAScreenCastVtableClasses,,

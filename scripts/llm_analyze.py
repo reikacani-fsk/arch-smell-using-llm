@@ -29,6 +29,8 @@ EFFORT = "medium"
 SMELLS = ["Cyclic Dependency", "Unstable Dependency", "Ambiguous Interface", "God Component",
           "Feature Concentration", "Scattered Functionality", "Dense Structure"]
 MIN_COMMITS = 10  # --history skips repos with fewer commits changing the analyzed files
+CONTEXT = 1_000_000  # the model's context window: repos whose prompt and answer do not fit are skipped
+MAX_TOKENS = 64000   # the longest answer, thinking included
 SYSTEM = (ROOT / "prompts" / "arch_smells.md").read_text(encoding="utf-8")
 EXAMPLES = sorted((p for p in (ROOT / "prompts" / "examples").iterdir() if p.is_dir()), key=lambda p: int(p.name))
 
@@ -90,12 +92,12 @@ def schema(project_names):
             "properties": {"smells": {"type": "array", "items": instance}}}
 
 
-def analyze(client, repo_dir, project_files, shots, history_text=""):
+def analyze(client, msgs, project_files):
     with client.messages.stream(
         model=MODEL,
-        max_tokens=64000,
+        max_tokens=MAX_TOKENS,
         system=SYSTEM,
-        messages=messages(repo_dir, project_files, shots, history_text),
+        messages=msgs,
         thinking={"type": "adaptive"},
         output_config={"effort": EFFORT,
                        "format": {"type": "json_schema", "schema": schema(list(project_files))}},
@@ -139,8 +141,14 @@ def main(selected, shots, with_history):
                 continue
             print(f"    history: {n_commits} commits")
 
+        msgs = messages(repo_dir, project_files, shots, history_text)
         try:
-            message, smells = analyze(client, repo_dir, project_files, shots, history_text)
+            n_tokens = client.messages.count_tokens(model=MODEL, system=SYSTEM, messages=msgs).input_tokens
+            if n_tokens + MAX_TOKENS > CONTEXT:
+                print(f"    too large: {n_tokens} input tokens + {MAX_TOKENS} for the answer > {CONTEXT}, skipped")
+                continue
+            print(f"    {n_tokens} input tokens")
+            message, smells = analyze(client, msgs, project_files)
         except (anthropic.APIError, RuntimeError) as e:
             print(f"    LLM failed: {e}")
             continue

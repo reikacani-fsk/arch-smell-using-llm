@@ -1,8 +1,0 @@
-Project,Namespace,Ca types,Ce types
-EndToEnd.Test,EndToEnd.Test.Fakes,EndToEnd.Test.Flight.Features.CreateFlightTests' EndToEnd.Test.Flight.Features.GetFlightByIdTests,Flight.Data.Seed.InitialData' Flight.Flights.Enums.FlightStatus
-EndToEnd.Test,EndToEnd.Test,EndToEnd.Test.Flight.Features.CreateFlightTests' EndToEnd.Test.Flight.Features.GetFlightByIdTests,Flight.Data.FlightDbContext' Flight.Data.FlightReadDbContext' default.Program' BuildingBlocks.TestBase.TestFixture<TEntryPoint;TWContext;TRContext>' BuildingBlocks.TestBase.TestBase<TEntryPoint;TWContext;TRContext>' Flight.Aircrafts.Models.AircraftReadModel' Flight.Airports.Models.AirportReadModel' Flight.Data.Seed.InitialData' Flight.Flights.Models.FlightReadModel' Flight.Seats.Models.SeatReadModel' BuildingBlocks.EFCore.ITestDataSeeder
-EndToEnd.Test,EndToEnd.Test.Flight.Features,,Flight.Data.FlightDbContext' Flight.Data.FlightReadDbContext' default.Program' BuildingBlocks.TestBase.TestFixture<TEntryPoint;TWContext;TRContext>' EndToEnd.Test.Fakes.FakeCreateFlightCommand' EndToEnd.Test.FlightEndToEndTestBase' EndToEnd.Test.Routes.ApiRoutes' EndToEnd.Test.Routes.Flight' EndToEnd.Test.Fakes.FakeCreateFlightMongoCommand
-EndToEnd.Test,EndToEnd.Test.Routes,EndToEnd.Test.Flight.Features.CreateFlightTests' EndToEnd.Test.Flight.Features.GetFlightByIdTests,
-EndToEnd.Test,default,,
-EndToEnd.Test,System.Runtime.CompilerServices,,
-EndToEnd.Test,Microsoft.AspNetCore.OpenApi.Generated,,

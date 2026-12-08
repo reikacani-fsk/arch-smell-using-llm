@@ -9,6 +9,11 @@ Output:  output/comparison/counts.csv      per repo, project and smell: number o
          output/comparison/scores.csv     per variant and smell, and for all smells together: how well the LLM agrees
                                            with Designite, summed over the repos the variant has results for (see below)
 
+Designite also analyzes code generated during the build (e.g. Microsoft.AspNetCore.OpenApi.Generated in obj/), which
+the LLM never sees. A Designite instance is therefore only kept if at least one of its participating classes is
+declared in the .cs files the LLM got (Dense Structure, reported for the whole solution, is always kept). This needs
+the repo in repos/; without it nothing is left out.
+
 Scores. Designite is the reference. Each LLM instance is matched to at most one Designite instance of the same repo, and
 each Designite instance to at most one LLM instance (so a smell the LLM reports twice counts once as found and once as
 a false positive). An LLM instance matches a Designite instance when it is the same smell and
@@ -34,12 +39,16 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+REPOS = ROOT / "repos"
 DESIGNITE = ROOT / "output" / "designite"
 LLM = ROOT / "output" / "llm"
 OUT = ROOT / "output" / "comparison"
 SMELLS = ["Cyclic Dependency", "Unstable Dependency", "Ambiguous Interface", "God Component",
           "Feature Concentration", "Scattered Functionality", "Dense Structure"]
 ALL = "All smells"
+ALL_PROJECTS = "<All projects included>"   # Designite's project for Dense Structure
+DECLARATION = re.compile(r"\b(?:class|interface|record(?:\s+(?:class|struct))?|struct|enum|delegate\s+[\w<>\[\],.?]+)"
+                         r"\s+(\w+)")
 
 
 def read(path):
@@ -57,6 +66,21 @@ def designite(name, base=DESIGNITE):
                 # Designite writes commas as "'": its list separator "' " becomes "; " as in the LLM results
                 rows.append({**r, "Participating classes": r["Participating classes"].replace("' ", "; ")})
     return rows, projects
+
+
+def visible(name, rows):
+    """The Designite rows the LLM could find: at least one participating class is declared in the .cs files it got
+    (see the module docstring). None if the repo is not in repos/."""
+    repo_dir = REPOS / name
+    if not repo_dir.is_dir():
+        return None
+    from llm_analyze import projects   # here, not at the top: llm_analyze needs the anthropic package
+    declared = {c for files in projects(repo_dir).values() for f in files
+                for c in DECLARATION.findall(f.read_text(encoding="utf-8-sig", errors="replace"))}
+    # "Namespace.Class<T>" -> "Class"
+    simple = lambda c: re.sub(r"<.*", "", c.strip()).split(".")[-1]
+    return [r for r in rows if r["Project"] == ALL_PROJECTS
+            or {simple(c) for c in r["Participating classes"].split(";") if c.strip()} & declared]
 
 
 # --- matching the LLM's instances to Designite's ---------------------------------------------------------------------
@@ -146,6 +170,14 @@ def main():
             print(f"{name}: no LLM results, skipped")
             continue
         designite_rows, projects = designite(name)
+        kept = visible(name, designite_rows)
+        if kept is None:
+            print(f"{name}: not in repos/, generated code not left out")
+        else:
+            if len(kept) < len(designite_rows):
+                print(f"{name}: {len(designite_rows) - len(kept)} Designite instances in code the LLM did not get, "
+                      "left out")
+            designite_rows = kept
         results = {"designite": designite_rows, **llm}
         projects += sorted({r["Project"] for rows in llm.values() for r in rows} - set(projects))
 
