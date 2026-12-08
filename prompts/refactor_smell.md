@@ -42,6 +42,8 @@ The rules are extracted from the description of Designite by its authors (Sharma
 4. **Check the result.** The final `build` must succeed. If the solution has tests, call `run_tests` and make them pass. Then check each smell against its definition: e.g. `grep` for the `using` directives and type names of a removed dependency, or count the classes of each component.
 5. **Submit** with `submit_refactoring`.
 
+In a long session the oldest tool results are removed from the conversation. Keep your plan in your own words, and read a file again when you need its current content.
+
 # Refactoring catalog
 
 - **Move Class**: move a class to the component it belongs to.

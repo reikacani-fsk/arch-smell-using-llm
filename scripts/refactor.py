@@ -28,7 +28,8 @@ Usage:   python scripts/refactor.py owner/repo [...]                      refact
 Output:  output/refactoring/<variant>/<owner>_<repo>/, variant: code, or explanation with --with-explanation
            refactoring.csv      one row per smell and per new smell, see COLUMNS
            refactorings.json    the LLM's summary; per smell Designite's finding, the LLM's answer and the checks; the
-                                new smells; every step of the session (text and tool calls) and token usage
+                                new smells; every step of the session (text and tool calls), token usage, and
+                                what the context safeguards did (see explain.explore)
            refactorings.md      the same, readable
            refactoring.patch    the code changes
            prompt.md            the first message of the session
@@ -45,7 +46,7 @@ import subprocess
 import anthropic
 
 from compare import DESIGNITE, designite, read as read_csv
-from explain import PAGE_LINES, START, class_files, definition, explore, git, page, smell_files, tool
+from explain import PAGE_LINES, START, class_files, context_note, definition, explore, git, page, smell_files, tool
 from llm_analyze import EFFORT, MODEL, ROOT, projects
 from verify import DESIGNITE_DIR, key, remove_worktree, smells_at
 
@@ -364,9 +365,11 @@ def refactor(client, smells, text, worktree, commit, sln, tests, before, cache, 
     checkout(worktree, commit)
     tools = TOOLS if tests else [t for t in TOOLS if t["name"] != "run_tests"]
     try:
-        answer, steps, usage = explore(
+        answer, steps, usage, context = explore(
             client, text, SYSTEM, tools, lambda name, args: run_tool(worktree, sln, name, args),
             "submit_refactoring", "Finish the refactoring and submit it with submit_refactoring.", MAX_STEPS, progress)
+        if context_note(context):
+            print("    context" + context_note(context).removeprefix(","))
     except (anthropic.APIError, RuntimeError) as e:
         print(f"    LLM failed: {e}")
         for s in given:
@@ -405,7 +408,7 @@ def refactor(client, smells, text, worktree, commit, sln, tests, before, cache, 
     rows += [row_of(d, builds=builds, tests_pass=tests_pass, verdict="new_smell") for d in new]
     return rows, {"summary": answer["summary"], "commit_after": sha, "builds": builds, "tests_pass": tests_pass,
                   "designite_after": "failed" if after is None else "ok", "new_smells": new,
-                  "steps": steps, "usage": usage}
+                  "steps": steps, "usage": usage, "context": context}
 
 
 def markdown(repo, variant, smells, session):

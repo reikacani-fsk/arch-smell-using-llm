@@ -204,9 +204,23 @@ included>`, so that smell gets its own session. For each session:
 3. The LLM explores the history itself with read-only tools: `git_log`,
    `git_show`, `read_file`, `list_files` and `grep`. They only reach the
    analyzed commit in `data/subjects.csv` and its ancestors. A tool result is
-   cut off after 40,000 characters; files and diffs come in pages of 500
+   cut off after 20,000 characters; files and diffs come in pages of 500
    lines. A session ends when the LLM calls `submit_explanations`, and fails
    after 60 steps.
+
+   Three layers keep a session within the 1M-token context window (constants
+   at the top of `explain.py`; `refactor.py` uses the same loop):
+
+   | Layer | What happens |
+   |---|---|
+   | 1. `MAX_RESULT_CHARS` | each tool result is cut off after 20,000 characters, with a hint to narrow the call |
+   | 2. `CLEAR_TOOL_RESULTS` | above 400k input tokens the API removes the oldest tool results (server-side context editing, beta `context-management-2025-06-27`); the latest 10 stay, and the LLM keeps its own text and tool calls. The system prompt tells it to note what it needs |
+   | 3. `SUBMIT_AT` | above 800k input tokens the LLM is asked to submit right away |
+
+   What layers 2 and 3 did is recorded per session under `context`
+   (`cleared_from_step`, the most `cleared_tool_uses` and
+   `cleared_input_tokens` in one request, `submit_requested_from_step`) and
+   printed after the session.
 4. For each smell the LLM answers with the commit the smell last emerged in
    (the oldest commit of the unbroken run back from the analyzed commit in which
    the smell is present: if it was removed and came back, the commit it came
@@ -220,7 +234,8 @@ included>`, so that smell gets its own session. For each session:
 
 Results go to `output/explanations/<owner>_<repo>/`: `explanations.json` (per
 smell: finding, files, commits that changed them, answer and grounding check;
-per session: every step with its text and tool calls, and token usage),
+per session: every step with its text and tool calls, token usage, and
+`context`),
 `explanations.md` (readable, e.g. for developers to rate) and
 `prompts/<project>.md` (the first message of each session).
 
@@ -309,7 +324,8 @@ Designite found in a repo, in one session, and then checks the result once:
    solution has a test project, `run_tests`. It cannot run Designite. It ends
    with `submit_refactoring`: a summary, and for every smell the refactorings
    applied (from the catalog), the steps and a rationale. Each step is printed
-   while it runs. A session fails after 200 steps. A model turn that fails
+   while it runs. A session fails after 200 steps, and stays within the
+   context window as in RQ2 (the three layers above). A model turn that fails
    because the connection drops or the API is overloaded is retried 5 times
    (after 15 s, 30 s, ... 240 s).
 3. Its changes are committed in the worktree, saved as a patch, and checked:
