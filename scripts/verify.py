@@ -29,7 +29,7 @@ from llm_analyze import ROOT
 EXPLANATIONS = ROOT / "output" / "explanations"
 OUT = ROOT / "output" / "verification"
 DESIGNITE_DIR = ROOT / "tools" / "designite"
-CODE = ["*.cs", "*.csproj", "*.sln"]   # only commits changing these can change what Designite finds
+CODE = ["*.cs", "*.csproj", "*.sln", "*.slnx"]   # only commits changing these can change what Designite finds
 RESTORE = True                         # as in analyze.sh
 COLUMNS = {
     "smell": "", "project": "", "namespace": "",
@@ -65,29 +65,64 @@ def designite_ok(log):
             and "trial version allows" not in log and not re.search(r"Total classes: 0(?!\d)", log))
 
 
+def all_analyzed(sln, out):
+    """Whether Designite analyzed every .csproj of the .sln that exists, as in analyze.sh."""
+    listed = re.findall(r'"([^"]+\.csproj)"', sln.read_text(encoding="utf-8-sig", errors="replace"))
+    expected = sum((sln.parent / p.replace("\\", "/")).is_file() for p in listed)
+    summary = out / "Designite_AnalysisSummary.csv"
+    lines = summary.read_text(encoding="utf-8-sig", errors="replace").splitlines() if summary.is_file() else []
+    analyzed = lines[1].split(",")[0].strip() if len(lines) > 1 else ""
+    return analyzed.isdigit() and int(analyzed) >= expected
+
+
+def solution(root):
+    """The .sln closest to root. Without one, a .sln with the C# projects of the closest .slnx is generated next to
+    it, as in analyze.sh (Designite can't read .slnx); if that fails, the returned .sln doesn't exist.
+    None if there is neither."""
+    def closest(pattern):
+        return min(root.rglob(pattern), key=lambda p: (len(p.parts), str(p)), default=None)
+
+    sln = closest("*.sln")
+    slnx = None if sln else closest("*.slnx")
+    if slnx:
+        sln = slnx.with_suffix(".sln")
+        dotnet = lambda *args: subprocess.run(["dotnet", *args], cwd=slnx.parent, capture_output=True, text=True,
+                                              stdin=subprocess.DEVNULL)
+        listed = dotnet("sln", slnx.name, "list")
+        projects = [p for p in (line.strip().replace("\\", "/") for line in listed.stdout.splitlines())
+                    if p.endswith(".csproj") and (slnx.parent / p).is_file()]
+        ok = listed.returncode == 0 and dotnet("new", "sln", "-n", slnx.stem, "--format", "sln", "--force").returncode == 0
+        ok = ok and all(dotnet("sln", sln.name, "add", "--in-root", p).returncode == 0 for p in projects)
+        if not ok:
+            sln.unlink(missing_ok=True)
+    return sln
+
+
 def run_designite(worktree, sha, out):
-    """Runs Designite on commit `sha` into `out`. Returns False if it failed; no .sln counts as no smells."""
+    """Runs Designite on commit `sha` into `out`. Returns False if it failed; no .sln or .slnx counts as no smells."""
     git(worktree, "checkout", "-q", "--force", "--detach", sha)
     git(worktree, "clean", "-fdxq")
-    slns = sorted(worktree.rglob("*.sln"), key=lambda p: (len(p.parts), str(p)))
-    if not slns:
+    sln = solution(worktree)
+    if sln is None:
         return True
+    if not sln.is_file():   # could not be generated from the .slnx
+        return False
 
     def attempt():
         log = out / "designite.log"
         with open(log, "w") as f:
-            done = subprocess.run(["dotnet", "./DesigniteConsole.dll", "-i", str(slns[0]), "-o", str(out)],
+            done = subprocess.run(["dotnet", "./DesigniteConsole.dll", "-i", str(sln), "-o", str(out)],
                                   cwd=DESIGNITE_DIR, stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
-        return done.returncode == 0 and designite_ok(log.read_text(errors="replace"))
+        return done.returncode == 0 and designite_ok(log.read_text(errors="replace")) and all_analyzed(sln, out)
 
     if RESTORE:
         with open(out / "restore.log", "w") as f:
-            subprocess.run(["dotnet", "restore", str(slns[0])], stdout=f, stderr=subprocess.STDOUT,
+            subprocess.run(["dotnet", "restore", str(sln)], stdout=f, stderr=subprocess.STDOUT,
                            stdin=subprocess.DEVNULL)
     if attempt():
         return True
     if RESTORE:   # some repos make Designite crash once restored: retry without the restore output
-        git(worktree, "clean", "-fdxq")
+        git(worktree, "clean", "-fdxq", "-e", "*.sln")   # keep a generated .sln
         return attempt()
     return False
 

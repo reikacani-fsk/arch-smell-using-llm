@@ -48,7 +48,7 @@ import anthropic
 from compare import DESIGNITE, designite, read as read_csv
 from explain import PAGE_LINES, START, class_files, context_note, definition, explore, git, page, smell_files, tool
 from llm_analyze import EFFORT, MODEL, ROOT, projects
-from verify import DESIGNITE_DIR, key, remove_worktree, smells_at
+from verify import DESIGNITE_DIR, key, remove_worktree, smells_at, solution
 
 OUT = ROOT / "output" / "refactoring"
 EXPLANATIONS = ROOT / "output" / "explanations"
@@ -193,11 +193,14 @@ def run_tool(worktree, sln, name, args):
 def checkout(worktree, sha):
     git(worktree, "checkout", "-q", "--force", "--detach", sha)
     git(worktree, "clean", "-fdxq")
+    solution(worktree)   # git clean removes a .sln generated from a .slnx: generate it again
 
 
 def commit_changes(worktree, message):
-    """Commits everything the agent changed (without build output). Returns the new commit's full hash."""
-    git(worktree, "add", "-A", "--", ".", ":(exclude,glob)**/bin/**", ":(exclude,glob)**/obj/**")
+    """Commits everything the agent changed (without build output and a generated .sln). Returns the new commit's
+    full hash."""
+    generated = [f":(exclude){p}" for p in git(worktree, "ls-files", "--others", "--", "*.sln").splitlines()]
+    git(worktree, "add", "-A", "--", ".", ":(exclude,glob)**/bin/**", ":(exclude,glob)**/obj/**", *generated)
     git(worktree, "-c", "user.name=refactor.py", "-c", "user.email=refactor.py@localhost",
         "commit", "-q", "--allow-empty", "--no-verify", "-m", message)
     return git(worktree, "rev-parse", "HEAD").strip()
@@ -466,12 +469,12 @@ def main(selected, with_explanation, dry_run):
                 continue
             explained = {key(s["designite"]): s["answer"]
                          for s in json.loads(file.read_text(encoding="utf-8"))["smells"] if s.get("answer")}
-        slns = sorted(repo_dir.rglob("*.sln"), key=lambda p: (len(p.parts), str(p)))
-        if not slns:
-            print("    no .sln, skipped")
+        repo_sln = solution(repo_dir)
+        if not repo_sln or not repo_sln.is_file():
+            print("    no .sln (or none could be generated from the .slnx), skipped")
             continue
         commit = git(repo_dir, "rev-parse", subject["commit"]).strip()
-        sln_path = slns[0].relative_to(repo_dir)
+        sln_path = repo_sln.relative_to(repo_dir)
         out = OUT / variant / name
         out.mkdir(parents=True, exist_ok=True)
         (out / "refactoring.patch").unlink(missing_ok=True)
@@ -488,7 +491,7 @@ def main(selected, with_explanation, dry_run):
                 print(f"    {d['Smell']} in {d['Namespace']}: no explanation, given without it")
             smells.append({"id": len(smells) + 1, "designite": d, "files": files, "explanation": explained.get(key(d)),
                            "reproduced": True})
-        tests = has_tests(slns[0])
+        tests = has_tests(repo_sln)
         graph = dependency_graph(name)
         if not graph:
             print("    no Designite namespace metrics, given without the dependency graph")

@@ -72,9 +72,10 @@ make Designite crash once restored; for those the restore output is removed and
 Designite runs again without it (shown as `done (without restore)`).
 A run counts as failed unless Designite finished, was not stopped by the free
 edition's size limit and found classes; a failed repo gets no results folder,
-so later steps skip it. `verify.py` and `refactor.py` use the same check.
-`analyze.sh` also fails a run in which Designite analyzed fewer projects than
-the `.sln` lists, and only warns about `.sln` entries missing from the repo.
+so later steps skip it. A run also fails if Designite analyzed fewer projects
+than the `.sln` lists (`.sln` entries missing from the repo only give a
+warning). `verify.py` and `refactor.py` use the same check, and generate the
+`.sln` of a `slnx-only` repo in their worktrees too (it is never committed).
 
 ## LLM analysis and comparison
 
