@@ -33,7 +33,8 @@ total=$(wc -l < candidates.txt | tr -d ' ')
 echo "Found $total candidates."
 
 # 2) Check and measure each repo (only C# sources, project/solution files and Unity's marker file are downloaded)
-: > results.tsv
+results=$(mktemp)                  # kept repos, unsorted; removed when the script ends
+trap 'rm -f "$results"' EXIT
 : > skipped.tsv
 i=0
 while read -r repo; do
@@ -109,12 +110,12 @@ while read -r repo; do
     printf '%s\ttoo few namespaces (%d)\n' "$repo" "$ns" >> skipped.tsv
     continue
   fi
-  printf '%s\t%d\t%d\t%d\t%s\n' "$repo" "$ns" "$proj" "$loc" "$sol" >> results.tsv
+  printf '%s\t%d\t%d\t%d\t%s\n' "$repo" "$ns" "$proj" "$loc" "$sol" >> "$results"
 done < candidates.txt
 
 # 3) Sort by number of namespaces and show the top 20
-{ printf 'repo\tnamespaces\tprojects\tloc\tsolution\n'; sort -t$'\t' -k2 -nr results.tsv; } > screened.tsv
-kept=$(wc -l < results.tsv | tr -d ' ')
+{ printf 'repo\tnamespaces\tprojects\tloc\tsolution\n'; sort -t$'\t' -k2 -nr "$results"; } > screened.tsv
+kept=$(wc -l < "$results" | tr -d ' ')
 skipped=$(wc -l < skipped.tsv | tr -d ' ')
 echo
 if command -v column >/dev/null; then column -t -s $'\t' screened.tsv | head -21; else head -21 screened.tsv; fi
