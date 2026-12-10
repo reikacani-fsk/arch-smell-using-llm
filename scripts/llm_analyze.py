@@ -1,8 +1,9 @@
 """Asks an LLM to detect the architectural smells of each repo in repos/ (same code version and projects as Designite).
-The LLM gets every .cs file of the C# projects in the .sln closest to the repo root, and prompts/arch_smells.md as system prompt.
+The LLM gets the .cs files MSBuild compiles for the C# projects in the .sln closest to the repo root (the code Designite
+analyzes), and prompts/arch_smells.md as system prompt.
 With --shots N it first sees the N worked examples in prompts/examples/1..N (code as a user turn, answer.json as reply).
 With --history it also gets a summary of the repo's git history up to the analyzed commit (see history.py), 0-shot only.
-Needs:   repos cloned by scripts/analyze.sh, pip install -r requirements.txt, and ANTHROPIC_API_KEY in .env (see .env-example)
+Needs:   repos cloned by scripts/analyze.sh, the .NET SDK (8 or later), pip install -r requirements.txt, and ANTHROPIC_API_KEY in .env (see .env-example)
 Usage:   python scripts/llm_analyze.py [--shots N]                      all repos with Designite results (default N = 0)
          python scripts/llm_analyze.py [--shots N] owner/repo [...]     only the given repos
          python scripts/llm_analyze.py --history owner/repo [...]       code + git history, only the given repos
@@ -14,6 +15,7 @@ import argparse
 import csv
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import anthropic
@@ -35,17 +37,34 @@ SYSTEM = (ROOT / "prompts" / "arch_smells.md").read_text(encoding="utf-8")
 EXAMPLES = sorted((p for p in (ROOT / "prompts" / "examples").iterdir() if p.is_dir()), key=lambda p: int(p.name))
 
 
+def compiled_files(csproj, repo_dir):
+    """The .cs files MSBuild compiles for csproj (as Designite sees them): <Compile Remove/Include> applied."""
+    run = subprocess.run(["dotnet", "msbuild", str(csproj), "-getItem:Compile", "-nologo"],
+                         cwd=csproj.parent, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    try:
+        items = json.loads(run.stdout)["Items"].get("Compile", [])
+    except (json.JSONDecodeError, KeyError):
+        lines = (run.stdout + run.stderr).strip().splitlines() or ["no output"]
+        error = next((l for l in lines if "error" in l.lower()), lines[-1])
+        raise RuntimeError(f"MSBuild could not list the files of {csproj.name}: {error.strip()[:300]}")
+    files = {Path(i["FullPath"]).resolve() for i in items}
+    return sorted(f for f in files if f.suffix == ".cs" and f.is_file() and f.is_relative_to(repo_dir)
+                  and not {"bin", "obj"} & set(f.relative_to(repo_dir).parts))
+
+
 def projects(repo_dir):
     """{project name: [.cs files]} of the .sln closest to the repo root, the one analyze.sh gives Designite."""
+    repo_dir = repo_dir.resolve()
     slns = sorted(repo_dir.rglob("*.sln"), key=lambda p: (len(p.parts), str(p)))
     if not slns:
         return {}
     text = slns[0].read_text(encoding="utf-8-sig", errors="replace")
     result = {}
     for name, csproj in re.findall(r'^Project\("[^"]*"\)\s*=\s*"([^"]+)",\s*"([^"]+\.csproj)"', text, re.M):
-        project_dir = (slns[0].parent / csproj.replace("\\", "/")).parent
-        files = sorted(p for p in project_dir.rglob("*.cs")
-                       if not {"bin", "obj"} & set(p.relative_to(project_dir).parts))
+        csproj = slns[0].parent / csproj.replace("\\", "/")
+        if not csproj.is_file():   # listed in the .sln but missing from the repo
+            continue
+        files = compiled_files(csproj, repo_dir)
         if files:
             result[name] = files
     return result
@@ -127,7 +146,11 @@ def main(selected, shots, with_history):
         if not repo_dir.is_dir():
             print("    not in repos/ - run scripts/analyze.sh first, skipped")
             continue
-        project_files = projects(repo_dir)
+        try:
+            project_files = projects(repo_dir)
+        except (RuntimeError, FileNotFoundError) as e:
+            print(f"    {e}, skipped")
+            continue
         if not project_files:
             print("    no C# projects found, skipped")
             continue
