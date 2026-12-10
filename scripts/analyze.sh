@@ -1,9 +1,10 @@
 #!/bin/bash
-# Clones the repos whose solution type is "sln" in data/screened.tsv and runs Designite on them
-# (run on Windows, e.g. in Git Bash).
+# Clones the repos in data/screened.tsv and runs Designite on them (run on Windows, e.g. in Git Bash).
 # Each repo is cloned into repos/<owner>_<repo>/ at its latest tag (repos without tags stay on the latest commit);
 # repos that are already cloned are not cloned again.
-# Needs:   tools/designite/DesigniteConsole.dll
+# Designite can't read .slnx files: for "slnx-only" repos a classic .sln with the same C# projects is generated
+# next to the .slnx (and found there by llm_analyze.py as well).
+# Needs:   tools/designite/DesigniteConsole.dll, the .NET SDK 9.0.200 or later (for .slnx)
 # Usage:   bash scripts/analyze.sh                        all repos
 #          bash scripts/analyze.sh owner/repo [...]       only the given repos
 # Output:  data/subjects.csv                  (repo, url, tag, commit) = exactly which version of each repo was analyzed
@@ -23,6 +24,21 @@ export GIT_LFS_SKIP_SMUDGE=1   # don't download Git LFS files
 
 # Designite is a Windows program: give it Windows paths (C:\...) when running in Git Bash
 winpath() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else echo "$1"; fi; }
+
+# closest <dir> <pattern>: the matching file closest to the repo root
+closest() {
+  find "$1" -name "$2" -not -path '*/.git/*' | awk -F/ '{ print NF "\t" $0 }' | sort -n | head -1 | cut -f2-
+}
+
+# make_sln <slnx>: writes <name>.sln next to <name>.slnx with the same C# projects (those that exist)
+make_sln() {
+  local name; name=$(basename "$1" .slnx)
+  (cd "$(dirname "$1")" &&
+   dotnet new sln -n "$name" --format sln --force >/dev/null &&
+   dotnet sln "$name.slnx" list | tr -d '\r' | tr '\\' '/' | grep '\.csproj$' | while read -r p; do
+     [ -f "$p" ] && { dotnet sln "$name.sln" add --in-root "$p" >/dev/null || exit 1; }
+   done)
+}
 
 # sln_projects <sln> <existing|missing>: the .csproj paths the .sln lists that exist / don't exist in the repo
 sln_projects() {
@@ -61,12 +77,12 @@ designite() {
 mkdir -p "$REPOS" "$OUT/logs"
 
 # tr: ignore Windows line endings (a checkout with core.autocrlf turns "sln" into "sln\r")
-ALL=$(tail -n +2 "$SCREENED" | tr -d '\r' | awk -F'\t' '$5 == "sln" { print $1 }')
-[ -n "$ALL" ] || { echo "No sln repos in data/screened.tsv."; exit 1; }
+ALL=$(tail -n +2 "$SCREENED" | tr -d '\r' | awk -F'\t' '$5 == "sln" || $5 == "slnx-only" { print $1 }')
+[ -n "$ALL" ] || { echo "No repos with a .sln or .slnx in data/screened.tsv."; exit 1; }
 
-# repos given on the command line must be "sln" repos in data/screened.tsv
+# repos given on the command line must be in data/screened.tsv
 for r in "$@"; do
-  printf '%s\n' "$ALL" | grep -qxF "$r" || echo "$r: not an sln repo in data/screened.tsv, skipped"
+  printf '%s\n' "$ALL" | grep -qxF "$r" || echo "$r: not in data/screened.tsv, skipped"
 done
 
 # all repos: start data/subjects.csv from scratch; only some: replace just their rows
@@ -92,14 +108,23 @@ printf '%s\n' "$ALL" | while read -r repo; do
   echo "$repo,$url,$tag,$commit" >> "$SUBJECTS"
   echo "    ${tag:-no tag} @ $commit"
 
-  # 2) the .sln closest to the repo root (if there are several)
-  sln=$(find "$dir" -name '*.sln' -not -path '*/.git/*' | awk -F/ '{ print NF "\t" $0 }' | sort -n | head -1 | cut -f2-)
+  # 2) no .sln in the repo: generate one from the .slnx closest to the repo root
+  if [ -z "$(git -C "$dir" ls-files '*.sln')" ]; then
+    slnx=$(closest "$dir" '*.slnx')
+    [ -n "$slnx" ] || { echo "    no .sln or .slnx found, skipped"; continue; }
+    make_sln "$slnx" > "$OUT/logs/$name-sln.log" 2>&1 </dev/null \
+      || { echo "    could not generate a .sln from ${slnx#$dir/} (see output/designite/logs/$name-sln.log), skipped"; continue; }
+    echo "    generated .sln from ${slnx#$dir/}"
+  fi
+
+  # 3) the .sln closest to the repo root (if there are several)
+  sln=$(closest "$dir" '*.sln')
   [ -n "$sln" ] || { echo "    no .sln found, skipped"; continue; }
   echo "    ${sln#$dir/}"
   missing=$(sln_projects "$sln" missing)
   [ -z "$missing" ] || echo "    warning: the .sln lists projects missing from the repo (not analyzed):" $missing
 
-  # 3) restore and run Designite
+  # 4) restore and run Designite
   if $RESTORE; then
     dotnet restore "$(winpath "$sln")" > "$OUT/logs/$name-restore.log" 2>&1 </dev/null \
       || echo "    restore failed (see output/designite/logs/$name-restore.log)"
@@ -111,7 +136,7 @@ printf '%s\n' "$ALL" | while read -r repo; do
     # some repos make Designite crash once restored: remove the restore output (obj/ folders) and retry without it
     echo "    Designite failed after restore, retrying without restore"
     mv "$OUT/logs/$name-designite.log" "$OUT/logs/$name-designite-restored.log"
-    git -C "$dir" clean -fdxq
+    git -C "$dir" clean -fdxq -e '*.sln'   # keep a generated .sln
     if designite "$sln" "$name"; then
       echo "    done (without restore) -> output/designite/$name/"
     else

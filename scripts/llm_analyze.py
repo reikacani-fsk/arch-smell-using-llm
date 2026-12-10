@@ -37,17 +37,27 @@ SYSTEM = (ROOT / "prompts" / "arch_smells.md").read_text(encoding="utf-8")
 EXAMPLES = sorted((p for p in (ROOT / "prompts" / "examples").iterdir() if p.is_dir()), key=lambda p: int(p.name))
 
 
-def compiled_files(csproj, repo_dir):
-    """The .cs files MSBuild compiles for csproj (as Designite sees them): <Compile Remove/Include> applied."""
-    run = subprocess.run(["dotnet", "msbuild", str(csproj), "-getItem:Compile", "-nologo"],
+def msbuild(csproj, *args):
+    """Evaluates csproj (no build): its Compile items and TargetFrameworks, as JSON."""
+    run = subprocess.run(["dotnet", "msbuild", str(csproj), "-getItem:Compile", "-getProperty:TargetFrameworks",
+                          "-nologo", *args],
                          cwd=csproj.parent, capture_output=True, text=True, encoding="utf-8", errors="replace")
     try:
-        items = json.loads(run.stdout)["Items"].get("Compile", [])
-    except (json.JSONDecodeError, KeyError):
+        return json.loads(run.stdout)
+    except json.JSONDecodeError:
         lines = (run.stdout + run.stderr).strip().splitlines() or ["no output"]
         error = next((l for l in lines if "error" in l.lower()), lines[-1])
         raise RuntimeError(f"MSBuild could not list the files of {csproj.name}: {error.strip()[:300]}")
-    files = {Path(i["FullPath"]).resolve() for i in items}
+
+
+def compiled_files(csproj, repo_dir):
+    """The .cs files MSBuild compiles for csproj (as Designite sees them): <Compile Remove/Include> applied.
+    Multi-target projects list no files until a framework is chosen: the first one, as Designite does."""
+    result = msbuild(csproj)
+    frameworks = result["Properties"]["TargetFrameworks"]
+    if frameworks:
+        result = msbuild(csproj, f"-p:TargetFramework={frameworks.split(';')[0].strip()}")
+    files = {Path(i["FullPath"]).resolve() for i in result["Items"].get("Compile", [])}
     return sorted(f for f in files if f.suffix == ".cs" and f.is_file() and f.is_relative_to(repo_dir)
                   and not {"bin", "obj"} & set(f.relative_to(repo_dir).parts))
 
