@@ -1,3 +1,0 @@
-Project,Namespace,Ca types,Ce types
-ShunSources.Plugin,ShunSources,,TingShu.Sdk.AudioExtractor' TingShu.Sdk.RequestOptions' TingShu.Sdk.Book' TingShu.Sdk.Episode' TingShu.Sdk.BookDetail' TingShu.Sdk.CategoryPage' TingShu.Sdk.IAudioHeaders' TingShu.Sdk.SourceBase' TingShu.Sdk.ILoginSource' TingShu.Sdk.ISearchVerification' TingShu.Sdk.ICoverHeaders' TingShu.Sdk.IIncrementalEpisodes
-ShunSources.Plugin,System.Text.RegularExpressions.Generated,,

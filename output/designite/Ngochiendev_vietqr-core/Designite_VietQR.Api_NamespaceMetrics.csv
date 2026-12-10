@@ -1,5 +1,0 @@
-Project,Namespace,Ca types,Ce types
-VietQR.Api,VietQR.Api.Controllers,VietQR.Api.Extensions.ServiceCollectionExtensions' VietQR.Api.Extensions.DecodeOperationFilter,VietQR.Core.IBankCatalog' VietQR.Core.VietQr' VietQR.Api.Models.ApiResponse<T>' VietQR.Deeplink.Client.IVietQrDeeplinkClient' VietQR.Deeplink.Client.DeeplinkBankAppInfo' VietQR.Deeplink.Client.DeeplinkIntentResult' VietQR.Core.QrImageService' VietQR.Core.VietQrServiceType' VietQR.Core.VietQrGenerateResult' VietQR.Core.VietQrDecoder' VietQR.Core.VietQrInfo' VietQR.Core.VietQrParser' VietQR.Core.QrImageFormat' VietQR.Core.QrRenderOptions' VietQR.Api.Models.VietQrGenerateRequest' VietQR.Api.Models.VietQrDecodeRequest' VietQR.Api.Models.VietQrParseRequest
-VietQR.Api,VietQR.Api.Extensions,,VietQR.Api.Controllers.QrCodesController' VietQR.Api.Models.VietQrDecodeRequest' VietQR.Deeplink.Client.VietQrDeeplinkOptions
-VietQR.Api,VietQR.Api.Models,VietQR.Api.Controllers.DeeplinkController' VietQR.Api.Controllers.QrCodesController' VietQR.Api.Extensions.DecodeOperationFilter,
-VietQR.Api,default,,
