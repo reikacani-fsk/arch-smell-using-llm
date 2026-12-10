@@ -5,7 +5,7 @@ export PATH="$PATH:/c/Program Files/GitHub CLI"
 # Output:  data/screened.tsv  repos Designite can analyze (repo, namespaces, .csproj files, lines of C#, solution type),
 #                        most namespaces first
 #          data/skipped.tsv   repos left out, with the reason (clone failed / Unity project / no .csproj /
-#                             duplicate project names / too large)
+#                             duplicate project names / old-style .csproj / too large / too few namespaces)
 
 # ---- settings: adjust these ----
 LANGUAGE="csharp"
@@ -14,6 +14,7 @@ MIN_SIZE_KB=500
 MAX_SIZE_KB=20000
 LIMIT=100
 MAX_LOC=30000                # at most ~420k tokens per LLM request (~14 tokens per line); also under Designite's free-edition limit of 50,000
+MIN_NAMESPACES=3             # architecture smells are between namespaces: too few give (almost) none
 EXTRA_REPOS="rkacani/bookstore"   # always screened, besides the search results: the RQ2 testbed (testbed/README.md)
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -72,6 +73,15 @@ while read -r repo; do
     continue
   fi
 
+  # Old-style (non-SDK) projects need Visual Studio's .NET Framework build tools: Designite finds 0 classes in them
+  legacy=$(find "$dir" -name '*.csproj' -exec grep -LE 'Sdk="|<Sdk ' {} + | head -1)
+  if [ -n "$legacy" ]; then
+    echo "    skipped: old-style .csproj ($(basename "$legacy"))"
+    printf '%s\told-style .csproj (%s)\n' "$repo" "$(basename "$legacy")" >> skipped.tsv
+    rm -rf "$dir"
+    continue
+  fi
+
   # Solution type: "sln" works directly; "slnx-only" needs a classic .sln created first; "none" = only .csproj files
   if [ -n "$(find "$dir" -name '*.sln' | head -1)" ]; then
     sol="sln"
@@ -87,6 +97,11 @@ while read -r repo; do
   if [ "$loc" -gt "$MAX_LOC" ]; then
     echo "    skipped: too large ($loc lines of C#)"
     printf '%s\ttoo large (%d lines of C#)\n' "$repo" "$loc" >> skipped.tsv
+    continue
+  fi
+  if [ "$ns" -lt "$MIN_NAMESPACES" ]; then
+    echo "    skipped: too few namespaces ($ns)"
+    printf '%s\ttoo few namespaces (%d)\n' "$repo" "$ns" >> skipped.tsv
     continue
   fi
   printf '%s\t%d\t%d\t%d\t%s\n' "$repo" "$ns" "$proj" "$loc" "$sol" >> results.tsv

@@ -24,9 +24,18 @@ export GIT_LFS_SKIP_SMUDGE=1   # don't download Git LFS files
 # Designite is a Windows program: give it Windows paths (C:\...) when running in Git Bash
 winpath() { if command -v cygpath >/dev/null; then cygpath -w "$1"; else echo "$1"; fi; }
 
+# sln_projects <sln> <existing|missing>: the .csproj paths the .sln lists that exist / don't exist in the repo
+sln_projects() {
+  local dir; dir=$(dirname "$1")
+  tr -d '\r' < "$1" | grep -oE '"[^"]+\.csproj"' | tr -d '"' | tr '\\' '/' | while read -r p; do
+    if [ -f "$dir/$p" ]; then [ "$2" = existing ] && echo "$p"; else [ "$2" = missing ] && echo "$p"; fi
+  done
+}
+
 # designite <sln> <name>: runs Designite into output/designite/<name>/. Fails unless Designite finished
-# ("Processing complete") without an exception, was not stopped by the free edition's size limit, and found classes:
-# otherwise it can end with no or empty results and still exit 0
+# ("Processing complete") without an exception, was not stopped by the free edition's size limit, found classes
+# and analyzed every project of the .sln that exists: otherwise it can end with no, empty or partial results and
+# still exit 0
 designite() {
   local log="$OUT/logs/$2-designite.log"
   rm -rf "$OUT/$2" && mkdir -p "$OUT/$2"
@@ -34,7 +43,17 @@ designite() {
     > "$log" 2>&1 </dev/null \
     && grep -q "Processing complete" "$log" \
     && ! grep -qE "Exception occurred|trial version allows" "$log" \
-    && ! grep -qE "Total classes: 0([^0-9]|$)" "$log"
+    && ! grep -qE "Total classes: 0([^0-9]|$)" "$log" \
+    || return 1
+
+  # "Analysis could not be completed for one or more projects" is harmless only for projects missing from the repo
+  local expected analyzed
+  expected=$(sln_projects "$1" existing | wc -l | tr -d ' ')
+  analyzed=$(sed -n 2p "$OUT/$2/Designite_AnalysisSummary.csv" 2>/dev/null | cut -d, -f1 | tr -d ' \r')
+  if [ "${analyzed:-0}" -lt "$expected" ]; then
+    echo "    only ${analyzed:-0} of $expected projects analyzed"
+    return 1
+  fi
 }
 
 [ -f "$SCREENED" ] || { echo "Missing data/screened.tsv - run scripts/screen.sh first."; exit 1; }
@@ -77,6 +96,8 @@ printf '%s\n' "$ALL" | while read -r repo; do
   sln=$(find "$dir" -name '*.sln' -not -path '*/.git/*' | awk -F/ '{ print NF "\t" $0 }' | sort -n | head -1 | cut -f2-)
   [ -n "$sln" ] || { echo "    no .sln found, skipped"; continue; }
   echo "    ${sln#$dir/}"
+  missing=$(sln_projects "$sln" missing)
+  [ -z "$missing" ] || echo "    warning: the .sln lists projects missing from the repo (not analyzed):" $missing
 
   # 3) restore and run Designite
   if $RESTORE; then
