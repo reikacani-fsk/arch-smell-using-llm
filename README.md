@@ -8,7 +8,7 @@ detects their architectural smells with Designite and with an LLM, and compares 
 ```
 scripts/
   screen.sh          1. search GitHub and measure candidates    -> data/screened.tsv
-  analyze.sh         2. clone the repos that have a .sln and     -> repos/, data/subjects.csv,
+  analyze.sh         2. clone the repos (.sln or .slnx) and      -> repos/, data/subjects.csv,
                         run Designite on them (all or chosen)       output/designite/
   llm_analyze.py     3. ask the LLM for the same smells          -> output/llm/
   compare.py         4. put both results side by side            -> output/comparison/
@@ -24,7 +24,8 @@ output/              analysis results
 
 ## Requirements
 
-- Git, Git LFS, GitHub CLI (`gh auth login` once), .NET SDK
+- Git, Git LFS, GitHub CLI (`gh auth login` once), .NET SDK 9.0.200 or later
+  (for `.slnx` files; steps 2 and 3)
 - Designite runs only on Windows: run step 2 in Git Bash on Windows. Not in
   WSL: typing `bash` in a Windows command prompt may start WSL, which does not
   see the Windows `dotnet` (`dotnet: command not found`). Open the Git Bash
@@ -45,10 +46,15 @@ bash scripts/analyze.sh   # needs tools/designite/DesigniteConsole.dll
 `screen.sh` leaves out repos with more than 30,000 lines of C# (`MAX_LOC`), so
 that one LLM request stays under ~420k tokens (Designite's free edition allows
 50,000 lines), and repos with two projects of the same name, whose Designite
-results would overwrite each other. Besides the search results it always
-screens `EXTRA_REPOS`, the RQ2 testbed.
+results would overwrite each other. It also leaves out repos without a `.sln` or
+`.slnx`, with an old-style (non-SDK) `.csproj`, which Designite cannot load, or
+with fewer than 3 namespaces (`MIN_NAMESPACES`), which have (almost) no
+architecture smells. Besides the search results it always screens
+`EXTRA_REPOS`, the RQ2 testbed.
 
-`analyze.sh` runs on every repo with solution type `sln` in `data/screened.tsv`.
+`analyze.sh` runs on every repo in `data/screened.tsv` (solution type `sln` or
+`slnx-only`). Designite cannot read `.slnx` files, so for a `slnx-only` repo it
+first generates a `.sln` with the same C# projects next to the `.slnx`.
 To run only some, pass their names as in the `repo` column:
 
 ```bash
@@ -67,6 +73,8 @@ Designite runs again without it (shown as `done (without restore)`).
 A run counts as failed unless Designite finished, was not stopped by the free
 edition's size limit and found classes; a failed repo gets no results folder,
 so later steps skip it. `verify.py` and `refactor.py` use the same check.
+`analyze.sh` also fails a run in which Designite analyzed fewer projects than
+the `.sln` lists, and only warns about `.sln` entries missing from the repo.
 
 ## LLM analysis and comparison
 
@@ -79,8 +87,10 @@ python scripts/compare.py
 ```
 
 `llm_analyze.py` uses the repos already cloned in `repos/` by step 2. It gives the
-LLM the same input as Designite: every `.cs` file (without `bin/` and `obj/`) of
-the C# projects in the `.sln` closest to the repo root. The system prompt
+LLM the same input as Designite: the `.cs` files MSBuild compiles
+(`dotnet msbuild -getItem:Compile`, so `<Compile Remove>` and linked files
+count; for multi-target projects those of the first framework) of the C#
+projects in the `.sln` closest to the repo root. The system prompt
 (`prompts/arch_smells.md`) defines the seven architecture smells Designite
 detects: Cyclic Dependency, Unstable Dependency, Ambiguous Interface, God
 Component, Feature Concentration, Scattered Functionality and Dense Structure.
@@ -155,7 +165,9 @@ and raw answer are saved in `response.json` next to it.
 Designite instances in code the LLM did not get, such as code generated during
 the build (`*.OpenApi.Generated` in `obj/`), are left out: an instance is kept
 only if one of its participating classes is declared in the LLM's `.cs` files.
-This needs the repos in `repos/`.
+This needs the repos in `repos/`. Designite's project names lose the framework
+it appends to multi-target projects (`VietQR.Core(net6.0)` -> `VietQR.Core`),
+so they match the `.sln` names the LLM uses.
 
 An LLM instance and a Designite instance count as the same smell (each matched
 at most once, so a smell reported twice counts once as found and once as a

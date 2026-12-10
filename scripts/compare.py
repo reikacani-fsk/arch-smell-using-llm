@@ -56,15 +56,22 @@ def read(path):
         return list(csv.DictReader(f))
 
 
+def project_name(name):
+    """The project name as in the .sln: Designite appends the framework of multi-target projects,
+    e.g. "VietQR.Core(net6.0)" -> "VietQR.Core"."""
+    return re.sub(r"\((net|netstandard|netcoreapp)[0-9][^()]*\)$", "", name)
+
+
 def designite(name, base=DESIGNITE):
     """Designite rows (only the smells above) and the analyzed projects, which have a file even without smells."""
     rows, projects = [], []
     for f in sorted((base / name).glob("Designite_*_ArchSmells.csv")):
-        projects.append(f.name[len("Designite_"):-len("_ArchSmells.csv")])
+        projects.append(project_name(f.name[len("Designite_"):-len("_ArchSmells.csv")]))
         for r in read(f):
             if r["Smell"] in SMELLS:
                 # Designite writes commas as "'": its list separator "' " becomes "; " as in the LLM results
-                rows.append({**r, "Participating classes": r["Participating classes"].replace("' ", "; ")})
+                rows.append({**r, "Project": project_name(r["Project"]),
+                             "Participating classes": r["Participating classes"].replace("' ", "; ")})
     return rows, projects
 
 
