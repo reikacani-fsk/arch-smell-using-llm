@@ -195,9 +195,10 @@ python scripts/plot.py --variant 1shot   # the counts chart for another variant
   a bar at the dashed line (F1 = 1) means the LLM found exactly Designite's
   smells; under each smell type, `n` is the number Designite found.
 - `counts_<variant>`: for one variant (by default the one with the highest F1
-  over all smells), per smell type a Designite bar (D) and an LLM bar (L). Dark
-  is what both found, light what the LLM missed, hatched what only the LLM
-  reported. An LLM close to Designite has two equal bars, almost all dark.
+  over all smells), per smell type a Designite bar (D) and an LLM bar (L).
+  Solid is the same smells (found by both), hatched the different smells, found
+  only by that bar's tool (on D what the LLM missed, on L what only the LLM
+  reported). An LLM close to Designite has two equal bars, almost all solid.
 
 ## Explaining how smells emerged (RQ2)
 

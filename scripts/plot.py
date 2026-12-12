@@ -3,9 +3,10 @@ Both figures sum all repos a variant has results for, as scores.csv does.
   f1             F1 per smell type, one bar per variant (0shot, 1shot, ..., history). Designite is the reference, so a
                  bar at the dashed line (F1 = 1) means the LLM found exactly Designite's smells. Under each smell type,
                  n is the number of instances Designite found.
-  counts_<v>     for one variant: per smell type a Designite bar (D) and an LLM bar (L). The dark part of both is what
-                 both found; the light part of D is what the LLM missed, the hatched part of L what only the LLM
-                 reported. An LLM close to Designite has two bars of the same height, almost all dark.
+  counts_<v>     for one variant: per smell type a Designite bar (D) and an LLM bar (L). The solid part of both is the
+                 same smells (found by both); the hatched part is the different smells, found only by that bar's tool
+                 (on D what the LLM missed, on L what only the LLM reported). An LLM close to Designite has two bars
+                 of the same height, almost all solid.
 Needs:   output/comparison/scores.csv (python scripts/compare.py) and pip install -r requirements.txt
 Usage:   python scripts/plot.py                  counts for the variant with the highest F1 over all smells
          python scripts/plot.py --variant 1shot  counts for the given variant
@@ -23,7 +24,7 @@ from compare import ALL, OUT, SMELLS, read
 
 # colours: the first categorical slots of a colour-blind-safe palette, and recessive greys for text and axes
 VARIANT_COLOURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#6a4ce2"]
-BOTH, MISSED, EXTRA = "#257de0", "#b6d5f8", "#f47230"
+SAME, DIFFERENT = "#257de0", "#f47230"
 INK, SECONDARY, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 
 
@@ -73,17 +74,17 @@ def f1_chart(rows, variants):
 
 
 def counts_chart(rows, variant):
-    """Per smell type a Designite bar (found by both + missed) and an LLM bar (found by both + only the LLM)."""
+    """Per smell type a Designite bar and an LLM bar, each split into same smells (found by both) and different
+    smells (found only by that tool: the LLM's misses on the D bar, what only the LLM reported on the L bar)."""
     rows = [r for r in rows if r["variant"] == variant and r["smell"] != ALL]
     fig, ax = plt.subplots(figsize=(1.3 * len(rows) + 1.5, 4.2))
     for i, r in enumerate(rows):
         tp, fn, fp = int(r["tp"]), int(r["fn"]), int(r["fp"])
         d, l = i - 0.2, i + 0.2
-        ax.bar([d, l], [tp, tp], 0.38, color=BOTH, edgecolor="white", linewidth=1.5)
-        if fn:
-            ax.bar(d, fn, 0.38, bottom=tp, color=MISSED, edgecolor="white", linewidth=1.5)
-        if fp:
-            ax.bar(l, fp, 0.38, bottom=tp, color="white", edgecolor=EXTRA, hatch="///", linewidth=1.5)
+        ax.bar([d, l], [tp, tp], 0.38, color=SAME, edgecolor="white", linewidth=1.5)
+        for x, n in ((d, fn), (l, fp)):   # D or L under the bar says whose smells the different part is
+            if n:
+                ax.bar(x, n, 0.38, bottom=tp, color="white", edgecolor=DIFFERENT, hatch="///", linewidth=1.5)
         for x, total, name in ((d, tp + fn, "D"), (l, tp + fp, "L")):
             ax.text(x, total + 0.08, str(total), ha="center", va="bottom", fontsize=8, color=INK)
             ax.text(x, -0.08, name, ha="center", va="top", fontsize=8, color=SECONDARY)
@@ -91,10 +92,9 @@ def counts_chart(rows, variant):
     ax.tick_params(axis="x", pad=14)
     ax.set_ylim(0, max([int(r["designite"]) for r in rows] + [int(r["llm"]) for r in rows]) + 1)
     style(ax, "Smell instances")
-    ax.legend(handles=[Patch(color=BOTH, label="Found by both"),
-                       Patch(color=MISSED, label="Only Designite (missed by the LLM)"),
-                       Patch(facecolor="white", edgecolor=EXTRA, hatch="///", label="Only the LLM")],
-              frameon=False, fontsize=8, ncol=3, loc="lower left", bbox_to_anchor=(0, 1.0))
+    ax.legend(handles=[Patch(color=SAME, label="Same smells"),
+                       Patch(facecolor="white", edgecolor=DIFFERENT, hatch="///", label="Different smells")],
+              frameon=False, fontsize=8, ncol=2, loc="lower left", bbox_to_anchor=(0, 1.0))
     ax.set_title(f"Smells found by Designite (D) and the LLM (L), {variant}", color=INK, fontsize=11, pad=28,
                  loc="left")
     save(fig, f"counts_{variant}")
