@@ -83,6 +83,7 @@ warning). `verify.py` and `refactor.py` use the same check, and generate the
 python scripts/llm_analyze.py                              # 0-shot, all repos with Designite results
 python scripts/llm_analyze.py --shots 1 zo1223/OpaiTV      # 1-shot, only the given repos
 python scripts/llm_analyze.py --shots 2 zo1223/OpaiTV      # 2-shot: examples 1 and 2
+python scripts/llm_analyze.py --history                    # 0-shot + git history, all repos with Designite results
 python scripts/llm_analyze.py --history kangarooking/Ta    # 0-shot + git history, only the given repos
 python scripts/compare.py
 ```
@@ -126,7 +127,8 @@ To allow more shots, add `prompts/examples/3/` with the same layout.
 `--history` adds a summary of the repo's git history to the prompt, after the
 code (built by `scripts/history.py`). It is a separate context variant that is
 compared with the 0-shot code-only baseline, so it cannot be combined with
-`--shots`, and the repos must be given. The summary only uses commits up to the
+`--shots`. Without repos it runs for all repos with Designite results, like the
+other variants. The summary only uses commits up to the
 analyzed commit in `data/subjects.csv`, and counts only commits (without merges)
 that change the `.cs` files the LLM sees. Changes are grouped by component
 (`project/namespace`, the unit Designite reports smells for):
