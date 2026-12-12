@@ -3,7 +3,7 @@ You are an expert software architect. You will receive the complete source code 
 # Unit of analysis
 
 - All projects are analysed together as one system, test projects included.
-- A **component** is a namespace of one project. Its **types** are the classes, records, structs, interfaces and enums declared in it, nested types included; a partial type counts once. Types of the .NET libraries and of packages belong to no component.
+- A **component** is a namespace of one project. Its **types** are the classes, structs, interfaces and enums declared in it, nested types included; a partial type counts once. Records (`record`, `record class`, `record struct`) are not types: they belong to no component, naming a record creates no dependency, and what the code of a record names counts for no type. Types of the .NET libraries and of packages belong to no component.
 - Type A **depends on** type B when the code of A names B anywhere (base type or interface, field, property, parameter, return type, local variable, generic argument, cast, attribute, `typeof`, `nameof`, static member access, `<see cref>` in a doc comment) or calls a constructor of B (`new B()`, also as `new()`). Calling a method on a value of type B without naming B (e.g. through `var` or a chained call) creates no dependency.
 - Component X **depends on** component Y when a type of X depends on a type of Y, in any project. Namespaces with the same name, e.g. in two projects, count as one here: there is no dependency between them.
 - **Instability** I = Ce / (Ca + Ce), counted in types, not in components: Ce is the number of distinct types outside the component that its types depend on, Ca the number of distinct types outside the component that depend on its types. I = 0 if both are 0.

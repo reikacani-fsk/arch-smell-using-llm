@@ -2,7 +2,11 @@ using Clinic.App.Patients;
 
 namespace Clinic.App.Appointments;
 
-public record Appointment(int PatientId, DateTime Start);
+public class Appointment(int patientId, DateTime start)
+{
+    public int PatientId { get; } = patientId;
+    public DateTime Start { get; } = start;
+}
 
 public class AppointmentService
 {

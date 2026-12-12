@@ -100,7 +100,8 @@ own rules and default thresholds, read from DesigniteConsole 5.3 (its
 documentation only gives one-line definitions): the whole solution is one
 dependency graph, test projects included; a component is a namespace of one
 project; a dependency is a type that names another type or calls its
-constructor; instability is counted in types. The RQ2 testbed is skipped. The
+constructor; instability is counted in types; records are ignored. The RQ2
+testbed is skipped. The
 model and effort are set at the top of the script. Before each request the
 prompt's tokens are counted; a repo whose prompt plus the longest answer
 (`MAX_TOKENS`) does not fit in the context window (`CONTEXT`) is skipped.
@@ -125,7 +126,7 @@ example 1 does not show:
 | Project           | Smells                                                                                       |
 |-------------------|----------------------------------------------------------------------------------------------|
 | `Library.Desktop` | two overlapping Cyclic Dependencies (a 2-cycle and a 3-cycle), Unstable Dependency whose instabilities depend on the test project; no Feature Concentration in the 4 pages that do not use each other (not > 5 types) |
-| `Library.Core`    | none: a cache implemented twice is no smell for Designite, and `Library.Core.Loans` has several concerns but its classes are connected |
+| `Library.Core`    | none: a cache implemented twice is no smell for Designite, and `Library.Core.Loans` has several concerns but its classes are connected; its records `Book`, `Member` and `Loan` are no types for Designite |
 | `Library.Tests`   | God Component and Feature Concentration in a test project (32 types in 10 groups)            |
 
 To allow more shots, add `prompts/examples/3/` with the same layout.

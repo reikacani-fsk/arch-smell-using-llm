@@ -17,7 +17,7 @@ Goals 3 and 4 go together: removing one smell by creating another is no improvem
 The definitions in the message are Designite's rules for the smells you refactor. Check your plan against all of its rules (DesigniteConsole 5.3, default thresholds), so that it introduces no new smell. Designite analyses the whole solution as one dependency graph:
 
 - A **component** is a namespace of one project. The namespaces of all projects, test projects included, are components, and so are namespaces without any dependency, such as generated ones (`XamlGeneratedNamespace`, `System.Text.RegularExpressions.Generated`).
-- A **class** is any class, record, struct, interface or enum, nested ones included.
+- A **class** is any class, struct, interface or enum, nested ones included. Records (`record`, `record class`, `record struct`) are ignored: they are no class, naming one creates no dependency, and what their code names counts for no class.
 - Class A **depends on** class B when the code of A names B anywhere (base type or interface, field, property, parameter, return type, local variable, generic argument, cast, attribute, `typeof`, `nameof`, static member access, `<see cref>` in a doc comment) or calls a constructor of B. Calling a method on a value of type B without naming B creates no dependency. Component X depends on component Y when a class of X depends on a class of Y, also across projects, e.g. from a test project to the code it tests; namespaces with the same name count as one. Classes of the .NET libraries and of packages do not count.
 
 | Smell | Detection rule |

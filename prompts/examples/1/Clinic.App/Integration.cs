@@ -3,11 +3,21 @@ using Clinic.App.Patients;
 
 namespace Clinic.App.Integration;
 
-public record RegisterPatient(string Name);
+public class RegisterPatient(string name)
+{
+    public string Name { get; } = name;
+}
 
-public record FindPatient(int Id);
+public class FindPatient(int id)
+{
+    public int Id { get; } = id;
+}
 
-public record BookAppointment(int PatientId, DateTime Start);
+public class BookAppointment(int patientId, DateTime start)
+{
+    public int PatientId { get; } = patientId;
+    public DateTime Start { get; } = start;
+}
 
 public class UnknownMessageException(object message) : Exception($"unknown message {message}");
 

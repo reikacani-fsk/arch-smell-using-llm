@@ -2,7 +2,11 @@ using System.Text;
 
 namespace Shop.Core.Common;
 
-public record SmtpSettings(string Host, int Port);
+public class SmtpSettings(string host, int port)
+{
+    public string Host { get; } = host;
+    public int Port { get; } = port;
+}
 
 public class EmailSender
 {
@@ -13,7 +17,10 @@ public class EmailSender
     public void Send(string to, string body) => Console.WriteLine($"[{_settings.Host}:{_settings.Port}] {to}: {body}");
 }
 
-public record CsvOptions(char Separator);
+public class CsvOptions(char separator)
+{
+    public char Separator { get; } = separator;
+}
 
 public class CsvExporter
 {
