@@ -76,7 +76,7 @@ CS-LX_CPURacer,CPURacer.Tests,God Component,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
 CS-LX_CPURacer,CPURacer.Tests,Feature Concentration,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,0,0,0,0
 CS-LX_CPURacer,CPURacer.Tests,Scattered Functionality,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 CS-LX_CPURacer,CPURacer.Tests,Dense Structure,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
-youke1686_FlyDisk,FlyDisk,Cyclic Dependency,4,4,0,3,4,0,3,4,0,3,4,0,3,3,-1,2,2,-2,1,4,0,3,4,0,3
+youke1686_FlyDisk,FlyDisk,Cyclic Dependency,4,4,0,2,4,0,3,4,0,3,4,0,3,3,-1,2,2,-2,1,4,0,3,4,0,3
 youke1686_FlyDisk,FlyDisk,Unstable Dependency,3,3,0,3,3,0,3,3,0,3,3,0,3,2,-1,2,2,-1,2,2,-1,2,2,-1,2
 youke1686_FlyDisk,FlyDisk,Ambiguous Interface,1,1,0,1,1,0,1,1,0,1,1,0,1,0,-1,0,0,-1,0,0,-1,0,0,-1,0
 youke1686_FlyDisk,FlyDisk,God Component,2,2,0,2,2,0,2,2,0,2,2,0,2,2,0,2,2,0,2,2,0,2,2,0,2

@@ -14,8 +14,8 @@ Components changed in the same commit (at least 2 commits; commits with more tha
 Most changed files:
 - tests/Cloudreve.Sync.Tests/WindowTests.cs (Cloudreve.Sync.Tests/Cloudreve.Sync.Tests): 10 commits
 - tests/Cloudreve.Sync.Tests/FolderPairSyncTests.cs (Cloudreve.Sync.Tests/Cloudreve.Sync.Tests): 9 commits
-- src/Cloudreve.Desktop/FolderPairSync.cs (Cloudreve.Desktop/Cloudreve.Desktop): 8 commits
 - src/Cloudreve.Desktop/PairInventory.cs (Cloudreve.Desktop/Cloudreve.Desktop): 8 commits
+- src/Cloudreve.Desktop/FolderPairSync.cs (Cloudreve.Desktop/Cloudreve.Desktop): 8 commits
 - src/Cloudreve.Desktop/DriveClient.cs (Cloudreve.Desktop/Cloudreve.Desktop): 7 commits
 - src/Cloudreve.Desktop/SettingsWindow.cs (Cloudreve.Desktop/Cloudreve.Desktop): 7 commits
 - src/Cloudreve.Desktop/DesktopLog.cs (Cloudreve.Desktop/Cloudreve.Desktop): 6 commits
@@ -23,8 +23,8 @@ Most changed files:
 - src/Cloudreve.Desktop/SyncActivity.cs (Cloudreve.Desktop/Cloudreve.Desktop): 6 commits
 - src/Cloudreve.Desktop/ActivityWindow.cs (Cloudreve.Desktop/Cloudreve.Desktop): 6 commits
 - tests/Cloudreve.Sync.Tests/DesktopLogTests.cs (Cloudreve.Sync.Tests/Cloudreve.Sync.Tests): 5 commits
-- src/Cloudreve.Sync/MacFile.cs (Cloudreve.Sync/Cloudreve.Sync): 5 commits
 - src/Cloudreve.Desktop/DriveUpload.cs (Cloudreve.Desktop/Cloudreve.Desktop): 5 commits
+- src/Cloudreve.Sync/MacFile.cs (Cloudreve.Sync/Cloudreve.Sync): 5 commits
 - src/Cloudreve.Desktop/FolderPair.cs (Cloudreve.Desktop/Cloudreve.Desktop): 5 commits
 - tests/Cloudreve.Sync.Tests/DriveProtocolTests.cs (Cloudreve.Sync.Tests/Cloudreve.Sync.Tests): 4 commits
 - src/Cloudreve.Desktop/FolderPairSync.Directories.cs (Cloudreve.Desktop/Cloudreve.Desktop): 4 commits
