@@ -1,0 +1,59 @@
+{
+  "repo": "CS-LX/CPURacer",
+  "commit": "861f1e9e492b718c7378602a84eac400636adb1c",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "shots": 1,
+  "history": false,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 105782,
+    "output_tokens": 1913,
+    "output_tokens_details": {
+      "thinking_tokens": 1409
+    },
+    "server_tool_use": null,
+    "service_tier": "standard",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.App",
+      "namespace": "CPURacer.App",
+      "description": "The single App class mixes several unrelated concerns: single-instance mutex and process-kill handling, tray menu construction and localization, the 60 Hz race host loop with input polling, the capture/extraction pipeline, and admin/UIPI warnings.",
+      "participating_classes": [
+        "CPURacer.App.App"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Game",
+      "namespace": "CPURacer.Game",
+      "description": "CPURacer.Game holds two independent groups of classes that never use each other: the Box2D race simulation with its snapshot types (RaceSim, CarState, CoinView), and a low-level global keyboard hook for input (GameInput).",
+      "participating_classes": [
+        "CPURacer.Game.RaceSim",
+        "CPURacer.Game.CarState",
+        "CPURacer.Game.CoinView",
+        "CPURacer.Game.GameInput"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Native",
+      "namespace": "CPURacer.Native",
+      "description": "CPURacer.Native combines Win32 P/Invoke interop (NativeMethods, RECT) with unrelated DPI and world-coordinate math (CoordMapper), and the two groups do not use each other.",
+      "participating_classes": [
+        "CPURacer.Native.NativeMethods",
+        "CPURacer.Native.RECT",
+        "CPURacer.Native.CoordMapper"
+      ]
+    }
+  ]
+}

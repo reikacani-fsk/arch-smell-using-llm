@@ -1,0 +1,57 @@
+{
+  "repo": "CS-LX/CPURacer",
+  "commit": "861f1e9e492b718c7378602a84eac400636adb1c",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "shots": 0,
+  "history": false,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 98937,
+    "output_tokens": 1516,
+    "output_tokens_details": {
+      "thinking_tokens": 985
+    },
+    "server_tool_use": null,
+    "service_tier": "standard",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "God Component",
+      "project": "CPURacer.Overlay",
+      "namespace": "CPURacer.Overlay",
+      "description": "The CPURacer.Overlay namespace has roughly 1,700 lines in two very large classes. Each class has its own copy of window placement, Win32 interop, capture/extract orchestration and complete drawing code for the car, coins, throttle bar, HUD and prompts, so it concentrates a large share of the system.",
+      "participating_classes": [
+        "CPURacer.Overlay.NativeExternalOverlay",
+        "CPURacer.Overlay.OverlayWindow"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.App",
+      "namespace": "CPURacer.App",
+      "description": "The single App class mixes several unrelated concerns: single-instance mutex/event management and process killing, tray menu construction and localization, the 30 Hz child capture loop, the 60 Hz race host/physics loop, input edge detection and the admin/UIPI warnings.",
+      "participating_classes": [
+        "CPURacer.App.App"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Game",
+      "namespace": "CPURacer.Game",
+      "description": "CPURacer.Game holds two groups of classes that do not use each other. GameInput is a low-level Win32 keyboard hook and input-polling facility, while RaceSim and CarState implement the Box2D physics simulation, coins and jump prediction.",
+      "participating_classes": [
+        "CPURacer.Game.GameInput",
+        "CPURacer.Game.RaceSim",
+        "CPURacer.Game.CarState"
+      ]
+    }
+  ]
+}

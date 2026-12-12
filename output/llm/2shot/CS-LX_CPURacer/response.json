@@ -1,0 +1,127 @@
+{
+  "repo": "CS-LX/CPURacer",
+  "commit": "861f1e9e492b718c7378602a84eac400636adb1c",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "shots": 2,
+  "history": false,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 114076,
+    "output_tokens": 3688,
+    "output_tokens_details": {
+      "thinking_tokens": 1919
+    },
+    "server_tool_use": null,
+    "service_tier": "standard",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "God Component",
+      "project": "CPURacer.Overlay",
+      "namespace": "CPURacer.Overlay",
+      "description": "CPURacer.Overlay holds about 1,600 lines of code in two very large classes. Each one implements its own window management, placement and full rendering of the car, coins, throttle bar, HUD and prompts, so the component concentrates a large share of the system.",
+      "participating_classes": [
+        "CPURacer.Overlay.NativeExternalOverlay",
+        "CPURacer.Overlay.OverlayWindow"
+      ]
+    },
+    {
+      "smell": "God Component",
+      "project": "CPURacer.Capture",
+      "namespace": "CPURacer.Capture",
+      "description": "CPURacer.Capture holds about 1,600 lines of code across GDI screen capture, the Windows Graphics Capture session with its D3D interop, chart update-period learning, height-field extraction with accent-colour tracking, and diagnostic logging.",
+      "participating_classes": [
+        "CPURacer.Capture.HeightFieldExtractor",
+        "CPURacer.Capture.HeightField",
+        "CPURacer.Capture.PlotInset",
+        "CPURacer.Capture.CapturedFrame",
+        "CPURacer.Capture.IFrameCapture",
+        "CPURacer.Capture.ScreenRoiCapture",
+        "CPURacer.Capture.TaskmgrWindowCapture",
+        "CPURacer.Capture.WgcWindowSession",
+        "CPURacer.Capture.DiagLog"
+      ]
+    },
+    {
+      "smell": "God Component",
+      "project": "CPURacer.Game",
+      "namespace": "CPURacer.Game",
+      "description": "CPURacer.Game holds about 1,300 lines of code. Most of it is RaceSim (about 1,000 lines), which mixes Box2D physics, world scrolling, coin spawning and collection, jump prediction, flip recovery and HUD text formatting.",
+      "participating_classes": [
+        "CPURacer.Game.RaceSim",
+        "CPURacer.Game.CarState",
+        "CPURacer.Game.CoinView",
+        "CPURacer.Game.GameInput"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Capture",
+      "namespace": "CPURacer.Capture",
+      "description": "CPURacer.Capture mixes three concerns: frame capture (IFrameCapture, ScreenRoiCapture, TaskmgrWindowCapture, WgcWindowSession, CapturedFrame), terrain extraction from pixels (HeightFieldExtractor, HeightField, PlotInset), and process-wide diagnostic logging (DiagLog, which RaceSim in CPURacer.Game also uses).",
+      "participating_classes": [
+        "CPURacer.Capture.ScreenRoiCapture",
+        "CPURacer.Capture.TaskmgrWindowCapture",
+        "CPURacer.Capture.WgcWindowSession",
+        "CPURacer.Capture.IFrameCapture",
+        "CPURacer.Capture.CapturedFrame",
+        "CPURacer.Capture.HeightFieldExtractor",
+        "CPURacer.Capture.HeightField",
+        "CPURacer.Capture.PlotInset",
+        "CPURacer.Capture.DiagLog"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Game",
+      "namespace": "CPURacer.Game",
+      "description": "CPURacer.Game contains two independent groups that do not use each other: the low-level global keyboard hook (GameInput) and the race simulation with its state snapshot (RaceSim, CarState, CoinView).",
+      "participating_classes": [
+        "CPURacer.Game.GameInput",
+        "CPURacer.Game.RaceSim",
+        "CPURacer.Game.CarState",
+        "CPURacer.Game.CoinView"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Native",
+      "namespace": "CPURacer.Native",
+      "description": "CPURacer.Native groups two unrelated features that do not use each other: Win32 P/Invoke window interop (NativeMethods, RECT) and pure coordinate conversion between pixels, DIU and race-world units (CoordMapper).",
+      "participating_classes": [
+        "CPURacer.Native.NativeMethods",
+        "CPURacer.Native.RECT",
+        "CPURacer.Native.CoordMapper"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.App",
+      "namespace": "CPURacer.App",
+      "description": "The single App class implements many unrelated concerns in one construct: single-instance mutex/event handling with process killing, building and localizing the tray menu, the 60 Hz race host loop and input edge detection, the child/external capture pipeline, and admin/UIPI checks.",
+      "participating_classes": [
+        "CPURacer.App.App"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Tests",
+      "namespace": "CPURacer.Tests",
+      "description": "CPURacer.Tests contains three independent groups of test classes that do not use each other: height-field extraction tests [HeightFieldExtractorTests], localization tests [LocalizationTests], and native/coordinate tests [CoordMapperTests, NativeSmokeTests].",
+      "participating_classes": [
+        "CPURacer.Tests.HeightFieldExtractorTests",
+        "CPURacer.Tests.LocalizationTests",
+        "CPURacer.Tests.CoordMapperTests",
+        "CPURacer.Tests.NativeSmokeTests"
+      ]
+    }
+  ]
+}

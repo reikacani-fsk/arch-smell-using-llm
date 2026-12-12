@@ -1,0 +1,110 @@
+{
+  "repo": "799953468/cloudreve-client",
+  "commit": "a9b3191aff4d5c381c0acd1305bc16b8563c93d9",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "shots": 0,
+  "history": false,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 164849,
+    "output_tokens": 2918,
+    "output_tokens_details": {
+      "thinking_tokens": 1233
+    },
+    "server_tool_use": null,
+    "service_tier": "standard",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "God Component",
+      "project": "Cloudreve.Desktop",
+      "namespace": "Cloudreve.Desktop",
+      "description": "The Cloudreve.Desktop namespace holds almost the entire application in one component: more than 40 types across roughly 30 files and several thousand lines of code. Its largest files are FolderPairSync (split over four partial files), DriveClient (three partial files), SettingsWindow and WorkspaceHost.",
+      "participating_classes": [
+        "Cloudreve.Desktop.ActivityWindow",
+        "Cloudreve.Desktop.AdaptiveWorkQueue",
+        "Cloudreve.Desktop.AddDriveWindow",
+        "Cloudreve.Desktop.BrandMark",
+        "Cloudreve.Desktop.DesktopFiles",
+        "Cloudreve.Desktop.DesktopLog",
+        "Cloudreve.Desktop.DesktopLogin",
+        "Cloudreve.Desktop.DriveSession",
+        "Cloudreve.Desktop.DesktopPreferences",
+        "Cloudreve.Desktop.DesktopText",
+        "Cloudreve.Desktop.DownloadPartial",
+        "Cloudreve.Desktop.DriveClient",
+        "Cloudreve.Desktop.DriveEntry",
+        "Cloudreve.Desktop.DriveProfiles",
+        "Cloudreve.Desktop.FileSliceContent",
+        "Cloudreve.Desktop.FolderPairStore",
+        "Cloudreve.Desktop.FolderPairSync",
+        "Cloudreve.Desktop.IgnoreRulesWindow",
+        "Cloudreve.Desktop.LegacyVolumeIds",
+        "Cloudreve.Desktop.MacLoginItem",
+        "Cloudreve.Desktop.MacTray",
+        "Cloudreve.Desktop.MountedDrive",
+        "Cloudreve.Desktop.PairIgnoreRules",
+        "Cloudreve.Desktop.PairInventory",
+        "Cloudreve.Desktop.PairWake",
+        "Cloudreve.Desktop.Program",
+        "Cloudreve.Desktop.DesktopApp",
+        "Cloudreve.Desktop.SessionFileStore",
+        "Cloudreve.Desktop.SettingsWindow",
+        "Cloudreve.Desktop.SyncActivity",
+        "Cloudreve.Desktop.SyncDecision",
+        "Cloudreve.Desktop.TransferQueue",
+        "Cloudreve.Desktop.TransferFiles",
+        "Cloudreve.Desktop.UiText",
+        "Cloudreve.Desktop.UploadCipher",
+        "Cloudreve.Desktop.WorkspaceHost"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "Cloudreve.Desktop",
+      "namespace": "Cloudreve.Desktop",
+      "description": "The single Cloudreve.Desktop namespace mixes unrelated concerns: Avalonia UI windows, the OAuth login and Cloudreve HTTP/upload protocol, the folder-pair synchronization engine, persistence of sessions, preferences and transfer queues, native macOS interop (tray, login items), localization, encryption and logging. Many of these groups of classes do not use each other.",
+      "participating_classes": [
+        "Cloudreve.Desktop.ActivityWindow",
+        "Cloudreve.Desktop.AddDriveWindow",
+        "Cloudreve.Desktop.SettingsWindow",
+        "Cloudreve.Desktop.IgnoreRulesWindow",
+        "Cloudreve.Desktop.DesktopLogin",
+        "Cloudreve.Desktop.DriveClient",
+        "Cloudreve.Desktop.FileSliceContent",
+        "Cloudreve.Desktop.UploadCipher",
+        "Cloudreve.Desktop.FolderPairSync",
+        "Cloudreve.Desktop.PairInventory",
+        "Cloudreve.Desktop.SyncDecision",
+        "Cloudreve.Desktop.PairIgnoreRules",
+        "Cloudreve.Desktop.FolderPairStore",
+        "Cloudreve.Desktop.SessionFileStore",
+        "Cloudreve.Desktop.DesktopPreferences",
+        "Cloudreve.Desktop.TransferQueue",
+        "Cloudreve.Desktop.MacLoginItem",
+        "Cloudreve.Desktop.MacTray",
+        "Cloudreve.Desktop.UiText",
+        "Cloudreve.Desktop.DesktopText",
+        "Cloudreve.Desktop.DesktopLog"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "Cloudreve.Desktop",
+      "namespace": "Cloudreve.Sync",
+      "description": "The failure-diagnostics logging concern is split between Cloudreve.Sync (FailureLog.WithDiagnostics and OutputTemplate) and Cloudreve.Desktop (DesktopLog.WriteFailure and CreateLogger). Cloudreve.Desktop also carries many orthogonal concerns, so changing how failures are logged touches both components.",
+      "participating_classes": [
+        "Cloudreve.Sync.FailureLog",
+        "Cloudreve.Desktop.DesktopLog"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+Smell,Project,Namespace,Class,File,Description
+Hard-wired Dependency,CPURacer.Tests,CPURacer.Tests,HeightFieldExtractorTests,C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.Tests\HeightFieldExtractorTests.cs,The tool detected the smell in this class because the class creates objects of concrete classes and uses them. Following concrete classes are instantiated and used: CPURacer.Capture.HeightFieldExtractor
