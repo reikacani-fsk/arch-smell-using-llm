@@ -1,0 +1,3 @@
+Smell,Project,Namespace,Class,File,Description
+Global State,CPURacer.Native,CPURacer.Native,CoordMapper,C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.Native\CoordMapper.cs,The tool detected the smell in this class because the class can be accessed as a `global` state.
+Global State,CPURacer.Native,CPURacer.Native,NativeMethods,C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.Native\NativeMethods.cs,The tool detected the smell in this class because the class can be accessed as a `global` state.

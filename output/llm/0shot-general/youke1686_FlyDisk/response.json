@@ -1,0 +1,257 @@
+{
+  "repo": "youke1686/FlyDisk",
+  "commit": "ff9c57ff61828c95f905f6b404ebba387e12fc36",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "prompt": "general",
+  "shots": 0,
+  "history": false,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 446307,
+    "output_tokens": 7563,
+    "output_tokens_details": {
+      "thinking_tokens": 3455
+    },
+    "server_tool_use": null,
+    "service_tier": "standard",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "Cyclic Dependency",
+      "project": "FlyDisk",
+      "namespace": "FlyDisk.Engine",
+      "description": "FlyDisk and FlyDisk.Engine depend on each other directly. The UI namespace uses engine types such as TargetService, PhysicalDiskHandle and LogService, and FlyDisk.Engine.L2Verifier calls back into the UI-level FlyDisk.DiskText to build disk names.",
+      "participating_classes": [
+        "FlyDisk.Engine.L2Verifier",
+        "FlyDisk.Form1",
+        "FlyDisk.DiskText",
+        "FlyDisk.Inspector",
+        "FlyDisk.L2ManageForm",
+        "FlyDisk.L2Manage",
+        "FlyDisk.L2VerifyForm",
+        "FlyDisk.PickerForm",
+        "FlyDisk.OccupancyQuery",
+        "FlyDisk.OccupancyProgressForm",
+        "FlyDisk.OccupancyResultForm",
+        "FlyDisk.Settings",
+        "FlyDisk.Program",
+        "FlyDisk.HelpDocument",
+        "FlyDisk.UpdateService",
+        "FlyDisk.EmbeddedFont"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "FlyDisk",
+      "namespace": "FlyDisk.Localization",
+      "description": "FlyDisk.Engine and FlyDisk.Localization form a cycle. Many engine classes call Locale.T for messages, and Locale writes its diagnostic logs through FlyDisk.Engine.LogService.",
+      "participating_classes": [
+        "FlyDisk.Localization.Locale",
+        "FlyDisk.Engine.CachedPhysicalDisk",
+        "FlyDisk.Engine.CacheService",
+        "FlyDisk.Engine.PhysicalDiskHandle",
+        "FlyDisk.Engine.RemotePeer",
+        "FlyDisk.Engine.SsdCacheService",
+        "FlyDisk.Engine.TargetService",
+        "FlyDisk.Engine.VolumeOccupancy",
+        "FlyDisk.Engine.L2Verifier"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "FlyDisk",
+      "namespace": "FlyDisk.Theming",
+      "description": "There is a cycle FlyDisk -> FlyDisk.Theming -> FlyDisk.Engine -> FlyDisk. UI forms derive from ThemedForm and use ThemeManager, ShortcutIcon logs through Engine.LogService, and Engine.L2Verifier uses FlyDisk.DiskText.",
+      "participating_classes": [
+        "FlyDisk.Theming.ShortcutIcon",
+        "FlyDisk.Engine.L2Verifier",
+        "FlyDisk.Form1",
+        "FlyDisk.Dialogs",
+        "FlyDisk.Inspector",
+        "FlyDisk.BriefView",
+        "FlyDisk.L2ManageForm",
+        "FlyDisk.L2VerifyForm",
+        "FlyDisk.PickerForm",
+        "FlyDisk.OccupancyProgressForm",
+        "FlyDisk.OccupancyResultForm",
+        "FlyDisk.RemoteForm",
+        "FlyDisk.RiskBypassForm",
+        "FlyDisk.Settings",
+        "FlyDisk.WarningForm",
+        "FlyDisk.Program"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "FlyDisk",
+      "namespace": "FlyDisk.Engine",
+      "description": "FlyDisk.Engine (I = 4/7 = 0.57) depends on the less stable UI namespace FlyDisk (I = 5/6 = 0.83) through DiskText.",
+      "participating_classes": [
+        "FlyDisk.DiskText"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "FlyDisk",
+      "namespace": "FlyDisk.Localization",
+      "description": "FlyDisk.Localization (I = 1/3 = 0.33) depends on the less stable FlyDisk.Engine (I = 0.57) for logging.",
+      "participating_classes": [
+        "FlyDisk.Engine.LogService"
+      ]
+    },
+    {
+      "smell": "God Component",
+      "project": "FlyDisk",
+      "namespace": "FlyDisk",
+      "description": "The root FlyDisk namespace has more than 35 types (including nested types) and roughly 7000+ lines. It mixes the main window, dialogs, inspector, L2 management, verification UI, occupancy UI, the disk picker, remote UI, settings, help, update checking and startup.",
+      "participating_classes": [
+        "FlyDisk.Dialogs",
+        "FlyDisk.DiskText",
+        "FlyDisk.Form1",
+        "FlyDisk.EmbeddedFont",
+        "FlyDisk.HelpDocument",
+        "FlyDisk.Inspector",
+        "FlyDisk.ReadSpeeds",
+        "FlyDisk.StatText",
+        "FlyDisk.BriefView",
+        "FlyDisk.SpeedTile",
+        "FlyDisk.L2Manage",
+        "FlyDisk.L2ManageForm",
+        "FlyDisk.L2VerifyForm",
+        "FlyDisk.OccupancyGateResult",
+        "FlyDisk.OccupancyQuery",
+        "FlyDisk.OccupancyProgressForm",
+        "FlyDisk.OccupancyResultForm",
+        "FlyDisk.PickerForm",
+        "FlyDisk.Program",
+        "FlyDisk.RemoteForm",
+        "FlyDisk.RiskBypassForm",
+        "FlyDisk.Settings",
+        "FlyDisk.UpdateService",
+        "FlyDisk.WarningForm"
+      ]
+    },
+    {
+      "smell": "God Component",
+      "project": "FlyDisk",
+      "namespace": "FlyDisk.Engine",
+      "description": "FlyDisk.Engine has about 40 types and roughly 7000+ lines. It contains the L1 cache, the L2 SSD cache and ledger, the physical-disk access layer, the iSCSI target and initiator, the remote protocol, SMART reading, L2 verification and volume occupancy lookup.",
+      "participating_classes": [
+        "FlyDisk.Engine.CachedPhysicalDisk",
+        "FlyDisk.Engine.CacheService",
+        "FlyDisk.Engine.IBlockSource",
+        "FlyDisk.Engine.BlockSourceInfo",
+        "FlyDisk.Engine.IscsiInitiator",
+        "FlyDisk.Engine.L2LedgerState",
+        "FlyDisk.Engine.L2LedgerStatus",
+        "FlyDisk.Engine.L2SourceFlags",
+        "FlyDisk.Engine.L2SourceState",
+        "FlyDisk.Engine.L2IndexHeader",
+        "FlyDisk.Engine.L2ContainerHeader",
+        "FlyDisk.Engine.L2LedgerFormat",
+        "FlyDisk.Engine.L2LedgerProbe",
+        "FlyDisk.Engine.LedgerCommit",
+        "FlyDisk.Engine.LogService",
+        "FlyDisk.Engine.PhysicalDiskInfo",
+        "FlyDisk.Engine.PhysicalDiskHandle",
+        "FlyDisk.Engine.RemoteDiskInfo",
+        "FlyDisk.Engine.RemoteLinkException",
+        "FlyDisk.Engine.RemoteDeviceChangedException",
+        "FlyDisk.Engine.RemotePeer",
+        "FlyDisk.Engine.RemoteProtocol",
+        "FlyDisk.Engine.RemoteChannel",
+        "FlyDisk.Engine.SmartCounterSnapshot",
+        "FlyDisk.Engine.SmartCounterReader",
+        "FlyDisk.Engine.SsdCacheService",
+        "FlyDisk.Engine.L2LedgerUnusableException",
+        "FlyDisk.Engine.L2CacheInfo",
+        "FlyDisk.Engine.MemoryStatus",
+        "FlyDisk.Engine.SystemMemory",
+        "FlyDisk.Engine.TargetService",
+        "FlyDisk.Engine.IscsiCloneCheckException",
+        "FlyDisk.Engine.IscsiAutoLoginException",
+        "FlyDisk.Engine.EngineOutcome",
+        "FlyDisk.Engine.EngineResult",
+        "FlyDisk.Engine.StopFailureKind",
+        "FlyDisk.Engine.VolumeOccupancy",
+        "FlyDisk.Engine.L2VerifyPhase",
+        "FlyDisk.Engine.L2VerifyProgress",
+        "FlyDisk.Engine.L2VerifyResult",
+        "FlyDisk.Engine.L2RepairResult",
+        "FlyDisk.Engine.L2Verifier"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "FlyDisk",
+      "namespace": "FlyDisk.Engine",
+      "description": "FlyDisk.Engine bundles several unrelated concerns: (1) block caching (CacheService, SsdCacheService, L2 ledger types, CachedPhysicalDisk); (2) the iSCSI target and initiator (TargetService, IscsiInitiator); (3) the remote network protocol (RemotePeer, RemoteProtocol, RemoteChannel); (4) volume occupancy lookup (VolumeOccupancy); (5) SMART counter reading (SmartCounterReader); (6) offline L2 verification (L2Verifier).",
+      "participating_classes": [
+        "FlyDisk.Engine.CacheService",
+        "FlyDisk.Engine.SsdCacheService",
+        "FlyDisk.Engine.CachedPhysicalDisk",
+        "FlyDisk.Engine.L2LedgerFormat",
+        "FlyDisk.Engine.TargetService",
+        "FlyDisk.Engine.IscsiInitiator",
+        "FlyDisk.Engine.RemotePeer",
+        "FlyDisk.Engine.RemoteProtocol",
+        "FlyDisk.Engine.RemoteChannel",
+        "FlyDisk.Engine.VolumeOccupancy",
+        "FlyDisk.Engine.SmartCounterReader",
+        "FlyDisk.Engine.L2Verifier",
+        "FlyDisk.Engine.PhysicalDiskHandle",
+        "FlyDisk.Engine.SystemMemory",
+        "FlyDisk.Engine.LogService"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "FlyDisk",
+      "namespace": "FlyDisk",
+      "description": "The root namespace mixes unrelated groups that do not use each other: the statistics inspector (Inspector, BriefView, SpeedTile, StatText), L2 management and verification UI (L2Manage, L2ManageForm, L2VerifyForm), occupancy query UI (OccupancyQuery, OccupancyProgressForm, OccupancyResultForm), remote pairing UI (RemoteForm), update checking (UpdateService), help-document extraction (HelpDocument) and startup consent dialogs (WarningForm, RiskBypassForm).",
+      "participating_classes": [
+        "FlyDisk.Inspector",
+        "FlyDisk.BriefView",
+        "FlyDisk.SpeedTile",
+        "FlyDisk.StatText",
+        "FlyDisk.L2Manage",
+        "FlyDisk.L2ManageForm",
+        "FlyDisk.L2VerifyForm",
+        "FlyDisk.OccupancyQuery",
+        "FlyDisk.OccupancyProgressForm",
+        "FlyDisk.OccupancyResultForm",
+        "FlyDisk.RemoteForm",
+        "FlyDisk.UpdateService",
+        "FlyDisk.HelpDocument",
+        "FlyDisk.WarningForm",
+        "FlyDisk.RiskBypassForm",
+        "FlyDisk.Form1",
+        "FlyDisk.Settings",
+        "FlyDisk.PickerForm",
+        "FlyDisk.Dialogs",
+        "FlyDisk.DiskText"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "FlyDisk",
+      "namespace": "FlyDisk",
+      "description": "Capacity/byte-size formatting is implemented separately in several places across FlyDisk (DiskText.Capacity, L2ManageForm.FormatBytes, Settings.FormatCapacity), FlyDisk.Models (ServiceConstants.FormatBytes) and FlyDisk.Engine (PhysicalDiskInfo.SizeText/FormatSize). A change to how sizes are displayed must touch all of these components.",
+      "participating_classes": [
+        "FlyDisk.DiskText",
+        "FlyDisk.L2ManageForm",
+        "FlyDisk.Settings",
+        "FlyDisk.Models.ServiceConstants",
+        "FlyDisk.Engine.PhysicalDiskInfo"
+      ]
+    }
+  ]
+}

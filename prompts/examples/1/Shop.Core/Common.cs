@@ -2,7 +2,11 @@ using System.Text;
 
 namespace Shop.Core.Common;
 
-public record SmtpSettings(string Host, int Port);
+public class SmtpSettings(string host, int port)
+{
+    public string Host { get; } = host;
+    public int Port { get; } = port;
+}
 
 public class EmailSender
 {
@@ -13,7 +17,10 @@ public class EmailSender
     public void Send(string to, string body) => Console.WriteLine($"[{_settings.Host}:{_settings.Port}] {to}: {body}");
 }
 
-public record CsvOptions(char Separator);
+public class CsvOptions(char separator)
+{
+    public char Separator { get; } = separator;
+}
 
 public class CsvExporter
 {
@@ -29,13 +36,19 @@ public static class Crc32
     public static uint Compute(byte[] data)
     {
         uint crc = 0xFFFFFFFF;
-        foreach (var b in data)
-        {
-            crc ^= b;
-            for (var i = 0; i < 8; i++) crc = (crc >> 1) ^ (0xEDB88320 & (uint)-(int)(crc & 1));
-        }
+        foreach (var b in data) crc = Crc32Table.Entries[(crc ^ b) & 0xFF] ^ (crc >> 8);
         return ~crc;
     }
 
     public static uint Compute(string text) => Compute(Encoding.UTF8.GetBytes(text));
+}
+
+internal static class Crc32Table
+{
+    public static readonly uint[] Entries = Enumerable.Range(0, 256).Select(n =>
+    {
+        var c = (uint)n;
+        for (var k = 0; k < 8; k++) c = (c & 1) != 0 ? 0xEDB88320 ^ (c >> 1) : c >> 1;
+        return c;
+    }).ToArray();
 }

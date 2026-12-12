@@ -1,13 +1,12 @@
 """Asks an LLM agent to refactor all architectural smells Designite found in a repo, and checks the result (RQ3).
 One agent session per repo, for all its smells at once, in a git worktree at the analyzed commit. The agent gets every
 smell (Designite's finding, participating classes and the files declaring them), the smells' definitions
-(prompts/arch_smells.md, without its unit of analysis: RQ1 counts only dependencies within a project, Designite counts
-them across the solution), Designite's namespace dependency graph at the analyzed commit (Designite_*_NamespaceMetrics.csv
-of scripts/analyze.sh: per namespace Ca, Ce and I in types, per dependency the types behind it), and with
---with-explanation also how each smell emerged (RQ2, scripts/explain.py). It reads and edits the code with list_files,
-read_file, grep, edit_file, write_file and delete_file, can call build and, if the solution has test projects,
-run_tests, and ends with submit_refactoring: a summary, and per smell the refactorings applied, the steps and a
-rationale. prompts/refactor_smell.md is the system prompt; it also says what Designite counts as a component, a
+(prompts/arch_smells.md, without the reporting rules), Designite's namespace dependency graph at the analyzed commit
+(Designite_*_NamespaceMetrics.csv of scripts/analyze.sh: per namespace Ca, Ce and I in types, per dependency the types
+behind it), and with --with-explanation also how each smell emerged (RQ2, scripts/explain.py). It reads and edits the
+code with list_files, read_file, grep, edit_file, write_file and delete_file, can call build and, if the solution has
+test projects, run_tests, and ends with submit_refactoring: a summary, and per smell the refactorings applied, the steps
+and a rationale. prompts/refactor_smell.md is the system prompt; it also says what Designite counts as a component, a
 dependency and a class, and how it detects each smell. Designite is not available to the agent.
 Its changes are committed in the worktree and checked once:
   1. builds          dotnet build of the solution succeeds
@@ -28,7 +27,8 @@ Usage:   python scripts/refactor.py owner/repo [...]                      refact
 Output:  output/refactoring/<variant>/<owner>_<repo>/, variant: code, or explanation with --with-explanation
            refactoring.csv      one row per smell and per new smell, see COLUMNS
            refactorings.json    the LLM's summary; per smell Designite's finding, the LLM's answer and the checks; the
-                                new smells; every step of the session (text and tool calls) and token usage
+                                new smells; every step of the session (text and tool calls), token usage, and
+                                what the context safeguards did (see explain.explore)
            refactorings.md      the same, readable
            refactoring.patch    the code changes
            prompt.md            the first message of the session
@@ -45,9 +45,9 @@ import subprocess
 import anthropic
 
 from compare import DESIGNITE, designite, read as read_csv
-from explain import PAGE_LINES, START, class_files, definition, explore, git, page, smell_files, tool
+from explain import PAGE_LINES, START, class_files, context_note, definition, explore, git, page, smell_files, tool
 from llm_analyze import EFFORT, MODEL, ROOT, projects
-from verify import DESIGNITE_DIR, key, remove_worktree, smells_at
+from verify import DESIGNITE_DIR, key, remove_worktree, smells_at, solution
 
 OUT = ROOT / "output" / "refactoring"
 EXPLANATIONS = ROOT / "output" / "explanations"
@@ -192,11 +192,14 @@ def run_tool(worktree, sln, name, args):
 def checkout(worktree, sha):
     git(worktree, "checkout", "-q", "--force", "--detach", sha)
     git(worktree, "clean", "-fdxq")
+    solution(worktree)   # git clean removes a .sln generated from a .slnx: generate it again
 
 
 def commit_changes(worktree, message):
-    """Commits everything the agent changed (without build output). Returns the new commit's full hash."""
-    git(worktree, "add", "-A", "--", ".", ":(exclude,glob)**/bin/**", ":(exclude,glob)**/obj/**")
+    """Commits everything the agent changed (without build output and a generated .sln). Returns the new commit's
+    full hash."""
+    generated = [f":(exclude){p}" for p in git(worktree, "ls-files", "--others", "--", "*.sln").splitlines()]
+    git(worktree, "add", "-A", "--", ".", ":(exclude,glob)**/bin/**", ":(exclude,glob)**/obj/**", *generated)
     git(worktree, "-c", "user.name=refactor.py", "-c", "user.email=refactor.py@localhost",
         "commit", "-q", "--allow-empty", "--no-verify", "-m", message)
     return git(worktree, "rev-parse", "HEAD").strip()
@@ -364,9 +367,11 @@ def refactor(client, smells, text, worktree, commit, sln, tests, before, cache, 
     checkout(worktree, commit)
     tools = TOOLS if tests else [t for t in TOOLS if t["name"] != "run_tests"]
     try:
-        answer, steps, usage = explore(
+        answer, steps, usage, context = explore(
             client, text, SYSTEM, tools, lambda name, args: run_tool(worktree, sln, name, args),
             "submit_refactoring", "Finish the refactoring and submit it with submit_refactoring.", MAX_STEPS, progress)
+        if context_note(context):
+            print("    context" + context_note(context).removeprefix(","))
     except (anthropic.APIError, RuntimeError) as e:
         print(f"    LLM failed: {e}")
         for s in given:
@@ -405,7 +410,7 @@ def refactor(client, smells, text, worktree, commit, sln, tests, before, cache, 
     rows += [row_of(d, builds=builds, tests_pass=tests_pass, verdict="new_smell") for d in new]
     return rows, {"summary": answer["summary"], "commit_after": sha, "builds": builds, "tests_pass": tests_pass,
                   "designite_after": "failed" if after is None else "ok", "new_smells": new,
-                  "steps": steps, "usage": usage}
+                  "steps": steps, "usage": usage, "context": context}
 
 
 def markdown(repo, variant, smells, session):
@@ -463,12 +468,12 @@ def main(selected, with_explanation, dry_run):
                 continue
             explained = {key(s["designite"]): s["answer"]
                          for s in json.loads(file.read_text(encoding="utf-8"))["smells"] if s.get("answer")}
-        slns = sorted(repo_dir.rglob("*.sln"), key=lambda p: (len(p.parts), str(p)))
-        if not slns:
-            print("    no .sln, skipped")
+        repo_sln = solution(repo_dir)
+        if not repo_sln or not repo_sln.is_file():
+            print("    no .sln (or none could be generated from the .slnx), skipped")
             continue
         commit = git(repo_dir, "rev-parse", subject["commit"]).strip()
-        sln_path = slns[0].relative_to(repo_dir)
+        sln_path = repo_sln.relative_to(repo_dir)
         out = OUT / variant / name
         out.mkdir(parents=True, exist_ok=True)
         (out / "refactoring.patch").unlink(missing_ok=True)
@@ -485,7 +490,7 @@ def main(selected, with_explanation, dry_run):
                 print(f"    {d['Smell']} in {d['Namespace']}: no explanation, given without it")
             smells.append({"id": len(smells) + 1, "designite": d, "files": files, "explanation": explained.get(key(d)),
                            "reproduced": True})
-        tests = has_tests(slns[0])
+        tests = has_tests(repo_sln)
         graph = dependency_graph(name)
         if not graph:
             print("    no Designite namespace metrics, given without the dependency graph")

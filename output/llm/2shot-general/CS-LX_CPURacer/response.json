@@ -1,0 +1,74 @@
+{
+  "repo": "CS-LX/CPURacer",
+  "commit": "861f1e9e492b718c7378602a84eac400636adb1c",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "prompt": "general",
+  "shots": 2,
+  "history": false,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 114070,
+    "output_tokens": 6429,
+    "output_tokens_details": {
+      "thinking_tokens": 5613
+    },
+    "server_tool_use": null,
+    "service_tier": "standard",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Native",
+      "namespace": "CPURacer.Native",
+      "description": "3 types in 2 groups that do not use each other: Win32 interop [NativeMethods, RECT] and pure coordinate conversion math [CoordMapper], which uses no native API at all.",
+      "participating_classes": [
+        "CPURacer.Native.CoordMapper",
+        "CPURacer.Native.NativeMethods",
+        "CPURacer.Native.RECT"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Game",
+      "namespace": "CPURacer.Game",
+      "description": "4 types in 2 groups that do not use each other: race physics simulation and its render snapshot [RaceSim, CarState, CoinView], and a low-level Win32 keyboard hook for input [GameInput].",
+      "participating_classes": [
+        "CPURacer.Game.RaceSim",
+        "CPURacer.Game.CarState",
+        "CPURacer.Game.CoinView",
+        "CPURacer.Game.GameInput"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Tests",
+      "namespace": "CPURacer.Tests",
+      "description": "4 types in 4 groups that do not use each other: height-field extraction tests [HeightFieldExtractorTests], localization tests [LocalizationTests], coordinate mapping tests [CoordMapperTests] and native smoke tests [NativeSmokeTests].",
+      "participating_classes": [
+        "CPURacer.Tests.HeightFieldExtractorTests",
+        "CPURacer.Tests.LocalizationTests",
+        "CPURacer.Tests.CoordMapperTests",
+        "CPURacer.Tests.NativeSmokeTests"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "CPURacer.App",
+      "namespace": "CPURacer.App",
+      "description": "The race lifecycle concern is split between CPURacer.Game and CPURacer.Overlay. Many methods of App each call both RaceSim and the two overlays: ToggleRace, StartRaceCore, TryHotkeyStartRace, RestartRace, StopTracking, OnRaceHostTick and UpdateIdleBanners read terrain from the overlays, feed it to RaceSim and push car poses back.",
+      "participating_classes": [
+        "CPURacer.Game.RaceSim",
+        "CPURacer.Overlay.OverlayWindow",
+        "CPURacer.Overlay.NativeExternalOverlay"
+      ]
+    }
+  ]
+}

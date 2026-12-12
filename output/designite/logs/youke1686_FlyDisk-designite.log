@@ -1,0 +1,18 @@
+Designite Console (Version 5.3.0.0)
+(c) 2026 Designite. All rights reserved.
+Analyzing projects...
+Analyzing projects - Done.
+Exporting results in CSV files...
+Exporting results in CSV files - Done.
+--------Analysis summary--------
+Solution path: C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\youke1686_FlyDisk\FlyDisk\FlyDisk.sln
+Total namespaces: 6	Total classes: 135
+Total methods: 824	Total lines of code: 23080
+Total architecture smells: 16
+Total design smells: 141
+Total implementation smells: 1060
+Total testability smells: 45
+Total test smells: 0
+Total duplication: 1,64%
+--------------------------------
+Processing complete.

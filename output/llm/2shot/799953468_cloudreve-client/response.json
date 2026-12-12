@@ -1,0 +1,132 @@
+{
+  "repo": "799953468/cloudreve-client",
+  "commit": "a9b3191aff4d5c381c0acd1305bc16b8563c93d9",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "prompt": "exact",
+  "shots": 2,
+  "history": false,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 180684,
+    "output_tokens": 9857,
+    "output_tokens_details": {
+      "thinking_tokens": 7550
+    },
+    "server_tool_use": null,
+    "service_tier": "standard",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "God Component",
+      "project": "Cloudreve.Desktop",
+      "namespace": "Cloudreve.Desktop",
+      "description": "Cloudreve.Desktop contains 46 types (records excluded) in a single component, mixing windows, the drive protocol client, sync engine, persistence, localisation and native macOS interop.",
+      "participating_classes": [
+        "Cloudreve.Desktop.ActivityWindow",
+        "Cloudreve.Desktop.AdaptiveWorkQueue",
+        "Cloudreve.Desktop.AddDriveWindow",
+        "Cloudreve.Desktop.AddDriveWindow.Step",
+        "Cloudreve.Desktop.BrandMark",
+        "Cloudreve.Desktop.DesktopFiles",
+        "Cloudreve.Desktop.DesktopLog",
+        "Cloudreve.Desktop.DesktopLogin",
+        "Cloudreve.Desktop.DesktopPreferences",
+        "Cloudreve.Desktop.DesktopText",
+        "Cloudreve.Desktop.DownloadPartial",
+        "Cloudreve.Desktop.DriveClient",
+        "Cloudreve.Desktop.DriveProfiles",
+        "Cloudreve.Desktop.FileSliceContent",
+        "Cloudreve.Desktop.DirectoryCheckFailure",
+        "Cloudreve.Desktop.FolderPairStore",
+        "Cloudreve.Desktop.ConflictChoice",
+        "Cloudreve.Desktop.PairScanAttempt",
+        "Cloudreve.Desktop.FolderPairSync",
+        "Cloudreve.Desktop.IgnoreRulesWindow",
+        "Cloudreve.Desktop.LegacyVolumeIds",
+        "Cloudreve.Desktop.LoginItemStatus",
+        "Cloudreve.Desktop.ILoginItemService",
+        "Cloudreve.Desktop.MacLoginItem",
+        "Cloudreve.Desktop.MacTray",
+        "Cloudreve.Desktop.MountedDrive",
+        "Cloudreve.Desktop.PairIgnoreRules",
+        "Cloudreve.Desktop.RemoteVersionFailure",
+        "Cloudreve.Desktop.PairInventory",
+        "Cloudreve.Desktop.PairWake",
+        "Cloudreve.Desktop.Program",
+        "Cloudreve.Desktop.DesktopApp",
+        "Cloudreve.Desktop.SessionFileStore",
+        "Cloudreve.Desktop.SettingsWindow",
+        "Cloudreve.Desktop.ScanPhase",
+        "Cloudreve.Desktop.SyncActivity",
+        "Cloudreve.Desktop.SyncActivity.SharedState",
+        "Cloudreve.Desktop.SyncAction",
+        "Cloudreve.Desktop.SyncDecision",
+        "Cloudreve.Desktop.TransferQueue",
+        "Cloudreve.Desktop.TransferFiles",
+        "Cloudreve.Desktop.UiLanguage",
+        "Cloudreve.Desktop.UiText",
+        "Cloudreve.Desktop.TrExtension",
+        "Cloudreve.Desktop.UploadCipher",
+        "Cloudreve.Desktop.WorkspaceHost"
+      ]
+    },
+    {
+      "smell": "Ambiguous Interface",
+      "project": "Cloudreve.Sync",
+      "namespace": "Cloudreve.Sync",
+      "description": "Cloudreve.Sync has 14 types, and SyncEngine.Run() is the only method declared with the public keyword in all of them; everything else is internal, private or properties.",
+      "participating_classes": [
+        "Cloudreve.Sync.SyncEngine"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "Cloudreve.Sync.Tests",
+      "namespace": "Cloudreve.Sync.Tests",
+      "description": "20 types in 13 unrelated groups, LCC = 13/20 = 0.65: [AdaptiveTransfersTests], [DesktopLogTests], [DriveProfilesTests], [DriveProtocolTests, Handler], [FolderPairSyncTests, GatedBaseline, Site], [PairWakeTests], [SessionFileStoreTests], [SyncActivityTests], [SyncDecisionTests], [SyncTests], [UiLanguageTests, TestApplication, WindowTests, LoginItemStub, Transport], [UploadCipherTests] and [DesktopLanguageCollection].",
+      "participating_classes": [
+        "Cloudreve.Sync.Tests.AdaptiveTransfersTests",
+        "Cloudreve.Sync.Tests.DesktopLogTests",
+        "Cloudreve.Sync.Tests.DriveProfilesTests",
+        "Cloudreve.Sync.Tests.DriveProtocolTests",
+        "Cloudreve.Sync.Tests.DriveProtocolTests.Handler",
+        "Cloudreve.Sync.Tests.FolderPairSyncTests",
+        "Cloudreve.Sync.Tests.FolderPairSyncTests.GatedBaseline",
+        "Cloudreve.Sync.Tests.FolderPairSyncTests.Site",
+        "Cloudreve.Sync.Tests.PairWakeTests",
+        "Cloudreve.Sync.Tests.SessionFileStoreTests",
+        "Cloudreve.Sync.Tests.SyncActivityTests",
+        "Cloudreve.Sync.Tests.SyncDecisionTests",
+        "Cloudreve.Sync.Tests.SyncTests",
+        "Cloudreve.Sync.Tests.DesktopLanguageCollection",
+        "Cloudreve.Sync.Tests.UiLanguageTests",
+        "Cloudreve.Sync.Tests.UploadCipherTests",
+        "Cloudreve.Sync.Tests.TestApplication",
+        "Cloudreve.Sync.Tests.WindowTests",
+        "Cloudreve.Sync.Tests.WindowTests.LoginItemStub",
+        "Cloudreve.Sync.Tests.WindowTests.Transport"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "Cloudreve.Sync.Tests",
+      "namespace": "Cloudreve.Sync.Tests",
+      "description": "Several test methods (DesktopLogTests.PreferencesPersistAndChangeTheActiveLogThreshold, FolderPairSyncTests.SyncsEditsAndRecognizesMovesAfterLegacyVolumeIdChanges, DoesNotRebindAnotherPersistentVolumeEvenWhenObjectNumbersMatch, ReusesVerifiedDigestAfterRestartWithoutOpeningTheFile) each call methods of exactly the components Cloudreve.Desktop and Cloudreve.Sync.",
+      "participating_classes": [
+        "Cloudreve.Desktop.DesktopLog",
+        "Cloudreve.Desktop.DesktopPreferences",
+        "Cloudreve.Desktop.FolderPairStore",
+        "Cloudreve.Desktop.PairInventory",
+        "Cloudreve.Sync.MacFile"
+      ]
+    }
+  ]
+}

@@ -1,6 +1,10 @@
 namespace Clinic.App.Patients;
 
-public record Patient(int Id, string Name);
+public class Patient(int id, string name)
+{
+    public int Id { get; } = id;
+    public string Name { get; } = name;
+}
 
 public class PatientService
 {

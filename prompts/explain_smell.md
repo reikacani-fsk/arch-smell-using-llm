@@ -14,6 +14,7 @@ For each smell, separately:
 - Check your claims in the code instead of guessing. For example, to decide when a smell emerged, look at the code at the candidate commit and at its parent (`<hash>~1`) with `read_file`, `list_files` or `grep`: the smell must be present at the candidate and absent at its parent. Also check that no commit between the candidate and the analyzed version removed it.
 - A smell can also emerge through changes to other files, e.g. when a component it depends on becomes less stable. Follow those changes when needed.
 - Keep tool results focused: pass a path whenever you can.
+- In a long session the oldest tool results are removed from the conversation. When you find something you will need later (a commit's hash and date, what it changed), note it in your own words, or call the tool again.
 - When you are done, call `submit_explanations` once, with an explanation for every smell.
 
 # Rules

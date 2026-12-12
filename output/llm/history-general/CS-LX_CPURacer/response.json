@@ -1,0 +1,76 @@
+{
+  "repo": "CS-LX/CPURacer",
+  "commit": "861f1e9e492b718c7378602a84eac400636adb1c",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "prompt": "general",
+  "shots": 0,
+  "history": true,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 101229,
+    "output_tokens": 2837,
+    "output_tokens_details": {
+      "thinking_tokens": 1867
+    },
+    "server_tool_use": null,
+    "service_tier": "standard",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Native",
+      "namespace": "CPURacer.Native",
+      "description": "The component mixes two unrelated concerns whose types never use each other: {CoordMapper} (pure pixel/DIU/world coordinate math) and {NativeMethods, RECT} (Win32/DWM P/Invoke interop).",
+      "participating_classes": [
+        "CPURacer.Native.CoordMapper",
+        "CPURacer.Native.NativeMethods",
+        "CPURacer.Native.RECT"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Game",
+      "namespace": "CPURacer.Game",
+      "description": "The component holds two disconnected groups: {RaceSim, CarState, CoinView} (Box2D physics simulation and its render snapshot) and {GameInput} (a low-level WH_KEYBOARD_LL keyboard hook with GetAsyncKeyState). The groups do not use each other.",
+      "participating_classes": [
+        "CPURacer.Game.RaceSim",
+        "CPURacer.Game.CarState",
+        "CPURacer.Game.CoinView",
+        "CPURacer.Game.GameInput"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "CPURacer.App",
+      "namespace": "CPURacer.App",
+      "description": "Win32 window/GDI interop is not confined to CPURacer.Native. Private DllImports that duplicate NativeMethods (SetWindowPos, ShowWindow, GetModuleHandle, GetDC/BitBlt, hooks, D3D/combase) also appear in CPURacer.Overlay, CPURacer.Capture, CPURacer.Game and CPURacer.Taskmgr, all of which App uses. A change to the interop layer therefore touches all of these components.",
+      "participating_classes": [
+        "CPURacer.Native.NativeMethods",
+        "CPURacer.Overlay.NativeExternalOverlay",
+        "CPURacer.Capture.ScreenRoiCapture",
+        "CPURacer.Capture.WgcWindowSession",
+        "CPURacer.Game.GameInput",
+        "CPURacer.Taskmgr.TrackNativeApi"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "CPURacer.App",
+      "namespace": "CPURacer.App",
+      "description": "Tracking of the Taskmgr chart window (foreground detection via IsForegroundRelated, re-reading the window rect and DPI, rebuilding ChartRoi) is implemented both in CPURacer.Taskmgr (TaskmgrWatcher) and in CPURacer.Overlay (NativeExternalOverlay.TickExternalFrame), with near-identical code. App uses both components.",
+      "participating_classes": [
+        "CPURacer.Taskmgr.TaskmgrWatcher",
+        "CPURacer.Taskmgr.ChartRoi",
+        "CPURacer.Overlay.NativeExternalOverlay"
+      ]
+    }
+  ]
+}

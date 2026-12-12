@@ -1,0 +1,17 @@
+Project,Namespace,Class,Method,LOC,CC,PC
+CPURacer.Localization,CPURacer.Localization,FigglePrompt,FiggleTagRegex,0,1,0
+CPURacer.Localization,CPURacer.Localization,FigglePrompt,Expand,17,2,1
+CPURacer.Localization,CPURacer.Localization,FigglePrompt,FormatExpand,4,1,2
+CPURacer.Localization,CPURacer.Localization,FigglePrompt,FiggleTagRegex,0,1,0
+CPURacer.Localization,CPURacer.Localization,Locale,ApplyFromOs,0,1,0
+CPURacer.Localization,CPURacer.Localization,Locale,SetEnglish,0,1,0
+CPURacer.Localization,CPURacer.Localization,Locale,SetChinese,0,1,0
+CPURacer.Localization,CPURacer.Localization,Locale,SetCulture,10,2,1
+CPURacer.Localization,CPURacer.Localization,Locale,ResolveFromOs,0,1,0
+CPURacer.Localization,CPURacer.Localization,Locale,Normalize,7,2,1
+CPURacer.Localization,CPURacer.Localization,Strings,Get,0,1,1
+CPURacer.Localization,System.Text.RegularExpressions.Generated,FiggleTagRegex_0,FiggleTagRegex_0,8,1,0
+CPURacer.Localization,System.Text.RegularExpressions.Generated,RunnerFactory,CreateInstance,0,1,0
+CPURacer.Localization,System.Text.RegularExpressions.Generated,Runner,Scan,13,3,1
+CPURacer.Localization,System.Text.RegularExpressions.Generated,Runner,TryFindNextPossibleStartingPosition,40,6,1
+CPURacer.Localization,System.Text.RegularExpressions.Generated,Runner,TryMatchAtCurrentPosition,92,6,1

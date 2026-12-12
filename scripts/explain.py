@@ -11,7 +11,8 @@ Usage:   python scripts/explain.py owner/repo [...]              explain the sme
          python scripts/explain.py --dry-run owner/repo [...]    only write the first message of each session
 Output:  output/explanations/<owner>_<repo>/explanations.json   per smell: Designite's finding, its files and commits,
                                                                 the LLM's answer and the grounding check; per session:
-                                                                every step (text and tool calls) and token usage
+                                                                every step (text and tool calls), token usage, and
+                                                                what the context safeguards did (see explore)
          output/explanations/<owner>_<repo>/explanations.md     the same, readable, e.g. for developers to rate
          output/explanations/<owner>_<repo>/prompts/<project>.md  the first message of each session
 """
@@ -38,7 +39,16 @@ SYSTEM = (ROOT / "prompts" / "explain_smell.md").read_text(encoding="utf-8")
 DEFINITIONS = (ROOT / "prompts" / "arch_smells.md").read_text(encoding="utf-8")
 ALL_PROJECTS = "<All projects included>"   # Designite's project for Dense Structure
 MAX_STEPS = 60              # model turns per session; a session that has not submitted by then fails
-MAX_RESULT_CHARS = 40_000   # characters per tool result; longer results are cut off with a hint to narrow them
+# Long sessions must stay within the context window (1,000,000 tokens), in three layers:
+MAX_RESULT_CHARS = 20_000   # 1. characters per tool result; longer results are cut off with a hint to narrow them
+CONTEXT_BETA = "context-management-2025-06-27"
+CLEAR_TOOL_RESULTS = {      # 2. above `trigger` input tokens the API removes the oldest tool results; the model keeps
+    "type": "clear_tool_uses_20250919",        # its own text and tool calls and can call a tool again
+    "trigger": {"type": "input_tokens", "value": 400_000},
+    "keep": {"type": "tool_uses", "value": 10},                     # the latest tool results stay
+    "clear_at_least": {"type": "input_tokens", "value": 100_000},   # each clearing rewrites the prompt cache: clear
+}                                                                   # rarely, and much at once
+SUBMIT_AT = 800_000         # 3. input tokens of a turn from which the model is asked to submit right away
 PAGE_LINES = 500            # lines per call of read_file and of git_show with a path; more via start_line
 RETRIES = 5                 # retries of a model turn after a dropped connection or an overloaded API (15 s, 30 s, ...)
 USAGE = ["input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"]
@@ -202,12 +212,15 @@ def transient(e):
 
 def next_message(client, system, tools, messages):
     """The model's next turn. The SDK does not retry a response that breaks off while streaming, so this retries
-    transient errors itself, `RETRIES` times with growing waits; RuntimeError if they all fail."""
+    transient errors itself, `RETRIES` times with growing waits; RuntimeError if they all fail.
+    The API clears old tool results as `CLEAR_TOOL_RESULTS` says (beta, hence client.beta)."""
     for attempt in range(RETRIES + 1):
         try:
-            with client.messages.stream(
+            with client.beta.messages.stream(
                 model=MODEL,
                 max_tokens=64000,
+                betas=[CONTEXT_BETA],
+                context_management={"edits": [CLEAR_TOOL_RESULTS]},
                 system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
                 tools=tools,
                 messages=messages,
@@ -230,15 +243,27 @@ def explore(client, text, system, tools, run, submit, nudge, max_steps=MAX_STEPS
     """Runs one agent session: `run(name, input)` executes a tool call and returns its result. It ends when the model
     calls the tool `submit`; `nudge` asks for that if the model stops without it. `on_step(number, step)` is called
     after each step, e.g. to show progress.
-    Returns (the input of the `submit` call, the steps taken, the summed token usage)."""
+    Returns (the input of the `submit` call, the steps taken, the summed token usage, the context record: from which
+    step the API cleared tool results and the most it cleared in one request, and from which step the model was asked
+    to submit because the context was nearly full; None/0 if that never happened)."""
     messages, steps, usage = [{"role": "user", "content": text}], [], Counter()
+    context = {"cleared_from_step": None, "cleared_tool_uses": 0, "cleared_input_tokens": 0,
+               "submit_requested_from_step": None}
     for _ in range(max_steps):
         message = next_message(client, system, tools, messages)
         usage.update({k: getattr(message.usage, k) or 0 for k in USAGE})
+        # every request carries the whole conversation, so the API reports its clearing again in each response
+        for edit in (message.context_management.applied_edits if message.context_management else []):
+            context["cleared_from_step"] = context["cleared_from_step"] or len(steps) + 1
+            context["cleared_tool_uses"] = max(context["cleared_tool_uses"], edit.cleared_tool_uses)
+            context["cleared_input_tokens"] = max(context["cleared_input_tokens"], edit.cleared_input_tokens)
+        full = sum(getattr(message.usage, k) or 0 for k in USAGE if k != "output_tokens") > SUBMIT_AT
         messages.append({"role": "assistant", "content": message.content})
         step = {"text": "\n".join(b.text for b in message.content if b.type == "text"), "calls": []}
         steps.append(step)
         calls = [b for b in message.content if b.type == "tool_use"]
+        if full:
+            context["submit_requested_from_step"] = context["submit_requested_from_step"] or len(steps)
         if not calls:
             if message.stop_reason != "end_turn":
                 raise RuntimeError(f"model stopped with '{message.stop_reason}'")
@@ -248,7 +273,7 @@ def explore(client, text, system, tools, run, submit, nudge, max_steps=MAX_STEPS
         for call in calls:
             if call.name == submit:
                 step["calls"].append({"tool": call.name})
-                return call.input, steps, dict(usage)
+                return call.input, steps, dict(usage), context
             try:
                 result, error = run(call.name, call.input), False
             except (ValueError, OSError) as e:
@@ -260,10 +285,23 @@ def explore(client, text, system, tools, run, submit, nudge, max_steps=MAX_STEPS
                           "narrow it down with a path or a more specific pattern)")
             step["calls"].append({"tool": call.name, "input": call.input, "result_chars": len(result), "error": error})
             results.append({"type": "tool_result", "tool_use_id": call.id, "content": result, "is_error": error})
+        if full:   # after the tool results, as the API requires
+            results.append({"type": "text", "text": f"The conversation is close to the context limit. Stop exploring "
+                                                    f"and call {submit} now with what you have found."})
         messages.append({"role": "user", "content": results})
         if on_step:
             on_step(len(steps), step)
     raise RuntimeError(f"nothing submitted after {max_steps} steps")
+
+
+def context_note(context):
+    """What the context safeguards did in a session, for the progress output; empty if nothing."""
+    notes = []
+    if context["cleared_from_step"]:
+        notes.append(f"tool results cleared from step {context['cleared_from_step']}")
+    if context["submit_requested_from_step"]:
+        notes.append(f"asked to submit at step {context['submit_requested_from_step']} (context nearly full)")
+    return "".join(f", {n}" for n in notes)
 
 
 def changing_commits(repo_dir, commit, files):
@@ -353,7 +391,7 @@ def main(selected, dry_run):
                 print(label)
                 continue
             try:
-                submitted, steps, usage = explore(
+                submitted, steps, usage, context = explore(
                     client, text, SYSTEM, TOOLS, lambda tool_name, args: run_tool(repo_dir, commit, tool_name, args),
                     "submit_explanations", "Submit your explanations of all smells with submit_explanations.")
             except (anthropic.APIError, RuntimeError) as e:
@@ -369,11 +407,11 @@ def main(selected, dry_run):
                 else:
                     s["error"] = "the LLM gave no explanation for this smell"
             sessions.append({"project": project, "prompt": prompt_file.relative_to(out).as_posix(),
-                             "steps": steps, "usage": usage})
+                             "steps": steps, "usage": usage, "context": context})
             answered = [s for s in smells if "answer" in s]
             print(f"{label}: {len(answered)}/{len(smells)} explained, "
                   f"{sum(s['grounding']['grounded'] for s in answered)} grounded, {len(steps)} steps, "
-                  f"{sum(len(st['calls']) for st in steps)} tool calls")
+                  f"{sum(len(st['calls']) for st in steps)} tool calls{context_note(context)}")
 
         if not dry_run:
             (out / "explanations.json").write_text(json.dumps(
