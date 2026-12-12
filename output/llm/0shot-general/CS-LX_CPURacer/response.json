@@ -1,0 +1,54 @@
+{
+  "repo": "CS-LX/CPURacer",
+  "commit": "861f1e9e492b718c7378602a84eac400636adb1c",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "prompt": "general",
+  "shots": 0,
+  "history": false,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 98741,
+    "output_tokens": 2180,
+    "output_tokens_details": {
+      "thinking_tokens": 1602
+    },
+    "server_tool_use": null,
+    "service_tier": "standard",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Native",
+      "namespace": "CPURacer.Native",
+      "description": "The component contains two groups of types that never use each other. One is the Win32 P/Invoke surface (NativeMethods, RECT) and the other is pure coordinate math between pixels, DIU and race-world space (CoordMapper), which is used by Game and Tests independently of the interop group.",
+      "participating_classes": [
+        "CPURacer.Native.NativeMethods",
+        "CPURacer.Native.RECT",
+        "CPURacer.Native.CoordMapper"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "CPURacer.App",
+      "namespace": "CPURacer.App",
+      "description": "Win32 interop and window/foreground handling is spread over several components that App uses, not kept in CPURacer.Native. CPURacer.Capture (ScreenRoiCapture, WgcWindowSession), CPURacer.Overlay (NativeExternalOverlay), CPURacer.Game (GameInput) and CPURacer.Taskmgr (TrackNativeApi, TaskmgrWatcher) each declare their own DllImports, and NativeExternalOverlay and TaskmgrWatcher each implement a duplicate IsForegroundRelated.",
+      "participating_classes": [
+        "CPURacer.Capture.ScreenRoiCapture",
+        "CPURacer.Capture.WgcWindowSession",
+        "CPURacer.Overlay.NativeExternalOverlay",
+        "CPURacer.Game.GameInput",
+        "CPURacer.Taskmgr.TrackNativeApi",
+        "CPURacer.Taskmgr.TaskmgrWatcher",
+        "CPURacer.Native.NativeMethods"
+      ]
+    }
+  ]
+}
