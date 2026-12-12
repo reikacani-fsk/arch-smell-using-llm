@@ -1,9 +1,12 @@
 """Draws how well the LLM detects architectural smells compared with Designite (RQ1), from the scores of compare.py.
-Both figures sum all repos, as scores.csv does.
-  f1             F1 per smell type, for all smells together and as macro F1, one bar per variant (0shot, 1shot, ...,
-                 history). Designite is the reference, so a bar at the dashed line (F1 = 1) means the LLM found exactly
-                 Designite's smells. Under each smell type, n is the number of instances Designite found; 0 marks an
-                 F1 of 0, n/a an undefined one (neither tool found an instance).
+All figures sum all repos, as scores.csv does.
+  f1, f1_general F1 per smell type, for all smells together and as macro F1, one bar per variant (0shot, 1shot, ...,
+                 history), with the exact definitions (f1) or the general ones (f1_general). Designite is the reference,
+                 so a bar at the dashed line (F1 = 1) means the LLM found exactly Designite's smells. Under each smell
+                 type, n is the number of instances Designite found; 0 marks an F1 of 0, n/a an undefined one (neither
+                 tool found an instance).
+  prompts        F1 of all smells together and macro F1, per variant one bar for the exact and one for the general
+                 definitions (only if there are results for both)
   counts_<v>     one per variant: per smell type a Designite bar (D) and an LLM bar (L). The solid part of both is the
                  same smells (found by both); the hatched part is the different smells, found only by that bar's tool
                  (on D what the LLM missed, on L what only the LLM reported). An LLM close to Designite has two bars
@@ -11,7 +14,7 @@ Both figures sum all repos, as scores.csv does.
 Needs:   output/comparison/scores.csv (python scripts/compare.py) and pip install -r requirements.txt
 Usage:   python scripts/plot.py                  counts for every variant in scores.csv
          python scripts/plot.py --variant 1shot  counts only for the given variant
-Output:  output/comparison/f1.png and output/comparison/counts_<variant>.png (one per variant)
+Output:  output/comparison/f1.png, f1_general.png, prompts.png and counts_<variant>.png (one per variant)
 """
 import argparse
 import textwrap
@@ -21,7 +24,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 
-from compare import ALL, MACRO, OUT, SMELLS, read
+from compare import ALL, MACRO, OUT, SMELLS, read, variant_name, variant_parts
 
 # colours: the first categorical slots of a colour-blind-safe palette, and recessive greys for text and axes
 VARIANT_COLOURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#6a4ce2"]
@@ -50,15 +53,17 @@ def save(fig, name):
     print(f"    -> output/comparison/{name}.png")
 
 
-def f1_chart(rows, variants):
-    """Grouped bars: per smell type one bar per variant, F1 from 0 to 1."""
+def f1_chart(rows, variants, contexts, prompt):
+    """Grouped bars: per smell type one bar per variant of `prompt`, F1 from 0 to 1. A context (0shot, ..., history)
+    has the same colour in the charts of all prompts."""
     smells = SMELLS + [ALL, MACRO]
+    colours = {variant_name(c, prompt): VARIANT_COLOURS[i % len(VARIANT_COLOURS)] for i, c in enumerate(contexts)}
     designite = {r["smell"]: r["designite"] for r in rows}   # the same for every variant: all have the same repos
     width = 0.8 / len(variants)
     fig, ax = plt.subplots(figsize=(1.3 * len(smells) + 1.5, 4.2))
     for k, v in enumerate(variants):
         by_smell = {r["smell"]: r for r in rows if r["variant"] == v}
-        colour = VARIANT_COLOURS[k % len(VARIANT_COLOURS)]
+        colour = colours[v]
         for i, s in enumerate(smells):
             x = i + (k - (len(variants) - 1) / 2) * width
             f1 = by_smell[s]["f1"]
@@ -76,10 +81,36 @@ def f1_chart(rows, variants):
                   fontsize=8)
     ax.set_ylim(0, 1.12)
     style(ax, "F1 (agreement with Designite)")
-    ax.legend(handles=[Patch(color=VARIANT_COLOURS[k % len(VARIANT_COLOURS)], label=v) for k, v in enumerate(variants)],
+    ax.legend(handles=[Patch(color=colours[v], label=variant_parts(v)[0]) for v in variants],
               frameon=False, fontsize=8, ncol=len(variants), loc="lower left", bbox_to_anchor=(0, 1.0))
-    ax.set_title("How well each LLM variant finds Designite's smells", color=INK, fontsize=11, pad=28, loc="left")
-    save(fig, "f1")
+    ax.set_title(f"How well each LLM variant finds Designite's smells, {prompt} definitions", color=INK, fontsize=11,
+                 pad=28, loc="left")
+    save(fig, "f1" if prompt == "exact" else f"f1_{prompt}")
+
+
+def prompts_chart(rows, contexts, prompts):
+    """Two panels, F1 of all smells and macro F1: per context one bar per prompt."""
+    f1s = {(r["variant"], r["smell"]): r["f1"] for r in rows}
+    width = 0.8 / len(prompts)
+    fig, axes = plt.subplots(1, 2, figsize=(1.2 * len(contexts) * 2 + 1.5, 4.2), sharey=True)
+    for ax, smell in zip(axes, (ALL, MACRO)):
+        for k, prompt in enumerate(prompts):
+            for i, c in enumerate(contexts):
+                f1 = f1s.get((variant_name(c, prompt), smell))
+                if not f1:   # no result for this variant, or undefined
+                    continue
+                x = i + (k - (len(prompts) - 1) / 2) * width
+                ax.bar(x, float(f1), width, color=VARIANT_COLOURS[k], edgecolor="white", linewidth=1.5)
+                ax.text(x, float(f1) + 0.02, f"{float(f1):.2f}", ha="center", va="bottom", fontsize=7, color=INK)
+        ax.axhline(1, color=SECONDARY, linestyle="--", linewidth=1)
+        ax.set_xticks(range(len(contexts)), contexts, fontsize=8)
+        ax.set_ylim(0, 1.12)
+        ax.set_title("F1, all smells" if smell == ALL else smell, color=INK, fontsize=9, loc="left")
+        style(ax, "F1 (agreement with Designite)" if smell == ALL else "")
+    axes[0].legend(handles=[Patch(color=VARIANT_COLOURS[k], label=f"{p} definitions") for k, p in enumerate(prompts)],
+                   frameon=False, fontsize=8, ncol=len(prompts), loc="lower left", bbox_to_anchor=(0, 1.08))
+    fig.suptitle("Exact vs general smell definitions", color=INK, fontsize=11, x=0.02, ha="left", y=1.06)
+    save(fig, "prompts")
 
 
 def counts_chart(rows, variant, ymax):
@@ -118,7 +149,12 @@ def main(variant):
     if variant is not None and variant not in variants:
         raise SystemExit(f"No scores for variant '{variant}'; there are: {', '.join(variants)}")
     ymax = max(int(r[k]) for r in rows if r["smell"] in SMELLS for k in ("designite", "llm")) + 1   # one for all
-    f1_chart(rows, variants)
+    contexts = list(dict.fromkeys(variant_parts(v)[0] for v in variants))
+    prompts = list(dict.fromkeys(variant_parts(v)[1] for v in variants))
+    for p in prompts:
+        f1_chart(rows, [v for v in variants if variant_parts(v)[1] == p], contexts, p)
+    if len(prompts) > 1:
+        prompts_chart(rows, contexts, prompts)
     for v in [variant] if variant else variants:
         counts_chart(rows, v, ymax)
 

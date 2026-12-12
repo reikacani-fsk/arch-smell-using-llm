@@ -1,6 +1,7 @@
 """Asks an LLM to detect the architectural smells of each repo in repos/ (same code version and projects as Designite).
 The LLM gets the .cs files MSBuild compiles for the C# projects in the .sln closest to the repo root (the code Designite
-analyzes), and prompts/arch_smells.md as system prompt.
+analyzes), and the smell definitions as system prompt: Designite's exact rules (prompts/arch_smells.md, default) or,
+with --prompt general, general definitions without its rules (prompts/arch_smells_general.md).
 With --shots N it first sees the N worked examples in prompts/examples/1..N (code as a user turn, answer.json as reply).
 With --history it also gets a summary of the repo's git history up to the analyzed commit (see history.py), 0-shot only.
 The RQ2 testbed is skipped.
@@ -8,9 +9,11 @@ Needs:   repos cloned by scripts/analyze.sh, the .NET SDK (8 or later), pip inst
 Usage:   python scripts/llm_analyze.py [--shots N]                      all repos with Designite results (default N = 0)
          python scripts/llm_analyze.py [--shots N] owner/repo [...]     only the given repos
          python scripts/llm_analyze.py --history [owner/repo ...]       code + git history (default: all repos with Designite results)
+         python scripts/llm_analyze.py --prompt general [...]           any of the above with the general definitions
 Output:  output/llm/<N>shot/<owner>_<repo>/ArchSmells.csv   one row per smell instance, like Designite's *_ArchSmells.csv
-         output/llm/<N>shot/<owner>_<repo>/response.json    model, shots, token usage and the raw answer
+         output/llm/<N>shot/<owner>_<repo>/response.json    model, prompt, shots, token usage and the raw answer
          output/llm/history/<owner>_<repo>/                 the same for --history, plus history.md (the summary given)
+         output/llm/<N>shot-general/, history-general/      the same with --prompt general
 """
 import argparse
 import csv
@@ -23,7 +26,7 @@ import anthropic
 from dotenv import load_dotenv
 
 import history
-from compare import ALL_PROJECTS, SMELLS, TESTBED
+from compare import ALL_PROJECTS, SMELLS, TESTBED, variant_name
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
@@ -33,7 +36,7 @@ EFFORT = "high"
 MIN_COMMITS = 10  # --history skips repos with fewer commits changing the analyzed files
 CONTEXT = 1_000_000  # the model's context window: repos whose prompt and answer do not fit are skipped
 MAX_TOKENS = 64000   # the longest answer, thinking included
-SYSTEM = (ROOT / "prompts" / "arch_smells.md").read_text(encoding="utf-8")
+PROMPTS = {"exact": "arch_smells.md", "general": "arch_smells_general.md"}   # --prompt: the smell definitions
 EXAMPLES = sorted((p for p in (ROOT / "prompts" / "examples").iterdir() if p.is_dir()), key=lambda p: int(p.name))
 
 
@@ -121,11 +124,11 @@ def schema(project_names):
             "properties": {"smells": {"type": "array", "items": instance}}}
 
 
-def analyze(client, msgs, project_files):
+def analyze(client, system, msgs, project_files):
     with client.messages.stream(
         model=MODEL,
         max_tokens=MAX_TOKENS,
-        system=SYSTEM,
+        system=system,
         messages=msgs,
         thinking={"type": "adaptive"},
         output_config={"effort": EFFORT,
@@ -137,7 +140,9 @@ def analyze(client, msgs, project_files):
     return message, json.loads(next(b.text for b in message.content if b.type == "text"))["smells"]
 
 
-def main(selected, shots, with_history):
+def main(selected, shots, with_history, definitions):
+    system = (ROOT / "prompts" / PROMPTS[definitions]).read_text(encoding="utf-8")
+    variant = variant_name("history" if with_history else f"{shots}shot", definitions)
     with open(ROOT / "data" / "subjects.csv", newline="") as f:
         subjects = list(csv.DictReader(f))
     for r in selected:
@@ -179,17 +184,17 @@ def main(selected, shots, with_history):
 
         msgs = messages(repo_dir, project_files, shots, history_text)
         try:
-            n_tokens = client.messages.count_tokens(model=MODEL, system=SYSTEM, messages=msgs).input_tokens
+            n_tokens = client.messages.count_tokens(model=MODEL, system=system, messages=msgs).input_tokens
             if n_tokens + MAX_TOKENS > CONTEXT:
                 print(f"    too large: {n_tokens} input tokens + {MAX_TOKENS} for the answer > {CONTEXT}, skipped")
                 continue
             print(f"    {n_tokens} input tokens")
-            message, smells = analyze(client, msgs, project_files)
+            message, smells = analyze(client, system, msgs, project_files)
         except (anthropic.APIError, RuntimeError) as e:
             print(f"    LLM failed: {e}")
             continue
 
-        out = OUT / ("history" if with_history else f"{shots}shot") / name
+        out = OUT / variant / name
         out.mkdir(parents=True, exist_ok=True)
         if with_history:
             (out / "history.md").write_text(history_text + "\n", encoding="utf-8")
@@ -200,8 +205,9 @@ def main(selected, shots, with_history):
                 w.writerow([i["smell"], i["project"], i["namespace"], i["description"],
                             "; ".join(i["participating_classes"])])
         (out / "response.json").write_text(json.dumps(
-            {"repo": s["repo"], "commit": s["commit"], "model": message.model, "effort": EFFORT, "shots": shots,
-             "history": with_history, "usage": message.usage.model_dump(), "smells": smells}, indent=2), encoding="utf-8")
+            {"repo": s["repo"], "commit": s["commit"], "model": message.model, "effort": EFFORT, "prompt": definitions,
+             "shots": shots, "history": with_history, "usage": message.usage.model_dump(), "smells": smells},
+            indent=2), encoding="utf-8")
         print(f"    {len(smells)} smells -> {out.relative_to(ROOT).as_posix()}/")
 
 
@@ -212,7 +218,9 @@ if __name__ == "__main__":
                         help="number of worked examples from prompts/examples/ shown before the repo")
     parser.add_argument("--history", action="store_true",
                         help="also give the LLM a summary of the git history (0-shot only)")
+    parser.add_argument("--prompt", choices=PROMPTS, default="exact",
+                        help="smell definitions: Designite's exact rules or general ones (default: exact)")
     args = parser.parse_args()
     if args.history and args.shots:
         parser.error("--history is compared with the 0-shot baseline and cannot be combined with --shots")
-    main(args.repos, args.shots, args.history)
+    main(args.repos, args.shots, args.history, args.prompt)

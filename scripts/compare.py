@@ -1,10 +1,12 @@
 """Puts the architectural smells found by Designite and by each LLM prompt variant (output/llm/<N>shot/, output/llm/history/) side by side.
+Variants with the general definitions (llm_analyze.py --prompt general) are named <N>shot-general and history-general.
 Only repos that every variant has a result for are compared, so all variants are scored on the same repos. The RQ2
 testbed (testbed/ground_truth.json) is left out.
 Usage:   python scripts/compare.py
 Output:  output/comparison/counts.csv      per repo, project and smell: number of instances found by Designite, and for each
-                                           variant (0shot, 1shot, ..., history) the number found by the LLM, the difference
-                                           (llm - designite) and the number of namespaces flagged by both
+                                           variant (0shot, ..., history, 0shot-general, ...) the number found by the
+                                           LLM, the difference (llm - designite) and the number of namespaces flagged
+                                           by both
          output/comparison/instances.csv  every smell instance found by Designite or an LLM variant, one row each
          output/comparison/scores.csv     per variant and smell, for all smells together and as macro F1: how well the LLM
                                            agrees with Designite, summed over the repos (see below)
@@ -54,6 +56,17 @@ ALL_PROJECTS = "<All projects included>"   # Designite's project for Dense Struc
 TESTBED = json.loads((ROOT / "testbed" / "ground_truth.json").read_text(encoding="utf-8"))["repo"]
 DECLARATION = re.compile(r"\b(?:class|interface|record(?:\s+(?:class|struct))?|struct|enum|delegate\s+[\w<>\[\],.?]+)"
                          r"\s+(\w+)")
+
+
+def variant_name(context, prompt):
+    """The variant of a context (0shot, 1shot, ..., history) and prompt: "0shot", "0shot-general", ..."""
+    return context if prompt == "exact" else f"{context}-{prompt}"
+
+
+def variant_parts(variant):
+    """(context, prompt) of a variant: "0shot-general" -> ("0shot", "general"), "0shot" -> ("0shot", "exact")."""
+    context, _, prompt = variant.partition("-")
+    return context, prompt or "exact"
 
 
 def read(path):
@@ -180,7 +193,8 @@ def scores(found):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    variants = sorted(p.name for p in LLM.iterdir() if p.is_dir()) if LLM.is_dir() else []
+    variants = sorted((p.name for p in LLM.iterdir() if p.is_dir()), key=lambda v: variant_parts(v)[::-1]) \
+        if LLM.is_dir() else []
     if not variants:
         raise SystemExit("No LLM results in output/llm/ - run python scripts/llm_analyze.py first.")
     counts, instances, found = [], [], {}
@@ -234,8 +248,8 @@ def main():
     for s in score_rows:
         if s["smell"] == ALL:
             macro = next(r["f1"] for r in score_rows if r["variant"] == s["variant"] and r["smell"] == MACRO)
-            print(f"    {s['variant']:8} precision {s['precision']}, recall {s['recall']}, F1 {s['f1']}, macro F1 {macro} "
-                  f"({s['tp']} of Designite's {s['designite']} found, {s['fp']} false positives, {s['repos']} repos)")
+            print(f"    {s['variant']:15} precision {s['precision']}, recall {s['recall']}, F1 {s['f1']}, "
+                  f"macro F1 {macro} ({s['tp']} of Designite's {s['designite']} found, {s['fp']} false positives, {s['repos']} repos)")
 
 
 if __name__ == "__main__":

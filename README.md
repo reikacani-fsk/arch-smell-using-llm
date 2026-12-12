@@ -15,7 +15,7 @@ scripts/
   explain.py         RQ2: explain how each smell emerged         -> output/explanations/
   verify.py          RQ2: check the emergence commits            -> output/verification/
   refactor.py        RQ3: refactor each smell and check it       -> output/refactoring/
-prompts/             system prompts: smell definitions (arch_smells.md), RQ2 (explain_smell.md), RQ3 (refactor_smell.md)
+prompts/             system prompts: smell definitions (arch_smells.md, arch_smells_general.md), RQ2 (explain_smell.md), RQ3 (refactor_smell.md)
 data/                screening results and data/subjects.csv (repo, url, tag, commit)
 repos/               cloned repos (not committed; re-create with step 2)
 tools/               third-party tools, e.g. tools/designite/ (not committed)
@@ -85,6 +85,7 @@ python scripts/llm_analyze.py --shots 1 zo1223/OpaiTV      # 1-shot, only the gi
 python scripts/llm_analyze.py --shots 2 zo1223/OpaiTV      # 2-shot: examples 1 and 2
 python scripts/llm_analyze.py --history                    # 0-shot + git history, all repos with Designite results
 python scripts/llm_analyze.py --history kangarooking/Ta    # 0-shot + git history, only the given repos
+python scripts/llm_analyze.py --prompt general --shots 1   # any of the above with the general definitions
 python scripts/compare.py
 ```
 
@@ -101,8 +102,7 @@ documentation only gives one-line definitions): the whole solution is one
 dependency graph, test projects included; a component is a namespace of one
 project; a dependency is a type that names another type or calls its
 constructor; instability is counted in types; records are ignored. The RQ2
-testbed is skipped. The
-model and effort are set at the top of the script. Before each request the
+testbed is skipped. The model and effort are set at the top of the script. Before each request the
 prompt's tokens are counted; a repo whose prompt plus the longest answer
 (`MAX_TOKENS`) does not fit in the context window (`CONTEXT`) is skipped.
 
@@ -131,6 +131,15 @@ example 1 does not show:
 
 To allow more shots, add `prompts/examples/3/` with the same layout.
 
+`--prompt general` replaces the exact rules with general definitions
+(`prompts/arch_smells_general.md`), as found in the literature and Designite's
+documentation: no thresholds, no counting rules and no exact meaning of a
+dependency. Everything else is the same: the unit of analysis (a component is a
+namespace of one project), what to report for each smell, the examples, the
+history and the answer format. It can be combined with `--shots` and
+`--history`, and shows how much the exact rules matter, and whether examples
+that follow them make up for general definitions.
+
 `--history` adds a summary of the repo's git history to the prompt, after the
 code (built by `scripts/history.py`). It is a separate context variant that is
 compared with the 0-shot code-only baseline, so it cannot be combined with
@@ -150,13 +159,14 @@ Repos with fewer than 10 such commits are skipped (`MIN_COMMITS` in
 `history.md`.
 
 The LLM answers in a fixed JSON format, which is saved as
-`output/llm/<N>shot/<owner>_<repo>/ArchSmells.csv`. That file has the same
+`output/llm/<variant>/<owner>_<repo>/ArchSmells.csv`, where the variant is
+`<N>shot` or `history`, with `-general` added for `--prompt general`. That file has the same
 columns as Designite's `*_ArchSmells.csv`: smell, project, namespace,
-description and participating classes. The model, number of shots, token usage
-and raw answer are saved in `response.json` next to it.
+description and participating classes. The model, prompt, number of shots,
+token usage and raw answer are saved in `response.json` next to it.
 
 `compare.py` reads Designite and every prompt variant (`0shot`, `1shot`, ...,
-`history`). It compares only the repos that every variant has a result for, so
+`history`, then `0shot-general`, ..., `history-general`). It compares only the repos that every variant has a result for, so
 all variants are scored on the same repos, and leaves out the RQ2 testbed. It
 writes:
 
@@ -198,20 +208,23 @@ python scripts/plot.py                   # after compare.py: counts charts for e
 python scripts/plot.py --variant 1shot   # the counts chart only for the given variant
 ```
 
-`plot.py` draws two figures from `scores.csv`, each summed over all repos, as
+`plot.py` draws these figures from `scores.csv`, each summed over all repos, as
 `.png` in `output/comparison/`:
 
-- `f1`: F1 per smell type, for all smells and as macro F1, one bar per variant.
+- `f1` (exact definitions) and `f1_general` (general definitions): F1 per smell
+  type, for all smells and as macro F1, one bar per variant.
   Designite is the reference, so a bar at the dashed line (F1 = 1) means the
   LLM found exactly Designite's smells; under each smell type, `n` is the
   number Designite found.
   `0` marks an F1 of 0, `n/a` an undefined one (neither tool found the smell).
 - `counts_<variant>`: one per variant in `scores.csv` (`0shot`, `1shot`,
-  `2shot`, `history`, whichever have results), per smell type a Designite bar
+  `2shot`, `history` and the same with `-general`, whichever have results), per smell type a Designite bar
   (D) and an LLM bar (L), with the same y-axis for all variants.
   Solid is the same smells (found by both), hatched the different smells, found
   only by that bar's tool (on D what the LLM missed, on L what only the LLM
   reported). An LLM close to Designite has two equal bars, almost all solid.
+- `prompts`: F1 of all smells and macro F1, per variant one bar for the exact
+  and one for the general definitions (only if both have results).
 
 ## Explaining how smells emerged (RQ2)
 
