@@ -1,0 +1,65 @@
+{
+  "repo": "CS-LX/CPURacer",
+  "commit": "861f1e9e492b718c7378602a84eac400636adb1c",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "shots": 0,
+  "history": true,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 101425,
+    "output_tokens": 1639,
+    "output_tokens_details": {
+      "thinking_tokens": 925
+    },
+    "server_tool_use": null,
+    "service_tier": "standard",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Native",
+      "namespace": "CPURacer.Native",
+      "description": "The namespace combines two unrelated concerns whose classes never use each other: Win32 P/Invoke window interop (NativeMethods, RECT) and race-world coordinate math (CoordMapper, which converts DPI units and plot/world Y coordinates for the physics simulation).",
+      "participating_classes": [
+        "CPURacer.Native.NativeMethods",
+        "CPURacer.Native.RECT",
+        "CPURacer.Native.CoordMapper"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Capture",
+      "namespace": "CPURacer.Capture",
+      "description": "The namespace mixes several concerns. It holds screen/WGC frame acquisition (ScreenRoiCapture, TaskmgrWindowCapture, WgcWindowSession, IFrameCapture), image analysis that turns frames into terrain (HeightFieldExtractor, HeightField, PlotInset), and a general-purpose diagnostics logger (DiagLog) that is also used by the game simulation.",
+      "participating_classes": [
+        "CPURacer.Capture.ScreenRoiCapture",
+        "CPURacer.Capture.TaskmgrWindowCapture",
+        "CPURacer.Capture.WgcWindowSession",
+        "CPURacer.Capture.IFrameCapture",
+        "CPURacer.Capture.HeightFieldExtractor",
+        "CPURacer.Capture.HeightField",
+        "CPURacer.Capture.DiagLog"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Game",
+      "namespace": "CPURacer.Game",
+      "description": "The namespace contains two independent class groups that do not use each other. One is a low-level global keyboard hook built on Win32 (GameInput); the other is the Box2D physics race simulation and its render snapshot (RaceSim, CarState, CoinView).",
+      "participating_classes": [
+        "CPURacer.Game.GameInput",
+        "CPURacer.Game.RaceSim",
+        "CPURacer.Game.CarState",
+        "CPURacer.Game.CoinView"
+      ]
+    }
+  ]
+}
