@@ -7,3 +7,4 @@ tools/*
 repos/**
 .env
 output/explanations/*/prompts/*
+old-results
