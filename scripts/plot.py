@@ -3,14 +3,14 @@ Both figures sum all repos a variant has results for, as scores.csv does.
   f1             F1 per smell type, one bar per variant (0shot, 1shot, ..., history). Designite is the reference, so a
                  bar at the dashed line (F1 = 1) means the LLM found exactly Designite's smells. Under each smell type,
                  n is the number of instances Designite found.
-  counts_<v>     for one variant: per smell type a Designite bar (D) and an LLM bar (L). The solid part of both is the
+  counts_<v>     one per variant: per smell type a Designite bar (D) and an LLM bar (L). The solid part of both is the
                  same smells (found by both); the hatched part is the different smells, found only by that bar's tool
                  (on D what the LLM missed, on L what only the LLM reported). An LLM close to Designite has two bars
                  of the same height, almost all solid.
 Needs:   output/comparison/scores.csv (python scripts/compare.py) and pip install -r requirements.txt
-Usage:   python scripts/plot.py                  counts for the variant with the highest F1 over all smells
-         python scripts/plot.py --variant 1shot  counts for the given variant
-Output:  output/comparison/f1.png and output/comparison/counts_<variant>.png
+Usage:   python scripts/plot.py                  counts for every variant in scores.csv
+         python scripts/plot.py --variant 1shot  counts only for the given variant
+Output:  output/comparison/f1.png and output/comparison/counts_<variant>.png (one per variant)
 """
 import argparse
 import textwrap
@@ -106,15 +106,14 @@ def main(variant):
         raise SystemExit("No output/comparison/scores.csv - run python scripts/compare.py first.")
     rows = read(file)
     variants = list(dict.fromkeys(r["variant"] for r in rows))
-    if variant is None:   # the variant with the highest F1 over all smells
-        variant = max((r for r in rows if r["smell"] == ALL), key=lambda r: float(r["f1"] or 0))["variant"]
-    if variant not in variants:
+    if variant is not None and variant not in variants:
         raise SystemExit(f"No scores for variant '{variant}'; there are: {', '.join(variants)}")
     f1_chart(rows, variants)
-    counts_chart(rows, variant)
+    for v in [variant] if variant else variants:
+        counts_chart(rows, v)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--variant", help="variant of the counts chart (default: the one with the highest F1)")
+    parser.add_argument("--variant", help="draw the counts chart only for this variant (default: every variant)")
     main(parser.parse_args().variant)

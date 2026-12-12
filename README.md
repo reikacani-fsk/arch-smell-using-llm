@@ -184,8 +184,8 @@ false positive) when they are the same smell and:
 | any other smell | same project and namespace |
 
 ```bash
-python scripts/plot.py                   # after compare.py
-python scripts/plot.py --variant 1shot   # the counts chart for another variant
+python scripts/plot.py                   # after compare.py: counts charts for every variant
+python scripts/plot.py --variant 1shot   # the counts chart only for the given variant
 ```
 
 `plot.py` draws two figures from `scores.csv`, each summed over all repos, as
@@ -194,8 +194,9 @@ python scripts/plot.py --variant 1shot   # the counts chart for another variant
 - `f1`: F1 per smell type, one bar per variant. Designite is the reference, so
   a bar at the dashed line (F1 = 1) means the LLM found exactly Designite's
   smells; under each smell type, `n` is the number Designite found.
-- `counts_<variant>`: for one variant (by default the one with the highest F1
-  over all smells), per smell type a Designite bar (D) and an LLM bar (L).
+- `counts_<variant>`: one per variant in `scores.csv` (`0shot`, `1shot`,
+  `2shot`, `history`, whichever have results), per smell type a Designite bar
+  (D) and an LLM bar (L).
   Solid is the same smells (found by both), hatched the different smells, found
   only by that bar's tool (on D what the LLM missed, on L what only the LLM
   reported). An LLM close to Designite has two equal bars, almost all solid.
