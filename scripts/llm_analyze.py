@@ -6,7 +6,7 @@ With --history it also gets a summary of the repo's git history up to the analyz
 Needs:   repos cloned by scripts/analyze.sh, the .NET SDK (8 or later), pip install -r requirements.txt, and ANTHROPIC_API_KEY in .env (see .env-example)
 Usage:   python scripts/llm_analyze.py [--shots N]                      all repos with Designite results (default N = 0)
          python scripts/llm_analyze.py [--shots N] owner/repo [...]     only the given repos
-         python scripts/llm_analyze.py --history owner/repo [...]       code + git history, only the given repos
+         python scripts/llm_analyze.py --history [owner/repo ...]       code + git history (default: all repos with Designite results)
 Output:  output/llm/<N>shot/<owner>_<repo>/ArchSmells.csv   one row per smell instance, like Designite's *_ArchSmells.csv
          output/llm/<N>shot/<owner>_<repo>/response.json    model, shots, token usage and the raw answer
          output/llm/history/<owner>_<repo>/                 the same for --history, plus history.md (the summary given)
@@ -208,10 +208,8 @@ if __name__ == "__main__":
     parser.add_argument("--shots", type=int, default=0, choices=range(len(EXAMPLES) + 1),
                         help="number of worked examples from prompts/examples/ shown before the repo")
     parser.add_argument("--history", action="store_true",
-                        help="also give the LLM a summary of the git history (0-shot only, repos must be given)")
+                        help="also give the LLM a summary of the git history (0-shot only)")
     args = parser.parse_args()
     if args.history and args.shots:
         parser.error("--history is compared with the 0-shot baseline and cannot be combined with --shots")
-    if args.history and not args.repos:
-        parser.error("--history needs the repos to analyze, e.g. --history zo1223/OpaiTV")
     main(args.repos, args.shots, args.history)
