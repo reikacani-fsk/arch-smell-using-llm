@@ -46,8 +46,8 @@ Most changed files:
 - src/CPURacer.Tests/HeightFieldExtractorTests.cs (CPURacer.Tests/CPURacer.Tests): 4 commits
 - src/CPURacer.Game/GameInput.cs (CPURacer.Game/CPURacer.Game): 4 commits
 - src/CPURacer.Localization/Strings.cs (CPURacer.Localization/CPURacer.Localization): 4 commits
-- src/CPURacer.Capture/WgcWindowSession.cs (CPURacer.Capture/CPURacer.Capture): 4 commits
 - src/CPURacer.Capture/TaskmgrWindowCapture.cs (CPURacer.Capture/CPURacer.Capture): 4 commits
+- src/CPURacer.Capture/WgcWindowSession.cs (CPURacer.Capture/CPURacer.Capture): 4 commits
 - src/CPURacer.Capture/IFrameCapture.cs (CPURacer.Capture/CPURacer.Capture): 3 commits
 - src/CPURacer.Tests/UnitTest1.cs (CPURacer.Tests/CPURacer.Tests): 3 commits
 - src/CPURacer.Capture/ScreenRoiCapture.cs (CPURacer.Capture/CPURacer.Capture): 3 commits

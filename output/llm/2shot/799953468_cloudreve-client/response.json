@@ -13,10 +13,10 @@
     "cache_creation_input_tokens": 0,
     "cache_read_input_tokens": 0,
     "inference_geo": "global",
-    "input_tokens": 179988,
-    "output_tokens": 5749,
+    "input_tokens": 180529,
+    "output_tokens": 9464,
     "output_tokens_details": {
-      "thinking_tokens": 2273
+      "thinking_tokens": 6618
     },
     "server_tool_use": null,
     "service_tier": "standard",
@@ -27,13 +27,14 @@
       "smell": "God Component",
       "project": "Cloudreve.Desktop",
       "namespace": "Cloudreve.Desktop",
-      "description": "Cloudreve.Desktop holds about 64 types and roughly 5,000 lines in a single namespace. It covers Avalonia windows, the Cloudreve HTTP/OAuth client, chunked upload and encryption, the folder-pair sync engine, persistence stores, localization and native macOS interop.",
+      "description": "Cloudreve.Desktop declares 70 types, nested types included, in a single component. It holds the windows, the login, the HTTP drive client, the sync engine, the transfer queue, the persistence stores and localisation together, well above the 30-type threshold.",
       "participating_classes": [
         "Cloudreve.Desktop.ScanRow",
         "Cloudreve.Desktop.WaitingRow",
         "Cloudreve.Desktop.ActivityWindow",
         "Cloudreve.Desktop.AdaptiveWorkQueue",
         "Cloudreve.Desktop.AddDriveWindow",
+        "Cloudreve.Desktop.AddDriveWindow.Step",
         "Cloudreve.Desktop.BrandMark",
         "Cloudreve.Desktop.DesktopFiles",
         "Cloudreve.Desktop.DesktopLog",
@@ -55,6 +56,7 @@
         "Cloudreve.Desktop.PairSyncResult",
         "Cloudreve.Desktop.PairScanAttempt",
         "Cloudreve.Desktop.FolderPairSync",
+        "Cloudreve.Desktop.FolderPairSync.CompletedTransfer",
         "Cloudreve.Desktop.IgnoreRulesWindow",
         "Cloudreve.Desktop.LegacyVolumeIds",
         "Cloudreve.Desktop.LoginItemStatus",
@@ -63,9 +65,11 @@
         "Cloudreve.Desktop.MacTray",
         "Cloudreve.Desktop.MountedDrive",
         "Cloudreve.Desktop.PairIgnoreRules",
+        "Cloudreve.Desktop.PairIgnoreRules.Rule",
         "Cloudreve.Desktop.PairNode",
         "Cloudreve.Desktop.RemoteVersionFailure",
         "Cloudreve.Desktop.PairInventory",
+        "Cloudreve.Desktop.PairInventory.LocalScanEntry",
         "Cloudreve.Desktop.PairWake",
         "Cloudreve.Desktop.Program",
         "Cloudreve.Desktop.DesktopApp",
@@ -79,6 +83,7 @@
         "Cloudreve.Desktop.ScanStatus",
         "Cloudreve.Desktop.ActivitySnapshot",
         "Cloudreve.Desktop.SyncActivity",
+        "Cloudreve.Desktop.SyncActivity.SharedState",
         "Cloudreve.Desktop.FileBaseline",
         "Cloudreve.Desktop.SyncAction",
         "Cloudreve.Desktop.SyncDecision",
@@ -88,6 +93,7 @@
         "Cloudreve.Desktop.DownloadCheckpoint",
         "Cloudreve.Desktop.TransferQueue",
         "Cloudreve.Desktop.TransferFiles",
+        "Cloudreve.Desktop.TransferFiles.Receipt",
         "Cloudreve.Desktop.UiLanguage",
         "Cloudreve.Desktop.UiText",
         "Cloudreve.Desktop.TrExtension",
@@ -96,59 +102,28 @@
       ]
     },
     {
+      "smell": "Ambiguous Interface",
+      "project": "Cloudreve.Sync",
+      "namespace": "Cloudreve.Sync",
+      "description": "Cloudreve.Sync in the Cloudreve.Sync project has 17 types. SyncEngine.Run() is the only method declared with the public keyword, so the component's services are hidden behind a single entry point.",
+      "participating_classes": [
+        "Cloudreve.Sync.SyncEngine"
+      ]
+    },
+    {
       "smell": "Feature Concentration",
-      "project": "Cloudreve.Desktop",
-      "namespace": "Cloudreve.Desktop",
-      "description": "The namespace realizes six unrelated concerns in one construct. These are UI windows [ActivityWindow, AddDriveWindow, SettingsWindow, IgnoreRulesWindow], the Cloudreve API/transfer client [DriveClient, DesktopLogin, FileSliceContent, UploadCipher, DownloadPartial], the sync engine [FolderPairSync, PairInventory, SyncDecision, TransferQueue, LegacyVolumeIds, PairIgnoreRules, AdaptiveWorkQueue], persistence [SessionFileStore, FolderPairStore, DesktopPreferences, DriveProfiles], native macOS integration [MacLoginItem, MacTray, DesktopFiles] and localization [UiText, DesktopText].",
-      "participating_classes": [
-        "Cloudreve.Desktop.ActivityWindow",
-        "Cloudreve.Desktop.AddDriveWindow",
-        "Cloudreve.Desktop.SettingsWindow",
-        "Cloudreve.Desktop.IgnoreRulesWindow",
-        "Cloudreve.Desktop.DriveClient",
-        "Cloudreve.Desktop.DesktopLogin",
-        "Cloudreve.Desktop.FileSliceContent",
-        "Cloudreve.Desktop.UploadCipher",
-        "Cloudreve.Desktop.DownloadPartial",
-        "Cloudreve.Desktop.FolderPairSync",
-        "Cloudreve.Desktop.PairInventory",
-        "Cloudreve.Desktop.SyncDecision",
-        "Cloudreve.Desktop.TransferQueue",
-        "Cloudreve.Desktop.LegacyVolumeIds",
-        "Cloudreve.Desktop.PairIgnoreRules",
-        "Cloudreve.Desktop.AdaptiveWorkQueue",
-        "Cloudreve.Desktop.SessionFileStore",
-        "Cloudreve.Desktop.FolderPairStore",
-        "Cloudreve.Desktop.DesktopPreferences",
-        "Cloudreve.Desktop.DriveProfiles",
-        "Cloudreve.Desktop.MacLoginItem",
-        "Cloudreve.Desktop.MacTray",
-        "Cloudreve.Desktop.DesktopFiles",
-        "Cloudreve.Desktop.UiText",
-        "Cloudreve.Desktop.DesktopText"
-      ]
-    },
-    {
-      "smell": "Scattered Functionality",
-      "project": "Cloudreve.Desktop",
-      "namespace": "Cloudreve.Desktop",
-      "description": "Failure logging is split between Cloudreve.Desktop (DesktopLog builds the logger and writes failure entries) and Cloudreve.Sync (FailureLog supplies the output template and diagnostic enrichment). Both components also carry other, orthogonal concerns: the whole desktop app, and native file inspection in MacFile.",
-      "participating_classes": [
-        "Cloudreve.Desktop.DesktopLog",
-        "Cloudreve.Sync.FailureLog"
-      ]
-    },
-    {
-      "smell": "God Component",
       "project": "Cloudreve.Sync.Tests",
       "namespace": "Cloudreve.Sync.Tests",
-      "description": "Cloudreve.Sync.Tests puts about 21 classes and roughly 2,700 lines of tests, fakes and helpers into one namespace. FolderPairSyncTests alone, with its Site HTTP fake, exceeds 1,000 lines.",
+      "description": "20 types fall into 13 groups that do not use each other, LCC = 13/20 = 0.65. The groups are [AdaptiveTransfersTests], [DesktopLogTests], [DriveProfilesTests], [DriveProtocolTests, Handler], [FolderPairSyncTests, GatedBaseline, Site], [PairWakeTests], [SessionFileStoreTests], [SyncActivityTests], [SyncDecisionTests], [SyncTests], [DesktopLanguageCollection], [UiLanguageTests, TestApplication, WindowTests, LoginItemStub, Transport] and [UploadCipherTests].",
       "participating_classes": [
         "Cloudreve.Sync.Tests.AdaptiveTransfersTests",
         "Cloudreve.Sync.Tests.DesktopLogTests",
         "Cloudreve.Sync.Tests.DriveProfilesTests",
         "Cloudreve.Sync.Tests.DriveProtocolTests",
+        "Cloudreve.Sync.Tests.DriveProtocolTests.Handler",
         "Cloudreve.Sync.Tests.FolderPairSyncTests",
+        "Cloudreve.Sync.Tests.FolderPairSyncTests.GatedBaseline",
+        "Cloudreve.Sync.Tests.FolderPairSyncTests.Site",
         "Cloudreve.Sync.Tests.PairWakeTests",
         "Cloudreve.Sync.Tests.SessionFileStoreTests",
         "Cloudreve.Sync.Tests.SyncActivityTests",
@@ -158,29 +133,22 @@
         "Cloudreve.Sync.Tests.UiLanguageTests",
         "Cloudreve.Sync.Tests.UploadCipherTests",
         "Cloudreve.Sync.Tests.TestApplication",
-        "Cloudreve.Sync.Tests.WindowTests"
+        "Cloudreve.Sync.Tests.WindowTests",
+        "Cloudreve.Sync.Tests.WindowTests.LoginItemStub",
+        "Cloudreve.Sync.Tests.WindowTests.Transport"
       ]
     },
     {
-      "smell": "Feature Concentration",
+      "smell": "Scattered Functionality",
       "project": "Cloudreve.Sync.Tests",
       "namespace": "Cloudreve.Sync.Tests",
-      "description": "The test namespace holds many independent groups that do not use each other. They cover the adaptive work queue, logging, drive profiles, drive protocol, folder-pair sync, pair wake, session store, sync activity, sync decisions, the legacy SyncEngine, UI language, upload cipher and window tests [WindowTests, TestApplication].",
+      "description": "Several test methods each call methods of exactly Cloudreve.Desktop and Cloudreve.Sync. Examples are DesktopLogTests.PreferencesPersistAndChangeTheActiveLogThreshold, FolderPairSyncTests.SyncsEditsAndRecognizesMovesAfterLegacyVolumeIdChanges, DoesNotRebindAnotherPersistentVolumeEvenWhenObjectNumbersMatch and ReusesVerifiedDigestAfterRestartWithoutOpeningTheFile.",
       "participating_classes": [
-        "Cloudreve.Sync.Tests.AdaptiveTransfersTests",
-        "Cloudreve.Sync.Tests.DesktopLogTests",
-        "Cloudreve.Sync.Tests.DriveProfilesTests",
-        "Cloudreve.Sync.Tests.DriveProtocolTests",
-        "Cloudreve.Sync.Tests.FolderPairSyncTests",
-        "Cloudreve.Sync.Tests.PairWakeTests",
-        "Cloudreve.Sync.Tests.SessionFileStoreTests",
-        "Cloudreve.Sync.Tests.SyncActivityTests",
-        "Cloudreve.Sync.Tests.SyncDecisionTests",
-        "Cloudreve.Sync.Tests.SyncTests",
-        "Cloudreve.Sync.Tests.UiLanguageTests",
-        "Cloudreve.Sync.Tests.UploadCipherTests",
-        "Cloudreve.Sync.Tests.WindowTests",
-        "Cloudreve.Sync.Tests.TestApplication"
+        "Cloudreve.Sync.MacFile",
+        "Cloudreve.Desktop.DesktopLog",
+        "Cloudreve.Desktop.DesktopPreferences",
+        "Cloudreve.Desktop.FolderPairStore",
+        "Cloudreve.Desktop.PairInventory"
       ]
     }
   ]

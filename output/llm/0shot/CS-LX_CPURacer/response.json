@@ -13,10 +13,10 @@
     "cache_creation_input_tokens": 0,
     "cache_read_input_tokens": 0,
     "inference_geo": "global",
-    "input_tokens": 98937,
-    "output_tokens": 1516,
+    "input_tokens": 99391,
+    "output_tokens": 5891,
     "output_tokens_details": {
-      "thinking_tokens": 985
+      "thinking_tokens": 5496
     },
     "server_tool_use": null,
     "service_tier": "standard",
@@ -24,33 +24,26 @@
   },
   "smells": [
     {
-      "smell": "God Component",
-      "project": "CPURacer.Overlay",
-      "namespace": "CPURacer.Overlay",
-      "description": "The CPURacer.Overlay namespace has roughly 1,700 lines in two very large classes. Each class has its own copy of window placement, Win32 interop, capture/extract orchestration and complete drawing code for the car, coins, throttle bar, HUD and prompts, so it concentrates a large share of the system.",
+      "smell": "Scattered Functionality",
+      "project": "CPURacer.App",
+      "namespace": "CPURacer.App",
+      "description": "App.OnRaceHostTick and App.ToggleRace both call methods of exactly the components CPURacer.Game and CPURacer.Overlay. The race-control concern is scattered over these two components.",
       "participating_classes": [
+        "CPURacer.Game.RaceSim",
         "CPURacer.Overlay.NativeExternalOverlay",
         "CPURacer.Overlay.OverlayWindow"
       ]
     },
     {
-      "smell": "Feature Concentration",
+      "smell": "Scattered Functionality",
       "project": "CPURacer.App",
       "namespace": "CPURacer.App",
-      "description": "The single App class mixes several unrelated concerns: single-instance mutex/event management and process killing, tray menu construction and localization, the 30 Hz child capture loop, the 60 Hz race host/physics loop, input edge detection and the admin/UIPI warnings.",
+      "description": "App.SetFollowMode and App.StartTracking both call methods of exactly the components CPURacer.Taskmgr and CPURacer.Overlay. The tracking/ROI-follow concern is scattered over these two components.",
       "participating_classes": [
-        "CPURacer.App.App"
-      ]
-    },
-    {
-      "smell": "Feature Concentration",
-      "project": "CPURacer.Game",
-      "namespace": "CPURacer.Game",
-      "description": "CPURacer.Game holds two groups of classes that do not use each other. GameInput is a low-level Win32 keyboard hook and input-polling facility, while RaceSim and CarState implement the Box2D physics simulation, coins and jump prediction.",
-      "participating_classes": [
-        "CPURacer.Game.GameInput",
-        "CPURacer.Game.RaceSim",
-        "CPURacer.Game.CarState"
+        "CPURacer.Taskmgr.TaskmgrWatcher",
+        "CPURacer.Taskmgr.TrackNativeApi",
+        "CPURacer.Overlay.OverlayWindow",
+        "CPURacer.Overlay.NativeExternalOverlay"
       ]
     }
   ]

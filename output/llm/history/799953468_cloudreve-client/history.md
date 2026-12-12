@@ -22,13 +22,13 @@ Most changed files:
 - src/Cloudreve.Desktop/Program.cs (Cloudreve.Desktop/Cloudreve.Desktop): 6 commits
 - src/Cloudreve.Desktop/SyncActivity.cs (Cloudreve.Desktop/Cloudreve.Desktop): 6 commits
 - src/Cloudreve.Desktop/ActivityWindow.cs (Cloudreve.Desktop/Cloudreve.Desktop): 6 commits
-- src/Cloudreve.Sync/MacFile.cs (Cloudreve.Sync/Cloudreve.Sync): 5 commits
 - tests/Cloudreve.Sync.Tests/DesktopLogTests.cs (Cloudreve.Sync.Tests/Cloudreve.Sync.Tests): 5 commits
+- src/Cloudreve.Sync/MacFile.cs (Cloudreve.Sync/Cloudreve.Sync): 5 commits
 - src/Cloudreve.Desktop/DriveUpload.cs (Cloudreve.Desktop/Cloudreve.Desktop): 5 commits
 - src/Cloudreve.Desktop/FolderPair.cs (Cloudreve.Desktop/Cloudreve.Desktop): 5 commits
 - tests/Cloudreve.Sync.Tests/DriveProtocolTests.cs (Cloudreve.Sync.Tests/Cloudreve.Sync.Tests): 4 commits
-- src/Cloudreve.Desktop/PairWake.cs (Cloudreve.Desktop/Cloudreve.Desktop): 4 commits
 - src/Cloudreve.Desktop/FolderPairSync.Directories.cs (Cloudreve.Desktop/Cloudreve.Desktop): 4 commits
+- src/Cloudreve.Desktop/PairWake.cs (Cloudreve.Desktop/Cloudreve.Desktop): 4 commits
 - src/Cloudreve.Desktop/MountedDrive.cs (Cloudreve.Desktop/Cloudreve.Desktop): 4 commits
 - src/Cloudreve.Desktop/TransferQueue.cs (Cloudreve.Desktop/Cloudreve.Desktop): 4 commits
 - src/Cloudreve.Desktop/DesktopLogin.cs (Cloudreve.Desktop/Cloudreve.Desktop): 3 commits
