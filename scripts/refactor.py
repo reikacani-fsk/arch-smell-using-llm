@@ -1,13 +1,12 @@
 """Asks an LLM agent to refactor all architectural smells Designite found in a repo, and checks the result (RQ3).
 One agent session per repo, for all its smells at once, in a git worktree at the analyzed commit. The agent gets every
 smell (Designite's finding, participating classes and the files declaring them), the smells' definitions
-(prompts/arch_smells.md, without its unit of analysis: RQ1 counts only dependencies within a project, Designite counts
-them across the solution), Designite's namespace dependency graph at the analyzed commit (Designite_*_NamespaceMetrics.csv
-of scripts/analyze.sh: per namespace Ca, Ce and I in types, per dependency the types behind it), and with
---with-explanation also how each smell emerged (RQ2, scripts/explain.py). It reads and edits the code with list_files,
-read_file, grep, edit_file, write_file and delete_file, can call build and, if the solution has test projects,
-run_tests, and ends with submit_refactoring: a summary, and per smell the refactorings applied, the steps and a
-rationale. prompts/refactor_smell.md is the system prompt; it also says what Designite counts as a component, a
+(prompts/arch_smells.md, without the reporting rules), Designite's namespace dependency graph at the analyzed commit
+(Designite_*_NamespaceMetrics.csv of scripts/analyze.sh: per namespace Ca, Ce and I in types, per dependency the types
+behind it), and with --with-explanation also how each smell emerged (RQ2, scripts/explain.py). It reads and edits the
+code with list_files, read_file, grep, edit_file, write_file and delete_file, can call build and, if the solution has
+test projects, run_tests, and ends with submit_refactoring: a summary, and per smell the refactorings applied, the steps
+and a rationale. prompts/refactor_smell.md is the system prompt; it also says what Designite counts as a component, a
 dependency and a class, and how it detects each smell. Designite is not available to the agent.
 Its changes are committed in the worktree and checked once:
   1. builds          dotnet build of the solution succeeds

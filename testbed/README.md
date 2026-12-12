@@ -101,19 +101,17 @@ To see a cause, look at the commit in which the smell emerges, e.g.
 
 ## Designite's rules and the margins
 
-Designite's rules come from the authors' description (Sharma, Singh, Spinellis:
-*An empirical investigation on the relationship between design and architecture
-smells*, EMSE 2020, Section 4.2). Two of them were sharpened against the
-Designite results in `output/designite/`:
+Designite's rules are those of DesigniteConsole 5.3 with its default
+thresholds (`prompts/arch_smells.md` gives them in full):
 
 | Smell | Rule | Testbed, before → after emergence |
 |---|---|---|
-| Cyclic Dependency | a cycle of namespace dependencies | — |
-| Unstable Dependency | A depends on B and I(B) > I(A), I = Ce/(Ca+Ce), counted in **classes** (not namespaces, checked on `output/designite/`) | Orders 0.38–0.67 vs Billing 0.75 (steps 6–14), 0.36–0.38 vs 0.44–0.50 (steps 20–22); Customers 0.08–0.11 vs Notifications 0.00 before step 13, 0.22–0.40 from step 13 |
-| Ambiguous Interface | ≥ 5 classes and exactly one public or internal method; constructors not counted (inferred from `output/designite/`) | 3 → 1 public method in 5 classes |
-| God Component | > 30 classes (or > 27,000 lines) | 25 → 32 |
-| Feature Concentration | LCC = groups of related classes / classes > 0.2; one group counts as 0 | 1 group → 3 groups in 10 classes (0.30) |
-| Scattered Functionality | a method accesses ≥ 2 other namespaces, and this happens more than once | 1 → 2 methods |
+| Cyclic Dependency | a cycle of 2 to 5 namespace dependencies | — |
+| Unstable Dependency | A depends on B and I(B) > I(A), I = Ce/(Ca+Ce), counted in **classes** (not namespaces) | Orders 0.38–0.67 vs Billing 0.75 (steps 6–14), 0.36–0.38 vs 0.44–0.50 (steps 20–22); Customers 0.08–0.11 vs Notifications 0.00 before step 13, 0.22–0.40 from step 13 |
+| Ambiguous Interface | ≥ 5 classes and exactly one method declared `public`; constructors and properties not counted | 3 → 1 public method in 5 classes |
+| God Component | ≥ 30 classes (or ≥ 27,000 lines) | 25 → 32 |
+| Feature Concentration | > 5 classes and LCC = groups of related classes / classes ≥ 0.2; one group counts as 0 | 1 group → 3 groups in 10 classes (0.30) |
+| Scattered Functionality | ≥ 2 methods each call methods of the same ≥ 2 other namespaces | 1 → 2 methods |
 | Dense Structure | average degree 2E/V > 5 over all namespaces | 4.25 → 5.56 |
 
 Everything else stays clear of these rules:

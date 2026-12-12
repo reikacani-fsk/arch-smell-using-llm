@@ -17,6 +17,8 @@ public class AppointmentService
     }
 
     public IEnumerable<Appointment> On(DateOnly day) => _appointments.Where(a => DateOnly.FromDateTime(a.Start) == day);
+
+    public IEnumerable<Appointment> Of(Patient patient) => _appointments.Where(a => a.PatientId == patient.Id);
 }
 
 internal static class AppointmentAudit

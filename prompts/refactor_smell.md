@@ -14,25 +14,21 @@ Goals 3 and 4 go together: removing one smell by creating another is no improvem
 
 # How Designite detects the smells
 
-The definitions in the message say what each smell means. This section says exactly what Designite measures; where the two differ, this section is what counts.
+The definitions in the message are Designite's rules for the smells you refactor. Check your plan against all of its rules (DesigniteConsole 5.3, default thresholds), so that it introduces no new smell. Designite analyses the whole solution as one dependency graph:
 
-Designite analyses the whole solution as one dependency graph:
+- A **component** is a namespace of one project. The namespaces of all projects, test projects included, are components, and so are namespaces without any dependency, such as generated ones (`XamlGeneratedNamespace`, `System.Text.RegularExpressions.Generated`).
+- A **class** is any class, record, struct, interface or enum, nested ones included.
+- Class A **depends on** class B when the code of A names B anywhere (base type or interface, field, property, parameter, return type, local variable, generic argument, cast, attribute, `typeof`, `nameof`, static member access, `<see cref>` in a doc comment) or calls a constructor of B. Calling a method on a value of type B without naming B creates no dependency. Component X depends on component Y when a class of X depends on a class of Y, also across projects, e.g. from a test project to the code it tests; namespaces with the same name count as one. Classes of the .NET libraries and of packages do not count.
 
-- A **component** is a namespace. The namespaces of all projects, test projects included, are components, and so are namespaces without any dependency, such as generated ones (`XamlGeneratedNamespace`, `System.Text.RegularExpressions.Generated`).
-- Component A **depends on** component B when a type in A uses a type in B: inheritance or interface implementation, a field, property, parameter, return type or local variable, object creation, a method call, static member access, or a generic type argument. Dependencies between projects count too, e.g. from a test project to the code it tests, or from an application project to a library project. Types of the .NET libraries and of packages do not count.
-- A **class** is any class, interface, struct or enum, nested ones included.
-
-The rules are extracted from the description of Designite by its authors (Sharma, Singh and Spinellis, "An empirical investigation on the relationship between design and architecture smells", Empirical Software Engineering, 2020, Section 4.2) and completed with what Designite's results show:
-
-| Smell | Unit | Detection rule | Threshold |
-|---|---|---|---|
-| Cyclic Dependency | namespace | A cycle A → B → … → A of dependencies, found with depth-first search. | search stops after 5 hops |
-| Unstable Dependency | namespace | Instability I = Ce / (Ce + Ca), counted in types, not in components: Ce is the number of distinct types outside the component that its types use, Ca the number of distinct types outside the component that use one of its types. Types of every project count, test projects included. Reported when a component depends on a component with a higher I. | — |
-| Ambiguous Interface | namespace | The component has only one public or internal method. | at least 5 classes in the component |
-| God Component | namespace | Too large. | > 30 classes or > 27,000 lines of code |
-| Feature Concentration | namespace | LCC = number of unconnected groups of classes ÷ number of classes. Two classes of the component are connected by association, aggregation, composition or inheritance. A class connected to no other class of the component, such as a test class that uses no other class of its namespace, is a group of its own. | LCC > 0.2 |
-| Scattered Functionality | method | A method uses types of at least two other components. Reported in the namespace of the method, naming the components it uses. So moving classes that one method uses together into different namespaces creates this smell in the method's namespace, and moving or renaming the components it uses only changes the components that Designite names. | reported only if this happens more than once |
-| Dense Structure | whole solution | Average degree = 2·\|E\| / \|V\| of the namespace dependency graph: \|E\| is the number of dependencies A → B between namespaces, \|V\| the number of namespaces, those without dependencies included. | > 5, at most one instance per solution |
+| Smell | Detection rule |
+|---|---|
+| Cyclic Dependency | A cycle X → Y → … → X of 2 to 5 components. |
+| Unstable Dependency | A component depends on a component with a higher instability I = Ce / (Ce + Ca), counted in classes, not in components: Ce is the number of distinct classes outside the component that its classes depend on, Ca the number of distinct classes outside the component that depend on one of its classes. |
+| Ambiguous Interface | A component has at least 5 classes, and all of them together declare exactly one method with the `public` keyword (constructors, properties and operators do not count). |
+| God Component | A component has at least 30 classes or at least 27,000 lines of code. |
+| Feature Concentration | A component has more than 5 classes, and LCC = number of groups ÷ number of classes is at least 0.2. Two classes of the component are in the same group when one depends on the other (inheritance included), directly or through other classes of the group. A class connected to no other class of the component, such as a test class that uses no other class of its namespace, is a group of its own. |
+| Scattered Functionality | At least two methods or constructors of a component each call methods of exactly the same set of two or more other components. Reported in the component of the calling methods, naming the components they call: moving classes that methods use together into different namespaces creates this smell in the methods' namespace. Calls to classes or namespaces whose name contains `Util` or `Helper` are ignored. |
+| Dense Structure | Average degree 2·\|E\| / \|V\| > 5 of the dependency graph of the whole solution: \|E\| is the number of dependencies X → Y between components, \|V\| the number of components, those without dependencies included. At most one instance per solution. |
 
 # How to work
 

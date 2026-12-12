@@ -88,15 +88,20 @@ python scripts/llm_analyze.py --history kangarooking/Ta    # 0-shot + git histor
 python scripts/compare.py
 ```
 
-`llm_analyze.py` uses the repos already cloned in `repos/` by step 2. It gives the
-LLM the same input as Designite: the `.cs` files MSBuild compiles
-(`dotnet msbuild -getItem:Compile`, so `<Compile Remove>` and linked files
-count; for multi-target projects those of the first framework) of the C#
-projects in the `.sln` closest to the repo root. The system prompt
-(`prompts/arch_smells.md`) defines the seven architecture smells Designite
-detects: Cyclic Dependency, Unstable Dependency, Ambiguous Interface, God
-Component, Feature Concentration, Scattered Functionality and Dense Structure.
-The model and effort are set at the top of the script. Before each request the
+`llm_analyze.py` uses the repos already cloned in `repos/` by step 2. It gives
+the LLM the same input as Designite: the `.cs` files MSBuild compiles (`dotnet
+msbuild -getItem:Compile`, so `<Compile Remove>` and linked files count; for
+multi-target projects those of the first framework) of the C# projects in the
+`.sln` closest to the repo root. The system prompt (`prompts/arch_smells.md`)
+defines the seven architecture smells Designite detects: Cyclic Dependency,
+Unstable Dependency, Ambiguous Interface, God Component, Feature Concentration,
+Scattered Functionality and Dense Structure. Its definitions are Designite's
+own rules and default thresholds, read from DesigniteConsole 5.3 (its
+documentation only gives one-line definitions): the whole solution is one
+dependency graph, test projects included; a component is a namespace of one
+project; a dependency is a type that names another type or calls its
+constructor; instability is counted in types. The RQ2 testbed is skipped. The
+model and effort are set at the top of the script. Before each request the
 prompt's tokens are counted; a repo whose prompt plus the longest answer
 (`MAX_TOKENS`) does not fit in the context window (`CONTEXT`) is skipped.
 
@@ -104,23 +109,24 @@ prompt's tokens are counted; a repo whose prompt plus the longest answer
 example is one earlier exchange: its code as the user turn and its correct
 answer as the reply. Examples are in `prompts/examples/<n>/`: one folder per
 C# project with its `.cs` files, plus `answer.json` with the expected smells.
-Example 1 has four short projects that together contain every smell:
+The answers follow Designite's rules; they were checked with a re-implementation
+of those rules on Roslyn. Example 1 has four short projects:
 
-| Project      | Smells                                                         |
-|--------------|----------------------------------------------------------------|
-| `Shop.Core`  | Cyclic Dependency, Unstable Dependency, Feature Concentration  |
-| `Clinic.App` | Scattered Functionality, Ambiguous Interface                   |
-| `Geometry`   | God Component                                                  |
-| `Warehouse`  | Dense Structure                                                |
+| Project      | Smells                                                                                       |
+|--------------|----------------------------------------------------------------------------------------------|
+| `Shop.Core`  | Cyclic Dependency, Unstable Dependency, Feature Concentration (6 types in 3 groups)          |
+| `Clinic.App` | Ambiguous Interface (5 types, 1 public method), Scattered Functionality (2 methods calling the same 2 components); the audit logging repeated in 3 namespaces is no smell for Designite |
+| `Geometry`   | God Component (32 types)                                                                     |
+| `Warehouse`  | none: every namespace depends on all below it, but the average degree of the solution is 3.3, not > 5 |
 
 Example 2 is a small library system with three projects. It covers cases that
 example 1 does not show:
 
-| Project           | Smells                                                                                                                                          |
-|-------------------|-------------------------------------------------------------------------------------------------------------------------------------------------|
-| `Library.Desktop` | two overlapping Cyclic Dependencies (a 2-cycle and a 3-cycle), Unstable Dependency, Feature Concentration in a namespace of pages that do not use each other |
-| `Library.Core`    | Scattered Functionality (a cache implemented twice); `Library.Core.Loans` has several concerns but its classes are connected, so it has no Feature Concentration |
-| `Library.Tests`   | God Component and Feature Concentration in a test project (32 classes in 10 independent groups)                                                |
+| Project           | Smells                                                                                       |
+|-------------------|----------------------------------------------------------------------------------------------|
+| `Library.Desktop` | two overlapping Cyclic Dependencies (a 2-cycle and a 3-cycle), Unstable Dependency whose instabilities depend on the test project; no Feature Concentration in the 4 pages that do not use each other (not > 5 types) |
+| `Library.Core`    | none: a cache implemented twice is no smell for Designite, and `Library.Core.Loans` has several concerns but its classes are connected |
+| `Library.Tests`   | God Component and Feature Concentration in a test project (32 types in 10 groups)            |
 
 To allow more shots, add `prompts/examples/3/` with the same layout.
 
@@ -149,21 +155,24 @@ description and participating classes. The model, number of shots, token usage
 and raw answer are saved in `response.json` next to it.
 
 `compare.py` reads Designite and every prompt variant (`0shot`, `1shot`, ...,
-`history`) for each repo and writes:
+`history`). It compares only the repos that every variant has a result for, so
+all variants are scored on the same repos, and leaves out the RQ2 testbed. It
+writes:
 
 - `output/comparison/counts.csv`: for each repo, project and smell, the number
   of instances found by Designite. For each variant it adds the number found by
   the LLM, the difference (llm - designite), and how many namespaces both
-  flagged for that smell. A variant's cells are empty if it has no result for
-  the repo.
+  flagged for that smell.
 - `output/comparison/instances.csv`: every instance found by Designite or a
   variant, one row each, with a `tool` column (`designite`, `0shot`, `1shot`, ...)
 - `output/comparison/scores.csv`: how well each variant agrees with Designite,
-  per smell and for all smells together, summed over the repos the variant has
-  results for. Designite is the reference: `tp` are Designite's instances the
-  LLM found, `fp` the LLM's instances Designite does not have, `fn` Designite's
-  instances the LLM missed; `precision` = tp / (tp + fp), `recall` =
-  tp / (tp + fn), and `f1` their harmonic mean.
+  per smell, for all smells together and as macro F1 (the mean F1 of the smells
+  that have one), summed over the repos. Designite is the reference: `tp` are
+  Designite's instances the LLM found, `fp` the LLM's instances Designite does
+  not have, `fn` Designite's instances the LLM missed; `precision` =
+  tp / (tp + fp), `recall` = tp / (tp + fn), and `f1` = 2 tp / (2 tp + fp + fn),
+  their harmonic mean (0 if the LLM found none of Designite's instances, empty
+  only if neither tool found one).
 
 Designite instances in code the LLM did not get, such as code generated during
 the build (`*.OpenApi.Generated` in `obj/`), are left out: an instance is kept
@@ -179,7 +188,7 @@ false positive) when they are the same smell and:
 | Smell | Also needed |
 |---|---|
 | Cyclic Dependency | same project and the same components in the cycle (the LLM's: those named in its description, plus its namespace); the namespace it is reported in does not matter, as either tool may report a cycle in any of its components |
-| Scattered Functionality | same project, and the LLM names every component Designite lists (in its description or as namespace); Designite reports it in the namespace of the scattered method, the LLM in one of the components |
+| Scattered Functionality | same project and namespace (that of the calling methods), the same called components (those named in the LLM's description, except its namespace), and at least one participating class in common |
 | Dense Structure | nothing: Designite reports at most one per solution |
 | any other smell | same project and namespace |
 
@@ -191,12 +200,14 @@ python scripts/plot.py --variant 1shot   # the counts chart only for the given v
 `plot.py` draws two figures from `scores.csv`, each summed over all repos, as
 `.png` in `output/comparison/`:
 
-- `f1`: F1 per smell type, one bar per variant. Designite is the reference, so
-  a bar at the dashed line (F1 = 1) means the LLM found exactly Designite's
-  smells; under each smell type, `n` is the number Designite found.
+- `f1`: F1 per smell type, for all smells and as macro F1, one bar per variant.
+  Designite is the reference, so a bar at the dashed line (F1 = 1) means the
+  LLM found exactly Designite's smells; under each smell type, `n` is the
+  number Designite found.
+  `0` marks an F1 of 0, `n/a` an undefined one (neither tool found the smell).
 - `counts_<variant>`: one per variant in `scores.csv` (`0shot`, `1shot`,
   `2shot`, `history`, whichever have results), per smell type a Designite bar
-  (D) and an LLM bar (L).
+  (D) and an LLM bar (L), with the same y-axis for all variants.
   Solid is the same smells (found by both), hatched the different smells, found
   only by that bar's tool (on D what the LLM missed, on L what only the LLM
   reported). An LLM close to Designite has two equal bars, almost all solid.
@@ -332,10 +343,7 @@ Designite found in a repo, in one session, and then checks the result once:
    each smell, method (find the causes, plan across the smells since they often
    share a cause, apply and build step by step, check), a catalog of
    refactorings and rules (keep behaviour and tests, remove dependencies
-   instead of hiding them). The agent does not get the unit of analysis of
-   `prompts/arch_smells.md`: RQ1 counts only dependencies within a project,
-   while Designite counts them across the whole solution, test projects
-   included.
+   instead of hiding them).
 2. The agent reads and edits the code with `list_files`, `read_file`, `grep`,
    `edit_file`, `write_file` and `delete_file`, and can call `build` and, if the
    solution has a test project, `run_tests`. It cannot run Designite. It ends

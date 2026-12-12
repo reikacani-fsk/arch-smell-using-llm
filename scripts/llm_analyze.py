@@ -3,6 +3,7 @@ The LLM gets the .cs files MSBuild compiles for the C# projects in the .sln clos
 analyzes), and prompts/arch_smells.md as system prompt.
 With --shots N it first sees the N worked examples in prompts/examples/1..N (code as a user turn, answer.json as reply).
 With --history it also gets a summary of the repo's git history up to the analyzed commit (see history.py), 0-shot only.
+The RQ2 testbed is skipped.
 Needs:   repos cloned by scripts/analyze.sh, the .NET SDK (8 or later), pip install -r requirements.txt, and ANTHROPIC_API_KEY in .env (see .env-example)
 Usage:   python scripts/llm_analyze.py [--shots N]                      all repos with Designite results (default N = 0)
          python scripts/llm_analyze.py [--shots N] owner/repo [...]     only the given repos
@@ -22,14 +23,13 @@ import anthropic
 from dotenv import load_dotenv
 
 import history
+from compare import ALL_PROJECTS, SMELLS, TESTBED
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 OUT = ROOT / "output" / "llm"
 MODEL = "claude-opus-5-5"
 EFFORT = "high"
-SMELLS = ["Cyclic Dependency", "Unstable Dependency", "Ambiguous Interface", "God Component",
-          "Feature Concentration", "Scattered Functionality", "Dense Structure"]
 MIN_COMMITS = 10  # --history skips repos with fewer commits changing the analyzed files
 CONTEXT = 1_000_000  # the model's context window: repos whose prompt and answer do not fit are skipped
 MAX_TOKENS = 64000   # the longest answer, thinking included
@@ -111,7 +111,7 @@ def schema(project_names):
         "required": ["smell", "project", "namespace", "description", "participating_classes"],
         "properties": {
             "smell": {"type": "string", "enum": SMELLS},
-            "project": {"type": "string", "enum": project_names},
+            "project": {"type": "string", "enum": project_names + [ALL_PROJECTS]},   # Dense Structure
             "namespace": {"type": "string"},
             "description": {"type": "string"},
             "participating_classes": {"type": "array", "items": {"type": "string"}},
@@ -152,6 +152,9 @@ def main(selected, shots, with_history):
         if not selected and not (ROOT / "output" / "designite" / name).is_dir():
             continue
         print(s["repo"])
+        if s["repo"] == TESTBED:
+            print("    the RQ2 testbed, skipped")
+            continue
         repo_dir = ROOT / "repos" / name
         if not repo_dir.is_dir():
             print("    not in repos/ - run scripts/analyze.sh first, skipped")

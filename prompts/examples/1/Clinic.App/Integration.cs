@@ -3,16 +3,24 @@ using Clinic.App.Patients;
 
 namespace Clinic.App.Integration;
 
+public record RegisterPatient(string Name);
+
+public record FindPatient(int Id);
+
+public record BookAppointment(int PatientId, DateTime Start);
+
+public class UnknownMessageException(object message) : Exception($"unknown message {message}");
+
 public class MessageGateway
 {
     private readonly PatientService _patients = new();
     private readonly AppointmentService _appointments = new();
 
-    public object? Handle(string command, object payload) => command switch
+    public object? Handle(object message) => message switch
     {
-        "register" => _patients.Register((string)payload),
-        "find" => _patients.Find((int)payload),
-        "book" => _appointments.Book((Patient)((object[])payload)[0], (DateTime)((object[])payload)[1]),
-        _ => throw new ArgumentException($"unknown command {command}"),
+        RegisterPatient m => _patients.Register(m.Name),
+        FindPatient m => _patients.Find(m.Id),
+        BookAppointment m => _appointments.Book(_patients.Find(m.PatientId)!, m.Start),
+        _ => throw new UnknownMessageException(message),
     };
 }
