@@ -329,6 +329,11 @@ row per smell:
 | `verdict`        | `confirmed`, `too_early`, `too_late`, `not_reproduced` (Designite does not find the smell at the analyzed commit in this run), `unverifiable` (Designite failed on `llm_commit` or its parent) or `no_commit` (no answer, or a commit outside the analyzed history) |
 | `actual_commit`  | commit the smell last emerged in, if known: `llm_commit` when `confirmed`, the oldest commit of the unbroken run when `too_early`; empty otherwise |
 
+`python scripts/plot.py` then also draws `output/verification/verdicts.png`: per
+smell type one bar, split into `confirmed`, `too_early`, `too_late` and all
+other verdicts (no commit or not checkable), summed over all repos except the
+testbed.
+
 ## Refactoring the smells (RQ3)
 
 ```bash

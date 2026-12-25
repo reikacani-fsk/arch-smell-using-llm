@@ -1,5 +1,6 @@
-"""Draws how well the LLM detects architectural smells compared with Designite (RQ1), from the scores of compare.py.
-All figures sum all repos, as scores.csv does.
+"""Draws how well the LLM detects architectural smells compared with Designite (RQ1), from the scores of compare.py,
+and how often Designite confirms the commits in which the LLM says they emerged (RQ2), from the results of verify.py.
+All figures sum all repos except the testbed.
   f1, f1_general F1 per smell type, for all smells together and as macro F1, one bar per variant (0shot, 1shot, ...,
                  history), with the exact definitions (f1) or the general ones (f1_general). Designite is the reference,
                  so a bar at the dashed line (F1 = 1) means the LLM found exactly Designite's smells. Under each smell
@@ -11,25 +12,37 @@ All figures sum all repos, as scores.csv does.
                  same smells (found by both); the hatched part is the different smells, found only by that bar's tool
                  (on D what the LLM missed, on L what only the LLM reported). An LLM close to Designite has two bars
                  of the same height, almost all solid. All variants share the y-axis.
-Needs:   output/comparison/scores.csv (python scripts/compare.py) and pip install -r requirements.txt
+  verdicts       RQ2, only if there are results: per smell type one bar, split by the verdict of verify.py
+Needs:   output/comparison/scores.csv (python scripts/compare.py) and pip install -r requirements.txt;
+         for verdicts output/verification/<owner>_<repo>/verification.csv (python scripts/verify.py)
 Usage:   python scripts/plot.py                  counts for every variant in scores.csv
          python scripts/plot.py --variant 1shot  counts only for the given variant
 Output:  output/comparison/f1.png, f1_general.png, prompts.png and counts_<variant>.png (one per variant)
+         output/verification/verdicts.png
 """
 import argparse
 import textwrap
+from collections import Counter
 
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 
-from compare import ALL, MACRO, OUT, SMELLS, read, variant_name, variant_parts
+from compare import ALL, MACRO, OUT, ROOT, SMELLS, TESTBED, read, variant_name, variant_parts
+
+VERIFICATION = ROOT / "output" / "verification"
 
 # colours: the first categorical slots of a colour-blind-safe palette, and recessive greys for text and axes
 VARIANT_COLOURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#6a4ce2"]
 SAME, DIFFERENT = "#257de0", "#f47230"
 INK, SECONDARY, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
+VERDICTS = {   # verdict of verify.py: label and bar style; all other verdicts count as "other"
+    "confirmed": ("Confirmed", {"facecolor": SAME, "edgecolor": "white"}),
+    "too_early": ("Too early", {"facecolor": DIFFERENT, "edgecolor": "white"}),
+    "too_late": ("Too late", {"facecolor": "white", "edgecolor": DIFFERENT, "hatch": "///"}),
+    "other": ("No commit or not checkable", {"facecolor": AXIS, "edgecolor": "white"}),
+}
 
 
 def style(ax, ylabel):
@@ -47,10 +60,11 @@ def label(smell):
     return "\n".join(textwrap.wrap(smell, 12, break_long_words=False))
 
 
-def save(fig, name):
-    fig.savefig(OUT / f"{name}.png", dpi=200, bbox_inches="tight")
+def save(fig, name, out=OUT):
+    file = out / f"{name}.png"
+    fig.savefig(file, dpi=200, bbox_inches="tight")
     plt.close(fig)
-    print(f"    -> output/comparison/{name}.png")
+    print(f"    -> {file.relative_to(ROOT).as_posix()}")
 
 
 def f1_chart(rows, variants, contexts, prompt):
@@ -140,6 +154,29 @@ def counts_chart(rows, variant, ymax):
     save(fig, f"counts_{variant}")
 
 
+def verdicts_chart(rows):
+    """Per smell type one bar: its smells, split by Designite's verdict on the commit the LLM names (VERDICTS)."""
+    counts = Counter((r["smell"], r["verdict"] if r["verdict"] in VERDICTS else "other") for r in rows)
+    fig, ax = plt.subplots(figsize=(1.3 * len(SMELLS) + 1.5, 4.2))
+    for i, smell in enumerate(SMELLS):
+        total = 0
+        for verdict, (_, bar) in VERDICTS.items():
+            if n := counts[smell, verdict]:
+                ax.bar(i, n, 0.5, bottom=total, linewidth=1.5, **bar)
+                total += n
+        ax.text(i, total + 0.08, str(total), ha="center", va="bottom", fontsize=8, color=INK)
+    ax.set_xticks(range(len(SMELLS)), [label(s) for s in SMELLS], fontsize=8)
+    ax.set_xlim(-0.5, len(SMELLS) - 0.5)   # also without a bar for the last smell type
+    ax.yaxis.get_major_locator().set_params(integer=True)
+    style(ax, "Smell instances")
+    ax.legend(handles=[Patch(label=f"{name} ({sum(counts[s, verdict] for s in SMELLS)})", **bar)
+                       for verdict, (name, bar) in VERDICTS.items()],
+              frameon=False, fontsize=8, ncol=len(VERDICTS), loc="lower left", bbox_to_anchor=(0, 1.0))
+    ax.set_title("Emergence commits named by the LLM, checked with Designite", color=INK, fontsize=11, pad=28,
+                 loc="left")
+    save(fig, "verdicts", VERIFICATION)
+
+
 def main(variant):
     file = OUT / "scores.csv"
     if not file.is_file():
@@ -157,6 +194,10 @@ def main(variant):
         prompts_chart(rows, contexts, prompts)
     for v in [variant] if variant else variants:
         counts_chart(rows, v, ymax)
+    verified = [r for file in VERIFICATION.glob("*/verification.csv")
+                if file.parent.name != TESTBED.replace("/", "_") for r in read(file)]
+    if verified:
+        verdicts_chart(verified)
 
 
 if __name__ == "__main__":
