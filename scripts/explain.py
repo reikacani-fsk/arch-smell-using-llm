@@ -6,8 +6,7 @@ and its ancestors, and ends by calling submit_explanations. prompts/explain_smel
 Designite reports Dense Structure for "<All projects included>", so it gets its own session.
 Commits the LLM cites that are not in the analyzed history (invented ones) are recorded as unknown_commits.
 Needs:   repos cloned by scripts/analyze.sh, Designite results in output/designite/, and ANTHROPIC_API_KEY in .env
-Usage:   python scripts/explain.py owner/repo [...]              explain the smells of the given repos
-         python scripts/explain.py --dry-run owner/repo [...]    only write the first message of each session
+Usage:   python scripts/explain.py owner/repo [...]    explain the smells of the given repos
 Output:  output/explanations/<owner>_<repo>/explanations.json   per smell: Designite's finding, its files,
                                                                 the LLM's answer and unknown_commits; per session:
                                                                 every step (text and tool calls), token usage, and
@@ -331,10 +330,10 @@ def markdown(repo, smells):
     return "\n".join(lines)
 
 
-def main(selected, dry_run):
+def main(selected):
     with open(ROOT / "data" / "subjects.csv", newline="") as f:
         subjects = {s["repo"]: s for s in csv.DictReader(f)}
-    client = None if dry_run else anthropic.Anthropic()
+    client = anthropic.Anthropic()
 
     for repo in selected:
         print(repo)
@@ -367,9 +366,6 @@ def main(selected, dry_run):
             prompt_file = out / "prompts" / (re.sub(r"[^\w.-]", "_", project) + ".md")
             prompt_file.write_text(text + "\n", encoding="utf-8")
             label = f"    {project}: {len(smells)} smells"
-            if dry_run:
-                print(label)
-                continue
             try:
                 submitted, steps, usage, context = explore(
                     client, text, SYSTEM, TOOLS, lambda tool_name, args: run_tool(repo_dir, commit, tool_name, args),
@@ -392,17 +388,14 @@ def main(selected, dry_run):
                   f"{sum(bool(s['unknown_commits']) for s in answered)} citing unknown commits, {len(steps)} steps, "
                   f"{sum(len(st['calls']) for st in steps)} tool calls{context_note(context)}")
 
-        if not dry_run:
-            (out / "explanations.json").write_text(json.dumps(
-                {"repo": repo, "commit": subject["commit"], "model": MODEL, "effort": EFFORT,
-                 "smells": all_smells, "sessions": sessions}, indent=2), encoding="utf-8")
-            (out / "explanations.md").write_text(markdown(repo, all_smells), encoding="utf-8")
+        (out / "explanations.json").write_text(json.dumps(
+            {"repo": repo, "commit": subject["commit"], "model": MODEL, "effort": EFFORT,
+             "smells": all_smells, "sessions": sessions}, indent=2), encoding="utf-8")
+        (out / "explanations.md").write_text(markdown(repo, all_smells), encoding="utf-8")
         print(f"    -> {out.relative_to(ROOT).as_posix()}/")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("repos", nargs="+", help="owner/repo as in data/subjects.csv")
-    parser.add_argument("--dry-run", action="store_true", help="only write the first message of each session")
-    args = parser.parse_args()
-    main(args.repos, args.dry_run)
+    main(parser.parse_args().repos)

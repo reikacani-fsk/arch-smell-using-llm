@@ -21,8 +21,7 @@ Its changes are committed in the worktree and checked once:
                      old smell found again: one row each
 Needs:   Windows (Designite), the .NET SDK, tools/designite/DesigniteConsole.dll, repos cloned and Designite results from
          scripts/analyze.sh, and ANTHROPIC_API_KEY in .env
-Usage:   python scripts/refactor.py owner/repo [...]              refactor the smells of the given repos
-         python scripts/refactor.py --dry-run owner/repo [...]    only write the first message of the session
+Usage:   python scripts/refactor.py owner/repo [...]    refactor the smells of the given repos
 Output:  output/refactoring/<owner>_<repo>/
            refactoring.csv      one row per smell and per new smell, see COLUMNS
            refactorings.json    the LLM's summary; per smell Designite's finding, the LLM's answer and the checks; the
@@ -438,12 +437,12 @@ def markdown(repo, smells, session):
 
 # --- main --------------------------------------------------------------------------------------------------------
 
-def main(selected, dry_run):
-    if not dry_run and not (DESIGNITE_DIR / "DesigniteConsole.dll").is_file():
+def main(selected):
+    if not (DESIGNITE_DIR / "DesigniteConsole.dll").is_file():
         raise SystemExit("Missing tools/designite/DesigniteConsole.dll - put Designite there.")
     with open(ROOT / "data" / "subjects.csv", newline="") as f:
         subjects = {s["repo"]: s for s in csv.DictReader(f)}
-    client = None if dry_run else anthropic.Anthropic()
+    client = anthropic.Anthropic()
 
     for repo in selected:
         print(repo)
@@ -478,11 +477,6 @@ def main(selected, dry_run):
         graph = dependency_graph(name)
         if not graph:
             print("    no Designite namespace metrics, given without the dependency graph")
-        if dry_run:
-            (out / "prompt.md").write_text(first_message(smells, sln_path.as_posix(), tests, graph) + "\n",
-                                           encoding="utf-8")
-            print(f"    {len(smells)} smells -> {(out / 'prompt.md').relative_to(ROOT).as_posix()}")
-            continue
 
         worktree = ROOT / "repos" / f"{name}.refactor"
         shutil.rmtree(worktree, ignore_errors=True)
@@ -529,6 +523,4 @@ def main(selected, dry_run):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("repos", nargs="+", help="owner/repo as in data/subjects.csv")
-    parser.add_argument("--dry-run", action="store_true", help="only write the first message of the session")
-    args = parser.parse_args()
-    main(args.repos, args.dry_run)
+    main(parser.parse_args().repos)

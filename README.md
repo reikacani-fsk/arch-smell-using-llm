@@ -229,8 +229,7 @@ python scripts/plot.py --variant 1shot   # the counts chart only for the given v
 ## Explaining how smells emerged (RQ2)
 
 ```bash
-python scripts/explain.py --dry-run zo1223/OpaiTV   # only write the first message of each session, no LLM calls
-python scripts/explain.py zo1223/OpaiTV             # one agent session per project
+python scripts/explain.py zo1223/OpaiTV    # one agent session per project
 ```
 
 For every smell Designite found, `explain.py` lets an LLM agent find out how
@@ -337,8 +336,7 @@ testbed.
 ## Refactoring the smells (RQ3)
 
 ```bash
-python scripts/refactor.py --dry-run zo1223/OpaiTV   # only write the first message of the session, no LLM calls
-python scripts/refactor.py zo1223/OpaiTV             # Windows, like verify.py: one agent session for all smells
+python scripts/refactor.py zo1223/OpaiTV    # Windows, like verify.py: one agent session for all smells
 ```
 
 `refactor.py` lets an LLM agent refactor the code to remove all smells
