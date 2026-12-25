@@ -266,18 +266,15 @@ included>`, so that smell gets its own session. For each session:
 4. For each smell the LLM answers with the commit the smell last emerged in
    (the oldest commit of the unbroken run back from the analyzed commit in which
    the smell is present: if it was removed and came back, the commit it came
-   back in, as `verify.py` checks), how it built up (a timeline of commits) and
-   why it is a problem.
-5. Every commit the LLM cites is checked: `grounded` is false if it cites a
-   commit that is not in the analyzed history. Commits that did not change the
-   smell's files are allowed (a smell can emerge through other files) and are
-   listed in `other_commits`. A smell the LLM did not answer is recorded as an
-   error.
+   back in, as `verify.py` checks), how it emerged (the change that caused it,
+   in one or two sentences) and a timeline of the commits that built it up.
+5. Cited commits that are not in the analyzed history (invented ones) are
+   listed in `unknown_commits`. A smell the LLM did not answer is recorded as
+   an error.
 
 Results go to `output/explanations/<owner>_<repo>/`: `explanations.json` (per
-smell: finding, files, commits that changed them, answer and grounding check;
-per session: every step with its text and tool calls, token usage, and
-`context`),
+smell: finding, files, answer and `unknown_commits`; per session: every step
+with its text and tool calls, token usage, and `context`),
 `explanations.md` (readable, e.g. for developers to rate) and
 `prompts/<project>.md` (the first message of each session).
 
@@ -335,9 +332,8 @@ row per smell:
 ## Refactoring the smells (RQ3)
 
 ```bash
-python scripts/refactor.py --dry-run zo1223/OpaiTV          # only write the first message of the session, no LLM calls
-python scripts/refactor.py zo1223/OpaiTV                    # Windows, like verify.py: one agent session for all smells
-python scripts/refactor.py --with-explanation zo1223/OpaiTV # the same, with how each smell emerged (RQ2)
+python scripts/refactor.py --dry-run zo1223/OpaiTV   # only write the first message of the session, no LLM calls
+python scripts/refactor.py zo1223/OpaiTV             # Windows, like verify.py: one agent session for all smells
 ```
 
 `refactor.py` lets an LLM agent refactor the code to remove all smells
@@ -349,15 +345,12 @@ Designite found in a repo, in one session, and then checks the result once:
    namespace dependency graph at the analyzed commit (from the
    `Designite_*_NamespaceMetrics.csv` of `analyze.sh`: per namespace its
    afferent and efferent coupling counted in types and its instability, per
-   dependency the types behind it, and the average degree). With
-   `--with-explanation` it also gets the RQ2 explanation of how each smell
-   emerged (`output/explanations/`), so the two variants show whether that
-   context helps. The system prompt is `prompts/refactor_smell.md`: goals, what
-   Designite counts as a component, a dependency and a class and how it detects
-   each smell, method (find the causes, plan across the smells since they often
-   share a cause, apply and build step by step, check), a catalog of
-   refactorings and rules (keep behaviour and tests, remove dependencies
-   instead of hiding them).
+   dependency the types behind it, and the average degree). The system prompt
+   is `prompts/refactor_smell.md`: goals, what Designite counts as a component,
+   a dependency and a class and how it detects each smell, method (find the
+   causes, plan across the smells since they often share a cause, apply and
+   build step by step, check), a catalog of refactorings and rules (keep
+   behaviour and tests, remove dependencies instead of hiding them).
 2. The agent reads and edits the code with `list_files`, `read_file`, `grep`,
    `edit_file`, `write_file` and `delete_file`, and can call `build` and, if the
    solution has a test project, `run_tests`. It cannot run Designite. It ends
@@ -401,10 +394,9 @@ the session failed or the LLM did not answer the smell. Since all smells are
 refactored together, a broken build or failing tests count for every smell,
 and a new smell cannot be traced to the refactoring of one smell.
 
-Results go to `output/refactoring/<variant>/<owner>_<repo>/` (variant `code`, or
-`explanation`): `refactoring.csv` (one row per smell and per new smell: `id`,
-smell, project, namespace, description, `refactoring_type`, the checks,
-`found_as` and `verdict`), `refactorings.json` (the summary; the refactored
+Results go to `output/refactoring/<owner>_<repo>/`: `refactoring.csv` (one row
+per smell and per new smell: `id`, smell, project, namespace, description,
+`refactoring_type`, the checks, `found_as` and `verdict`), `refactorings.json` (the summary; the refactored
 commit, which names its folder in `designite/`; per smell its finding, answer,
 checks and the smells it was found again as; the new smells; every step of the
 session and token usage),

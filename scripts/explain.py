@@ -4,13 +4,12 @@ the files declaring them) and the smell definitions from prompts/arch_smells.md,
 history itself with read-only tools (git_log, git_show, read_file, list_files, grep), limited to the analyzed commit
 and its ancestors, and ends by calling submit_explanations. prompts/explain_smell.md is the system prompt.
 Designite reports Dense Structure for "<All projects included>", so it gets its own session.
-Every commit the LLM cites for a smell is checked: grounded = it exists in the analyzed history; citing commits that
-did not change the smell's files is allowed (a smell can emerge through other files) but recorded.
+Commits the LLM cites that are not in the analyzed history (invented ones) are recorded as unknown_commits.
 Needs:   repos cloned by scripts/analyze.sh, Designite results in output/designite/, and ANTHROPIC_API_KEY in .env
 Usage:   python scripts/explain.py owner/repo [...]              explain the smells of the given repos
          python scripts/explain.py --dry-run owner/repo [...]    only write the first message of each session
-Output:  output/explanations/<owner>_<repo>/explanations.json   per smell: Designite's finding, its files and commits,
-                                                                the LLM's answer and the grounding check; per session:
+Output:  output/explanations/<owner>_<repo>/explanations.json   per smell: Designite's finding, its files,
+                                                                the LLM's answer and unknown_commits; per session:
                                                                 every step (text and tool calls), token usage, and
                                                                 what the context safeguards did (see explore)
          output/explanations/<owner>_<repo>/explanations.md     the same, readable, e.g. for developers to rate
@@ -55,16 +54,14 @@ USAGE = ["input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_
 EXPLANATION = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["smell_id", "emerged_in", "emerged_date", "how", "timeline", "why_problematic"],
+    "required": ["smell_id", "emerged_in", "how", "timeline"],
     "properties": {
         "smell_id": {"type": "integer"},
         "emerged_in": {"type": "string", "description": "short hash of the commit the smell last emerged in, or empty"},
-        "emerged_date": {"type": "string"},
         "how": {"type": "string"},
         "timeline": {"type": "array", "items": {
             "type": "object", "additionalProperties": False, "required": ["commit", "change"],
             "properties": {"commit": {"type": "string"}, "change": {"type": "string"}}}},
-        "why_problematic": {"type": "string"},
     },
 }
 
@@ -304,25 +301,15 @@ def context_note(context):
     return "".join(f", {n}" for n in notes)
 
 
-def changing_commits(repo_dir, commit, files):
-    """{full hash of each non-merge commit up to `commit` that changed `files`: the given files it changed}."""
-    log = git(repo_dir, "log", "--no-merges", "--name-only", "--format=@@%H", commit, "--", *sorted(files))
-    return {sha: set(changed) & files for sha, *changed in (b.strip().splitlines() for b in log.split("@@")[1:])}
-
-
-def grounding(answer, repo_dir, commit, smell_commits):
-    """Commits the LLM cites for a smell: those not in the analyzed history (unknown), and those in it that did not
-    change the smell's files (`smell_commits`, full hashes)."""
-    cited = {t["commit"] for t in answer["timeline"]} | ({answer["emerged_in"]} if answer["emerged_in"] else set())
-    resolved = {}
-    for c in cited:
+def unknown_commits(answer, repo_dir, commit):
+    """The commits the LLM cites for a smell that are not in the analyzed history."""
+    unknown = []
+    for cited in sorted({answer["emerged_in"], *(t["commit"] for t in answer["timeline"])} - {""}):
         try:
-            resolved[c] = revision(repo_dir, commit, c)
+            revision(repo_dir, commit, cited)
         except ValueError:
-            pass
-    return {"cited": len(cited), "unknown_commits": sorted(cited - resolved.keys()),
-            "other_commits": sorted(c for c, sha in resolved.items() if sha not in smell_commits),
-            "grounded": len(resolved) == len(cited)}
+            unknown.append(cited)
+    return unknown
 
 
 def markdown(repo, smells):
@@ -331,20 +318,16 @@ def markdown(repo, smells):
         d, a = s["designite"], s.get("answer")
         lines += [f"## {n}. {d['Smell']} in {d['Namespace']} ({d['Project']})", "",
                   f"**Designite:** {d['Description']}", "",
-                  f"**Classes:** {d['Participating classes']}", "",
-                  f"**Commits that changed its files:** {len(s['commits'])}", ""]
+                  f"**Classes:** {d['Participating classes']}", ""]
         if not a:
             lines += [f"_No explanation: {s['error']}_", ""]
             continue
-        lines += [f"**Emerged in:** {a['emerged_in'] or 'unknown'} {a['emerged_date']}", "",
+        lines += [f"**Emerged in:** {a['emerged_in'] or 'unknown'}", "",
                   f"**How:** {a['how']}", "", "**Timeline:**", ""]
         lines += [f"- `{t['commit']}`: {t['change']}" for t in a["timeline"]] or ["- none"]
-        lines += ["", f"**Why it is a problem:** {a['why_problematic']}", ""]
-        g = s["grounding"]
-        if g["unknown_commits"]:
-            lines += [f"_Cites commits that are not in the analyzed history: {', '.join(g['unknown_commits'])}_", ""]
-        if g["other_commits"]:
-            lines += [f"_Cites commits that did not change its files: {', '.join(g['other_commits'])}_", ""]
+        lines.append("")
+        if s["unknown_commits"]:
+            lines += [f"_Cites commits that are not in the analyzed history: {', '.join(s['unknown_commits'])}_", ""]
     return "\n".join(lines)
 
 
@@ -379,9 +362,6 @@ def main(selected, dry_run):
 
         all_smells, sessions = [], []
         for project, smells in groups.items():
-            changed = changing_commits(repo_dir, commit, set().union(*(s["files"] for s in smells)))
-            for s in smells:
-                s["commits"] = [sha[:10] for sha, files in changed.items() if files & set(s["files"])]
             all_smells += smells
             text = first_message(project, smells, commit)
             prompt_file = out / "prompts" / (re.sub(r"[^\w.-]", "_", project) + ".md")
@@ -402,15 +382,14 @@ def main(selected, dry_run):
             by_id = {a["smell_id"]: a for a in submitted["explanations"]}
             for i, s in enumerate(smells, 1):
                 if i in by_id:
-                    smell_commits = {sha for sha, files in changed.items() if files & set(s["files"])}
-                    s.update(answer=by_id[i], grounding=grounding(by_id[i], repo_dir, commit, smell_commits))
+                    s.update(answer=by_id[i], unknown_commits=unknown_commits(by_id[i], repo_dir, commit))
                 else:
                     s["error"] = "the LLM gave no explanation for this smell"
             sessions.append({"project": project, "prompt": prompt_file.relative_to(out).as_posix(),
                              "steps": steps, "usage": usage, "context": context})
             answered = [s for s in smells if "answer" in s]
             print(f"{label}: {len(answered)}/{len(smells)} explained, "
-                  f"{sum(s['grounding']['grounded'] for s in answered)} grounded, {len(steps)} steps, "
+                  f"{sum(bool(s['unknown_commits']) for s in answered)} citing unknown commits, {len(steps)} steps, "
                   f"{sum(len(st['calls']) for st in steps)} tool calls{context_note(context)}")
 
         if not dry_run:

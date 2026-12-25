@@ -7,7 +7,7 @@ visible reason. That makes it possible to check `scripts/explain.py` against an
 exact answer instead of only against Designite.
 
 The repo runs through the same pipeline as the other subject repos. The
-difference is `ground_truth.json`, which records when and why each smell
+difference is `ground_truth.json`, which records when and how each smell
 emerged. It lives here and not in the repo, because the LLM can read every file
 and commit there. Nothing in the repo hints at the smells.
 
@@ -24,7 +24,7 @@ python testbed/score.py                         # compare with ground_truth.json
 
 For RQ3, each smell in `ground_truth.json` has a `refactoring`: the refactoring
 types that remove it (from the catalog in `prompts/refactor_smell.md`) and the
-intended fix. `refactoring_score.csv` has one row per variant and smell with
+intended fix. `refactoring_score.csv` has one row per smell with
 `type_match` (`yes` if the LLM applied one of the expected types), refactor.py's
 `verdict`, and the LLM's and the intended refactoring to compare by hand. The
 bookstore has no test project, so `tests_pass` is `no_tests` there.
@@ -45,9 +45,9 @@ smell it writes one row with the expected commit, the commit the LLM names in
 The last two mean that Designite and the ground truth disagree, which the first
 run should rule out.
 
-Two more columns hold the explanations to compare by hand: `llm_explanation`
-(the LLM's *how* and *why it is a problem*) and `ground_truth_explanation` (the
-same from `ground_truth.json`).
+Two more columns hold the explanations of how the smell emerged, to compare by
+hand: `llm_explanation` (the LLM's *how* and timeline) and
+`ground_truth_explanation`.
 
 ## The story
 
