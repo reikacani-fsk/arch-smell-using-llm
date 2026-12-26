@@ -1,0 +1,1405 @@
+{
+  "repo": "rkacani/bookstore",
+  "commit": "9a6634f70ff10ff582d81f07717736af4041242c",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "smells": [
+    {
+      "designite": {
+        "Smell": "Dense Structure",
+        "Project": "<All projects included>",
+        "Namespace": "<All namespaces included>",
+        "Description": "The tool detected the smell because all the analyzed components exhibit excessive and dense dependencies among themselves. Average degree = 5'56  All the dependencies among components: from: Bookstore.Admin' to: Bookstore.Catalog' from: Bookstore.Admin' to: Bookstore.Customers' from: Bookstore.Admin' to: Bookstore.Billing' from: Bookstore.Admin' to: Bookstore.Notifications' from: Bookstore.Admin' to: Bookstore.Orders' from: Bookstore.Admin' to: Bookstore.Shipping' from: Bookstore.Billing' to: Bookstore.Orders' from: Bookstore.Customers' to: Bookstore.Notifications' from: Bookstore.Integration' to: Bookstore.Orders' from: Bookstore.Notifications' to: Bookstore.Catalog' from: Bookstore.Orders' to: Bookstore.Catalog' from: Bookstore.Orders' to: Bookstore.Customers' from: Bookstore.Orders' to: Bookstore.Billing' from: Bookstore.Orders' to: Bookstore.Notifications' from: Bookstore.Reporting' to: Bookstore.Admin' from: Bookstore.Reporting' to: Bookstore.Catalog' from: Bookstore.Reporting' to: Bookstore.Customers' from: Bookstore.Reporting' to: Bookstore.Notifications' from: Bookstore.Reporting' to: Bookstore.Orders' from: Bookstore.Reporting' to: Bookstore.Integration' from: Bookstore.Reporting' to: Bookstore.Billing' from: Bookstore.Reporting' to: Bookstore.Shipping' from: Bookstore.Shipping' to: Bookstore.Customers' from: Bookstore.Shipping' to: Bookstore.Orders' from: Bookstore.Shipping' to: Bookstore.Notifications.",
+        "Responsible classes": "Bookstore.Reporting.AdminReport' Bookstore.Reporting.CatalogReport' Bookstore.Reporting.CustomerReport' Bookstore.Reporting.EmailReport' Bookstore.Reporting.OrderReport' Bookstore.Reporting.PartnerReport' Bookstore.Reporting.RevenueReport' Bookstore.Reporting.ShipmentReport",
+        "Participating classes": "Bookstore.Admin.AddBookCommand; Bookstore.Admin.RemoveBookCommand; Bookstore.Admin.RenameBookCommand; Bookstore.Admin.ChangeAuthorCommand; Bookstore.Admin.ChangePriceCommand; Bookstore.Admin.ShowBookCommand; Bookstore.Admin.ListBooksCommand; Bookstore.Admin.CountBooksCommand; Bookstore.Admin.AddCustomerCommand; Bookstore.Admin.RemoveCustomerCommand; Bookstore.Admin.ChangeEmailCommand; Bookstore.Admin.ChangeAddressCommand; Bookstore.Admin.AddLoyaltyPointsCommand; Bookstore.Admin.ShowCustomerCommand; Bookstore.Admin.ListCustomersCommand; Bookstore.Admin.ListInvoicesCommand; Bookstore.Admin.ShowInvoiceCommand; Bookstore.Admin.CountInvoicesCommand; Bookstore.Admin.SendNewsletterCommand; Bookstore.Admin.PreviewNewsletterCommand; Bookstore.Admin.ShowOutboxCommand; Bookstore.Admin.ListOrdersCommand; Bookstore.Admin.ShowOrderCommand; Bookstore.Admin.CancelOrderCommand; Bookstore.Admin.ReopenOrderCommand; Bookstore.Admin.CountOrdersCommand; Bookstore.Admin.ShipOrderCommand; Bookstore.Admin.TrackShipmentCommand; Bookstore.Admin.ListShipmentsCommand; Bookstore.Admin.CountShipmentsCommand; Bookstore.Billing.PaymentService; Bookstore.Customers.CustomerService; Bookstore.Integration.PartnerApi; Bookstore.Notifications.RecommendationBlock; Bookstore.Orders.CartService; Bookstore.Orders.CheckoutService; Bookstore.Orders.OrderConfirmation; Bookstore.Orders.OrderService; Bookstore.Reporting.AdminReport; Bookstore.Reporting.CatalogReport; Bookstore.Reporting.CustomerReport; Bookstore.Reporting.EmailReport; Bookstore.Reporting.OrderReport; Bookstore.Reporting.PartnerReport; Bookstore.Reporting.RevenueReport; Bookstore.Reporting.ShipmentReport; Bookstore.Shipping.AddressLookup; Bookstore.Shipping.ShipmentService; Bookstore.Shipping.ShippingNotifier"
+      },
+      "files": [
+        "src/Bookstore/Admin/CatalogCommands.cs",
+        "src/Bookstore/Admin/CustomerCommands.cs",
+        "src/Bookstore/Admin/InvoiceCommands.cs",
+        "src/Bookstore/Admin/NewsletterCommands.cs",
+        "src/Bookstore/Admin/OrderCommands.cs",
+        "src/Bookstore/Admin/ShippingCommands.cs",
+        "src/Bookstore/Billing/PaymentService.cs",
+        "src/Bookstore/Customers/CustomerService.cs",
+        "src/Bookstore/Integration/PartnerApi.cs",
+        "src/Bookstore/Notifications/RecommendationBlock.cs",
+        "src/Bookstore/Orders/CartService.cs",
+        "src/Bookstore/Orders/CheckoutService.cs",
+        "src/Bookstore/Orders/OrderConfirmation.cs",
+        "src/Bookstore/Orders/OrderService.cs",
+        "src/Bookstore/Reporting/AdminReport.cs",
+        "src/Bookstore/Reporting/CatalogReport.cs",
+        "src/Bookstore/Reporting/CustomerReport.cs",
+        "src/Bookstore/Reporting/EmailReport.cs",
+        "src/Bookstore/Reporting/OrderReport.cs",
+        "src/Bookstore/Reporting/PartnerReport.cs",
+        "src/Bookstore/Reporting/RevenueReport.cs",
+        "src/Bookstore/Reporting/ShipmentReport.cs",
+        "src/Bookstore/Shipping/AddressLookup.cs",
+        "src/Bookstore/Shipping/ShipmentService.cs",
+        "src/Bookstore/Shipping/ShippingNotifier.cs"
+      ],
+      "answer": {
+        "smell_id": 1,
+        "emerged_in": "3c965910f7",
+        "how": "Commit 3c965910f7 (\"Add management dashboard\") added a new Bookstore.Reporting namespace with eight report classes. Each one uses a different namespace: Admin, Catalog, Customers, Notifications, Orders, Integration, Billing and Shipping. That made 9 components and 25 dependencies, an average degree of 2\u00b725/9 = 5.56. Its parent had 8 components and 17 dependencies (2\u00b717/8 = 4.25, below the threshold of 5), and the only later commit, 9a6634f70f, did not change any dependency.",
+        "timeline": [
+          {
+            "commit": "6c4dce7b6f",
+            "change": "Added order placement: OrderService uses Bookstore.Catalog (Orders\u2192Catalog)."
+          },
+          {
+            "commit": "eaa567433e",
+            "change": "Added invoices at checkout: CheckoutService uses Bookstore.Billing (Orders\u2192Billing)."
+          },
+          {
+            "commit": "c234c7eee4",
+            "change": "Added shipping: AddressLookup uses Customers and ShipmentService uses Orders (Shipping\u2192Customers, Shipping\u2192Orders)."
+          },
+          {
+            "commit": "a86bbbb882",
+            "change": "Listed order lines on invoices: InvoiceService started using Bookstore.Orders (first Billing\u2192Orders)."
+          },
+          {
+            "commit": "ca5b8bd971",
+            "change": "Added welcome, order and shipping emails: CustomerService, OrderConfirmation and ShippingNotifier use Notifications (Customers\u2192Notifications, Orders\u2192Notifications, Shipping\u2192Notifications)."
+          },
+          {
+            "commit": "4143cc872d",
+            "change": "Added the admin console with catalog and customer commands (Admin\u2192Catalog, Admin\u2192Customers)."
+          },
+          {
+            "commit": "e2f30f57f6",
+            "change": "Added the partner API: PartnerApi uses Orders (Integration\u2192Orders)."
+          },
+          {
+            "commit": "1839acf54d",
+            "change": "Quoting with the loyalty discount made OrderService use Customers (Orders\u2192Customers)."
+          },
+          {
+            "commit": "10a633cd5d",
+            "change": "RecommendationBlock in Notifications uses Catalog (Notifications\u2192Catalog), creating a path Orders\u2192Notifications\u2192Catalog."
+          },
+          {
+            "commit": "bfc2573685",
+            "change": "Added admin commands for orders and newsletters (Admin\u2192Orders, Admin\u2192Notifications)."
+          },
+          {
+            "commit": "45ae161a74",
+            "change": "Billing received order data as plain values, so InvoiceService no longer used Orders: the Billing\u2192Orders dependency was temporarily removed."
+          },
+          {
+            "commit": "ce7435fa0a",
+            "change": "Added admin commands for invoices and shipments (Admin\u2192Billing, Admin\u2192Shipping)."
+          },
+          {
+            "commit": "146ae038ea",
+            "change": "Added CartService, which uses Catalog and Customers. These are dependencies Orders already had, so this commit added new uses but no new edge."
+          },
+          {
+            "commit": "b117c1ad36",
+            "change": "Added PaymentService, which marks orders as paid and uses Bookstore.Orders. This brought Billing\u2192Orders back, giving 17 dependencies among 8 components (degree 4.25)."
+          },
+          {
+            "commit": "3c965910f7",
+            "change": "Added the Reporting namespace (AdminReport, CatalogReport, CustomerReport, EmailReport, OrderReport, PartnerReport, RevenueReport, ShipmentReport). Each class depends on a different component, which adds 8 dependencies and 1 component: 25/9, degree 5.56 > 5, and the smell emerges."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "God Component",
+        "Project": "Bookstore",
+        "Namespace": "Bookstore.Admin",
+        "Description": "The tool detected the smell in this component because the component contains high number of classes. Number of classes in the component are: 32",
+        "Responsible classes": "Bookstore.Admin.AdminCommand' Bookstore.Admin.PreviewNewsletterCommand' Bookstore.Admin.AddBookCommand",
+        "Participating classes": "Bookstore.Admin.AdminCommand; Bookstore.Admin.AdminConsole; Bookstore.Admin.AddBookCommand; Bookstore.Admin.RemoveBookCommand; Bookstore.Admin.RenameBookCommand; Bookstore.Admin.ChangeAuthorCommand; Bookstore.Admin.ChangePriceCommand; Bookstore.Admin.ShowBookCommand; Bookstore.Admin.ListBooksCommand; Bookstore.Admin.CountBooksCommand; Bookstore.Admin.AddCustomerCommand; Bookstore.Admin.RemoveCustomerCommand; Bookstore.Admin.ChangeEmailCommand; Bookstore.Admin.ChangeAddressCommand; Bookstore.Admin.AddLoyaltyPointsCommand; Bookstore.Admin.ShowCustomerCommand; Bookstore.Admin.ListCustomersCommand; Bookstore.Admin.ListInvoicesCommand; Bookstore.Admin.ShowInvoiceCommand; Bookstore.Admin.CountInvoicesCommand; Bookstore.Admin.SendNewsletterCommand; Bookstore.Admin.PreviewNewsletterCommand; Bookstore.Admin.ShowOutboxCommand; Bookstore.Admin.ListOrdersCommand; Bookstore.Admin.ShowOrderCommand; Bookstore.Admin.CancelOrderCommand; Bookstore.Admin.ReopenOrderCommand; Bookstore.Admin.CountOrdersCommand; Bookstore.Admin.ShipOrderCommand; Bookstore.Admin.TrackShipmentCommand; Bookstore.Admin.ListShipmentsCommand; Bookstore.Admin.CountShipmentsCommand"
+      },
+      "files": [
+        "src/Bookstore/Admin/AdminCommand.cs",
+        "src/Bookstore/Admin/AdminConsole.cs",
+        "src/Bookstore/Admin/CatalogCommands.cs",
+        "src/Bookstore/Admin/CustomerCommands.cs",
+        "src/Bookstore/Admin/InvoiceCommands.cs",
+        "src/Bookstore/Admin/NewsletterCommands.cs",
+        "src/Bookstore/Admin/OrderCommands.cs",
+        "src/Bookstore/Admin/ShippingCommands.cs"
+      ],
+      "answer": {
+        "smell_id": 1,
+        "emerged_in": "ce7435fa0a",
+        "how": "Commit ce7435fa0a added InvoiceCommands.cs (3 command classes) and ShippingCommands.cs (4 command classes) to Bookstore.Admin. That took the component from 25 to 32 types, over the 30-type threshold. Each new admin feature had been added as more AdminCommand subclasses in the same namespace.",
+        "timeline": [
+          {
+            "commit": "4143cc872d",
+            "change": "Created Bookstore.Admin with AdminCommand, AdminConsole, 8 catalog commands and 7 customer commands (17 types)."
+          },
+          {
+            "commit": "bfc2573685",
+            "change": "Added 5 order commands and 3 newsletter commands, bringing it to 25 types."
+          },
+          {
+            "commit": "ce7435fa0a",
+            "change": "Added 3 invoice commands and 4 shipping commands, bringing it to 32 types. The smell emerged here."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Cyclic Dependency",
+        "Project": "Bookstore",
+        "Namespace": "Bookstore.Billing",
+        "Description": "The tool detected the smell in this component because this component participates in a cyclic dependency. The participating components in the cycle are: Bookstore.Billing' Bookstore.Orders",
+        "Responsible classes": "Bookstore.Billing.PaymentService' Bookstore.Orders.CartService' Bookstore.Orders.CheckoutService' Bookstore.Orders.OrderConfirmation",
+        "Participating classes": "Bookstore.Billing.PaymentService; Bookstore.Orders.CartService; Bookstore.Orders.CheckoutService; Bookstore.Orders.OrderConfirmation"
+      },
+      "files": [
+        "src/Bookstore/Billing/PaymentService.cs",
+        "src/Bookstore/Orders/CartService.cs",
+        "src/Bookstore/Orders/CheckoutService.cs",
+        "src/Bookstore/Orders/OrderConfirmation.cs"
+      ],
+      "answer": {
+        "smell_id": 2,
+        "emerged_in": "b117c1ad36",
+        "how": "Commit b117c1ad36 added Billing.PaymentService, which uses OrderRepository, Order, OrderLine and OrderStatus to mark orders as paid. That brought back a Billing \u2192 Orders dependency while Orders.CheckoutService still depends on Billing.InvoiceService and Invoice, so the cycle returned. An earlier Billing \u2192 Orders link (through InvoiceService) had been removed in 45ae161a74. The other listed Orders classes, CartService and OrderConfirmation, do not reference Billing.",
+        "timeline": [
+          {
+            "commit": "eaa567433e",
+            "change": "Added Billing (Invoice, InvoiceRepository, InvoiceService) and Orders.CheckoutService, which calls InvoiceService.CreateFor: an Orders \u2192 Billing dependency."
+          },
+          {
+            "commit": "a86bbbb882",
+            "change": "InvoiceService.CreateFor was changed to take an Order and to read OrderStatus and OrderLine (`using Bookstore.Orders`). This was the first time the Billing \u2194 Orders cycle appeared."
+          },
+          {
+            "commit": "45ae161a74",
+            "change": "'Pass order data to billing as plain values': InvoiceService now takes orderId, amount and lines and no longer uses Orders, so the cycle was removed."
+          },
+          {
+            "commit": "b117c1ad36",
+            "change": "Added PaymentService in Billing, which depends on OrderRepository, Order, OrderLine and OrderStatus. The cycle came back."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Unstable Dependency",
+        "Project": "Bookstore",
+        "Namespace": "Bookstore.Customers",
+        "Description": "The tool detected the smell in this component because this component depends on other components that are less stable than itself. This component depends on following less stable component(s): Bookstore.Notifications",
+        "Responsible classes": "Bookstore.Customers.EmailSender",
+        "Participating classes": "Bookstore.Customers.EmailSender"
+      },
+      "files": [
+        "src/Bookstore/Notifications/EmailSender.cs"
+      ],
+      "answer": {
+        "smell_id": 3,
+        "emerged_in": "10a633cd5d",
+        "how": "Commit 10a633cd5d added Notifications.RecommendationBlock, which depends on Catalog's BookRepository and Book, and gave EmailSender a RecommendationBlock property. Until then Notifications had no outgoing dependencies (instability 0). Now it became less stable than Bookstore.Customers, whose CustomerService depends on EmailSender.",
+        "timeline": [
+          {
+            "commit": "ca5b8bd971",
+            "change": "Created Notifications (EmailSender, EmailTemplate) and made Customers.CustomerService depend on EmailSender to send welcome emails. Notifications still had no outgoing dependencies at this point."
+          },
+          {
+            "commit": "10a633cd5d",
+            "change": "Added RecommendationBlock (uses Catalog.BookRepository and Book) and wired it into EmailSender. Notifications gained an outgoing dependency and became less stable than Customers. The smell emerged here."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Ambiguous Interface",
+        "Project": "Bookstore",
+        "Namespace": "Bookstore.Integration",
+        "Description": "The tool detected the smell in this component because the component provides only a single' general entry-point via the following class: PartnerApi",
+        "Responsible classes": "Bookstore.Integration.PartnerApi",
+        "Participating classes": "Bookstore.Integration.PartnerApi"
+      },
+      "files": [
+        "src/Bookstore/Integration/PartnerApi.cs"
+      ],
+      "answer": {
+        "smell_id": 4,
+        "emerged_in": "a62b06d0cf",
+        "how": "Commit a62b06d0cf replaced PartnerApi's three public methods (ExportOrders, ImportOrder, CancelOrder) with a single public Handle(string command, object payload) and made the others private. The 5-type Integration component was left with exactly one public method. The commit message says this was done so commands can be added without changing the API partners call.",
+        "timeline": [
+          {
+            "commit": "e2f30f57f6",
+            "change": "Added Integration with 5 types (PartnerApi, PartnerError, PartnerOrder, PartnerOrderLine, PartnerResponse). PartnerApi had 3 public methods."
+          },
+          {
+            "commit": "a62b06d0cf",
+            "change": "Routed all partner calls through one public Handle method and made the other methods private. The smell emerged here."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Scattered Functionality",
+        "Project": "Bookstore",
+        "Namespace": "Bookstore.Orders",
+        "Description": "The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: Bookstore.Catalog' Bookstore.Customers",
+        "Responsible classes": "Bookstore.Catalog.PriceList' Bookstore.Customers.LoyaltyProgram",
+        "Participating classes": "Bookstore.Catalog.PriceList; Bookstore.Customers.LoyaltyProgram"
+      },
+      "files": [
+        "src/Bookstore/Catalog/PriceList.cs",
+        "src/Bookstore/Customers/LoyaltyProgram.cs"
+      ],
+      "answer": {
+        "smell_id": 5,
+        "emerged_in": "146ae038ea",
+        "how": "Commit 146ae038ea added CartService.PreviewTotal, which calls Catalog's PriceList.PriceOf and Customers' LoyaltyProgram.DiscountFor. OrderService.QuoteFor already called exactly that same pair, so a second Orders method now realized the same price-plus-discount concern across Catalog and Customers.",
+        "timeline": [
+          {
+            "commit": "dbccd6ee4a",
+            "change": "Added Catalog.PriceList (PriceOf) and Customers.LoyaltyProgram (DiscountFor)."
+          },
+          {
+            "commit": "1839acf54d",
+            "change": "Added OrderService.QuoteFor, which calls PriceList.PriceOf and LoyaltyProgram.DiscountFor. It was the first Orders method calling both components."
+          },
+          {
+            "commit": "146ae038ea",
+            "change": "Added CartService.PreviewTotal, which calls the same two methods. With a second such method, the smell emerged."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Unstable Dependency",
+        "Project": "Bookstore",
+        "Namespace": "Bookstore.Orders",
+        "Description": "The tool detected the smell in this component because this component depends on other components that are less stable than itself. This component depends on following less stable component(s): Bookstore.Billing",
+        "Responsible classes": "Bookstore.Orders.Invoice' Bookstore.Orders.InvoiceService",
+        "Participating classes": "Bookstore.Orders.Invoice; Bookstore.Orders.InvoiceService"
+      },
+      "files": [
+        "src/Bookstore/Billing/Invoice.cs",
+        "src/Bookstore/Billing/InvoiceService.cs"
+      ],
+      "answer": {
+        "smell_id": 6,
+        "emerged_in": "b117c1ad36",
+        "how": "Orders depends on Billing through CheckoutService, which uses InvoiceService and Invoice. Billing stays maximally stable as long as it has no outgoing dependencies. Commit b117c1ad36 added PaymentService, which depends on Orders' OrderRepository, Order, OrderLine and OrderStatus, so Billing gained outgoing dependencies and became less stable than Orders. Whether Billing's instability ends up above Orders' depends on how Designite counts dependencies. By package counts it does not, so I could not reproduce the exact comparison. What the history does show is that Billing had no outgoing dependencies before b117c1ad36.",
+        "timeline": [
+          {
+            "commit": "eaa567433e",
+            "change": "CheckoutService in Orders started using Billing's InvoiceService and Invoice: the Orders \u2192 Billing dependency."
+          },
+          {
+            "commit": "a86bbbb882",
+            "change": "InvoiceService started depending on Order, OrderStatus and OrderLine, so Billing became unstable (earlier episode)."
+          },
+          {
+            "commit": "45ae161a74",
+            "change": "InvoiceService stopped using Orders types. Billing again had no outgoing dependencies, and the episode ended."
+          },
+          {
+            "commit": "b117c1ad36",
+            "change": "Added PaymentService, which depends on Orders types, so Billing became less stable again. The smell came back here."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Feature Concentration",
+        "Project": "Bookstore",
+        "Namespace": "Bookstore.Shipping",
+        "Description": "The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [AddressLookup' ShipmentService' ShippingNotifier' Carrier' Shipment' GiftWrap]' [PickupPoint' PickupPointDirectory]' [ReturnDesk' ReturnRequest]. LCC (Lack of Component Cohesion) = 0'3",
+        "Responsible classes": "Bookstore.Shipping.PickupPoint' Bookstore.Shipping.PickupPointDirectory' Bookstore.Shipping.ReturnDesk' Bookstore.Shipping.ReturnRequest",
+        "Participating classes": "Bookstore.Shipping.AddressLookup; Bookstore.Shipping.Carrier; Bookstore.Shipping.GiftWrap; Bookstore.Shipping.PickupPoint; Bookstore.Shipping.PickupPointDirectory; Bookstore.Shipping.ReturnDesk; Bookstore.Shipping.ReturnRequest; Bookstore.Shipping.Shipment; Bookstore.Shipping.ShipmentService; Bookstore.Shipping.ShippingNotifier"
+      },
+      "files": [
+        "src/Bookstore/Shipping/AddressLookup.cs",
+        "src/Bookstore/Shipping/Carrier.cs",
+        "src/Bookstore/Shipping/GiftWrap.cs",
+        "src/Bookstore/Shipping/PickupPoint.cs",
+        "src/Bookstore/Shipping/PickupPointDirectory.cs",
+        "src/Bookstore/Shipping/ReturnDesk.cs",
+        "src/Bookstore/Shipping/ReturnRequest.cs",
+        "src/Bookstore/Shipping/Shipment.cs",
+        "src/Bookstore/Shipping/ShipmentService.cs",
+        "src/Bookstore/Shipping/ShippingNotifier.cs"
+      ],
+      "answer": {
+        "smell_id": 7,
+        "emerged_in": "daf6018e1e",
+        "how": "Commit daf6018e1e added PickupPoint/PickupPointDirectory and ReturnDesk/ReturnRequest to Shipping. Neither pair references the existing shipment classes. Shipping went from one connected group of 6 types to 3 groups of 10 types (LCC 0.3).",
+        "timeline": [
+          {
+            "commit": "c234c7eee4",
+            "change": "Created the Shipping component with its shipment classes (ShipmentService, Shipment, Carrier, AddressLookup)."
+          },
+          {
+            "commit": "ca5b8bd971",
+            "change": "Added ShippingNotifier, which ShipmentService uses."
+          },
+          {
+            "commit": "a9caeed6c6",
+            "change": "Added GiftWrap, which Shipment and ShipmentService reference: 6 types, still one group (LCC 0)."
+          },
+          {
+            "commit": "daf6018e1e",
+            "change": "Added the separate pickup-point pair and returns pair: 10 types in 3 groups, LCC 0.3. The smell emerged here."
+          }
+        ]
+      },
+      "unknown_commits": []
+    }
+  ],
+  "sessions": [
+    {
+      "project": "<All projects included>",
+      "prompt": "prompts/_All_projects_included_.md",
+      "steps": [
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": ""
+              },
+              "result_chars": 1310,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "list_files",
+              "input": {
+                "commit": "9a6634f70f",
+                "path": ""
+              },
+              "result_chars": 2233,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "3c965910f7",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 785,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "9a6634f70f",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 319,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "9a6634f70f",
+                "path": "src/Bookstore",
+                "start_line": 1
+              },
+              "result_chars": 2424,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "3c965910f7",
+                "pattern": "^using Bookstore",
+                "path": "src/Bookstore"
+              },
+              "result_chars": 1856,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "dbccd6ee4a",
+                "pattern": "^using Bookstore",
+                "path": "src/Bookstore"
+              },
+              "result_chars": 10,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "6c4dce7b6f",
+                "pattern": "^using Bookstore",
+                "path": "src/Bookstore"
+              },
+              "result_chars": 64,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "eaa567433e",
+                "pattern": "^using Bookstore",
+                "path": "src/Bookstore"
+              },
+              "result_chars": 131,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "c234c7eee4",
+                "pattern": "^using Bookstore",
+                "path": "src/Bookstore"
+              },
+              "result_chars": 268,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "ca5b8bd971",
+                "pattern": "^using Bookstore",
+                "path": "src/Bookstore"
+              },
+              "result_chars": 561,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "4143cc872d",
+                "pattern": "^using Bookstore",
+                "path": "src/Bookstore"
+              },
+              "result_chars": 696,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "a86bbbb882",
+                "pattern": "^using Bookstore",
+                "path": "src/Bookstore/Billing"
+              },
+              "result_chars": 66,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "e2f30f57f6",
+                "pattern": "^using Bookstore",
+                "path": "src/Bookstore"
+              },
+              "result_chars": 762,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "1839acf54d",
+                "pattern": "^using Bookstore",
+                "path": "src/Bookstore"
+              },
+              "result_chars": 828,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "10a633cd5d",
+                "pattern": "^using Bookstore",
+                "path": "src/Bookstore"
+              },
+              "result_chars": 906,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "bfc2573685",
+                "pattern": "^using Bookstore",
+                "path": "src/Bookstore"
+              },
+              "result_chars": 1044,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "45ae161a74",
+                "pattern": "^using Bookstore",
+                "path": "src/Bookstore"
+              },
+              "result_chars": 978,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "ce7435fa0a",
+                "pattern": "^using Bookstore",
+                "path": "src/Bookstore"
+              },
+              "result_chars": 1112,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "146ae038ea",
+                "pattern": "^using Bookstore",
+                "path": "src/Bookstore"
+              },
+              "result_chars": 1240,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "b117c1ad36",
+                "pattern": "^using Bookstore",
+                "path": "src/Bookstore"
+              },
+              "result_chars": 1306,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "3c965910f7",
+                "path": "src/Bookstore/Reporting/AdminReport.cs",
+                "start_line": 1
+              },
+              "result_chars": 457,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "3c965910f7",
+                "path": "src/Bookstore/Reporting/Dashboard.cs",
+                "start_line": 1
+              },
+              "result_chars": 1571,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d47057a8ff",
+                "pattern": "^using Bookstore",
+                "path": "src/Bookstore/Billing"
+              },
+              "result_chars": 10,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "submit_explanations"
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input_tokens": 24,
+        "output_tokens": 5125,
+        "cache_creation_input_tokens": 19937,
+        "cache_read_input_tokens": 112146
+      },
+      "context": {
+        "cleared_from_step": null,
+        "cleared_tool_uses": 0,
+        "cleared_input_tokens": 0,
+        "submit_requested_from_step": null
+      }
+    },
+    {
+      "project": "Bookstore",
+      "prompt": "prompts/Bookstore.md",
+      "steps": [
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": ""
+              },
+              "result_chars": 1310,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/Bookstore/Admin"
+              },
+              "result_chars": 211,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "ce7435fa0a",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 401,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "bfc2573685",
+                "pattern": "^\\s*(public|internal|sealed|abstract|static|\\s)*(class|interface|struct|enum|record) ",
+                "path": "src/Bookstore/Admin"
+              },
+              "result_chars": 2366,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/Bookstore/Billing"
+              },
+              "result_chars": 483,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/Bookstore/Orders"
+              },
+              "result_chars": 524,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "9a6634f70f",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 319,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "b117c1ad36",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 244,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "45ae161a74",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 354,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "45ae161a74",
+                "path": "src/Bookstore/Billing/InvoiceService.cs",
+                "start_line": 1
+              },
+              "result_chars": 1466,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "b117c1ad36",
+                "path": "src/Bookstore/Billing/PaymentService.cs",
+                "start_line": 1
+              },
+              "result_chars": 1172,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "9a6634f70f",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 319,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "45ae161a74",
+                "pattern": "Bookstore\\.Orders|Order",
+                "path": "src/Bookstore/Billing"
+              },
+              "result_chars": 375,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "9a6634f70f",
+                "pattern": "Billing|Invoice|PaymentService",
+                "path": "src/Bookstore/Orders"
+              },
+              "result_chars": 395,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "9a6634f70f",
+                "path": "src/Bookstore/Orders/CartService.cs",
+                "start_line": 1
+              },
+              "result_chars": 1216,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "9a6634f70f",
+                "path": "src/Bookstore/Orders/OrderConfirmation.cs",
+                "start_line": 1
+              },
+              "result_chars": 882,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "eaa567433e",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 439,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "eaa567433e",
+                "path": "src/Bookstore/Billing/InvoiceService.cs",
+                "start_line": 1
+              },
+              "result_chars": 732,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "eaa567433e",
+                "path": "src/Bookstore/Orders/CheckoutService.cs",
+                "start_line": 1
+              },
+              "result_chars": 963,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "Not yet a cycle there. Check the following commits.",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "d47057a8ff",
+                "path": "src/Bookstore/Billing",
+                "start_line": 1
+              },
+              "result_chars": 572,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "a86bbbb882",
+                "path": "src/Bookstore/Billing",
+                "start_line": 1
+              },
+              "result_chars": 1722,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "9a6634f70f",
+                "path": "src/Bookstore/Billing/PaymentService.cs",
+                "start_line": 1
+              },
+              "result_chars": 1236,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "list_files",
+              "input": {
+                "commit": "9a6634f70f",
+                "path": ""
+              },
+              "result_chars": 2233,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "9a6634f70f",
+                "pattern": "^using Bookstore",
+                "path": "src"
+              },
+              "result_chars": 1856,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "9a6634f70f",
+                "pattern": "Bookstore\\.[A-Z][a-z]+\\.",
+                "path": "src"
+              },
+              "result_chars": 10,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "9a6634f70f",
+                "pattern": "Invoice|PaymentService",
+                "path": "src/Bookstore"
+              },
+              "result_chars": 3115,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "9a6634f70f",
+                "path": "src/Bookstore",
+                "start_line": 1
+              },
+              "result_chars": 2424,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "9a6634f70f",
+                "path": "src/Bookstore/Orders/OrderService.cs",
+                "start_line": 1
+              },
+              "result_chars": 1761,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "9a6634f70f",
+                "path": "src/Bookstore/Orders/CheckoutService.cs",
+                "start_line": 1
+              },
+              "result_chars": 1102,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "9a6634f70f",
+                "path": "src/Bookstore/Admin/OrderCommands.cs",
+                "start_line": 1
+              },
+              "result_chars": 3644,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "9a6634f70f",
+                "pattern": "Order|Cart",
+                "path": "src/Bookstore/Integration"
+              },
+              "result_chars": 2684,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "9a6634f70f",
+                "pattern": "Order|Cart|Checkout",
+                "path": "src/Bookstore/Shipping"
+              },
+              "result_chars": 1275,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "9a6634f70f",
+                "pattern": "Order|Cart|Checkout|Invoice",
+                "path": "src/Bookstore/Reporting"
+              },
+              "result_chars": 1268,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "a86bbbb882",
+                "pattern": "^using Bookstore",
+                "path": "src"
+              },
+              "result_chars": 334,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "b117c1ad36",
+                "pattern": "^using Bookstore",
+                "path": "src"
+              },
+              "result_chars": 1306,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "10a633cd5d",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 321,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/Bookstore/Notifications"
+              },
+              "result_chars": 126,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/Bookstore/Customers"
+              },
+              "result_chars": 117,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "10a633cd5d",
+                "path": "src/Bookstore/Notifications",
+                "start_line": 1
+              },
+              "result_chars": 1659,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "ca5b8bd971",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 718,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/Bookstore/Integration"
+              },
+              "result_chars": 138,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "a62b06d0cf",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 350,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "a62b06d0cf",
+                "path": "src/Bookstore/Integration/PartnerApi.cs",
+                "start_line": 1
+              },
+              "result_chars": 3137,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "a62b06d0cf",
+                "pattern": "public ",
+                "path": "src/Bookstore/Integration"
+              },
+              "result_chars": 1617,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "e2f30f57f6",
+                "pattern": "public ",
+                "path": "src/Bookstore/Integration"
+              },
+              "result_chars": 1797,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "146ae038ea",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 340,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "1839acf54d",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 263,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/Bookstore/Catalog"
+              },
+              "result_chars": 55,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "1839acf54d",
+                "path": "src/Bookstore/Orders/OrderService.cs",
+                "start_line": 1
+              },
+              "result_chars": 1726,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "dbccd6ee4a",
+                "pattern": "public .*\\(",
+                "path": "src/Bookstore"
+              },
+              "result_chars": 1172,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/Bookstore/Shipping"
+              },
+              "result_chars": 205,
+              "error": false
+            },
+            {
+              "tool": "list_files",
+              "input": {
+                "commit": "a9caeed6c6",
+                "path": "src/Bookstore/Shipping"
+              },
+              "result_chars": 229,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "a9caeed6c6",
+                "path": "src/Bookstore/Shipping",
+                "start_line": 1
+              },
+              "result_chars": 1937,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "daf6018e1e",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 453,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "daf6018e1e",
+                "path": "src/Bookstore/Shipping/ReturnDesk.cs",
+                "start_line": 1
+              },
+              "result_chars": 675,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "daf6018e1e",
+                "path": "src/Bookstore/Shipping/PickupPointDirectory.cs",
+                "start_line": 1
+              },
+              "result_chars": 508,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "daf6018e1e",
+                "path": "src/Bookstore/Shipping/ReturnRequest.cs",
+                "start_line": 1
+              },
+              "result_chars": 290,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "submit_explanations"
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input_tokens": 62,
+        "output_tokens": 18260,
+        "cache_creation_input_tokens": 46540,
+        "cache_read_input_tokens": 717882
+      },
+      "context": {
+        "cleared_from_step": null,
+        "cleared_tool_uses": 0,
+        "cleared_input_tokens": 0,
+        "submit_requested_from_step": null
+      }
+    }
+  ]
+}
