@@ -36,7 +36,8 @@ OUT = ROOT / "output" / "explanations"
 SYSTEM = (ROOT / "prompts" / "explain_smell.md").read_text(encoding="utf-8")
 DEFINITIONS = (ROOT / "prompts" / "arch_smells.md").read_text(encoding="utf-8")
 ALL_PROJECTS = "<All projects included>"   # Designite's project for Dense Structure
-MAX_STEPS = 60              # model turns per session; a session that has not submitted by then fails
+MAX_STEPS = 200             # model turns per session; a session that has not submitted by then fails
+SUBMIT_STEPS = 10           # in the last steps of a session the model is asked to submit right away
 # Long sessions must stay within the context window (1,000,000 tokens), in three layers:
 MAX_RESULT_CHARS = 20_000   # 1. characters per tool result; longer results are cut off with a hint to narrow them
 CONTEXT_BETA = "context-management-2025-06-27"
@@ -118,10 +119,11 @@ def class_files(repo_dir, project_files):
 
 
 def smell_files(declared, d):
-    """The repo-relative paths of the .cs files declaring the participating classes of Designite row `d`."""
+    """The repo-relative paths of the .cs files declaring the participating classes of Designite row `d`. Classes that
+    are not in its project are looked up in all projects (Scattered Functionality lists classes of other projects)."""
     classes = [c.strip().split(".")[-1] for c in d["Participating classes"].split(";") if c.strip()]
     in_project = declared.get(d["Project"], {})
-    return sorted(set().union(*(in_project.get(c, set()) for c in classes)))
+    return sorted(set().union(*(in_project.get(c) or declared[ALL_PROJECTS].get(c, set()) for c in classes)))
 
 
 def revision(repo_dir, commit, rev):
@@ -241,7 +243,7 @@ def explore(client, text, system, tools, run, submit, nudge, max_steps=MAX_STEPS
     after each step, e.g. to show progress.
     Returns (the input of the `submit` call, the steps taken, the summed token usage, the context record: from which
     step the API cleared tool results and the most it cleared in one request, and from which step the model was asked
-    to submit because the context was nearly full; None/0 if that never happened)."""
+    to submit because the context or the steps were nearly used up; None/0 if that never happened)."""
     messages, steps, usage = [{"role": "user", "content": text}], [], Counter()
     context = {"cleared_from_step": None, "cleared_tool_uses": 0, "cleared_input_tokens": 0,
                "submit_requested_from_step": None}
@@ -253,12 +255,13 @@ def explore(client, text, system, tools, run, submit, nudge, max_steps=MAX_STEPS
             context["cleared_from_step"] = context["cleared_from_step"] or len(steps) + 1
             context["cleared_tool_uses"] = max(context["cleared_tool_uses"], edit.cleared_tool_uses)
             context["cleared_input_tokens"] = max(context["cleared_input_tokens"], edit.cleared_input_tokens)
-        full = sum(getattr(message.usage, k) or 0 for k in USAGE if k != "output_tokens") > SUBMIT_AT
+        ending = (len(steps) >= max_steps - SUBMIT_STEPS
+                  or sum(getattr(message.usage, k) or 0 for k in USAGE if k != "output_tokens") > SUBMIT_AT)
         messages.append({"role": "assistant", "content": message.content})
         step = {"text": "\n".join(b.text for b in message.content if b.type == "text"), "calls": []}
         steps.append(step)
         calls = [b for b in message.content if b.type == "tool_use"]
-        if full:
+        if ending:
             context["submit_requested_from_step"] = context["submit_requested_from_step"] or len(steps)
         if not calls:
             if message.stop_reason != "end_turn":
@@ -281,9 +284,9 @@ def explore(client, text, system, tools, run, submit, nudge, max_steps=MAX_STEPS
                           "narrow it down with a path or a more specific pattern)")
             step["calls"].append({"tool": call.name, "input": call.input, "result_chars": len(result), "error": error})
             results.append({"type": "tool_result", "tool_use_id": call.id, "content": result, "is_error": error})
-        if full:   # after the tool results, as the API requires
-            results.append({"type": "text", "text": f"The conversation is close to the context limit. Stop exploring "
-                                                    f"and call {submit} now with what you have found."})
+        if ending:   # after the tool results, as the API requires
+            results.append({"type": "text", "text": f"This session is close to its limit. Stop exploring and call "
+                                                    f"{submit} now with what you have found."})
         messages.append({"role": "user", "content": results})
         if on_step:
             on_step(len(steps), step)
@@ -296,7 +299,7 @@ def context_note(context):
     if context["cleared_from_step"]:
         notes.append(f"tool results cleared from step {context['cleared_from_step']}")
     if context["submit_requested_from_step"]:
-        notes.append(f"asked to submit at step {context['submit_requested_from_step']} (context nearly full)")
+        notes.append(f"asked to submit at step {context['submit_requested_from_step']} (close to the limit)")
     return "".join(f", {n}" for n in notes)
 
 

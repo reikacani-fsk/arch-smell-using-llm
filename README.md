@@ -238,7 +238,8 @@ project's smells. Designite reports Dense Structure for `<All projects
 included>`, so that smell gets its own session. For each session:
 
 1. Each smell's participating classes (from Designite) are matched by class
-   name to the `.cs` files of that project that declare them.
+   name to the `.cs` files that declare them, in the smell's project or, if
+   they are not there, in the other projects.
 2. The LLM gets Designite's smells (finding, participating classes and files)
    and the definitions of those smells from `prompts/arch_smells.md`, but no
    history. The system prompt is `prompts/explain_smell.md`.
@@ -247,7 +248,7 @@ included>`, so that smell gets its own session. For each session:
    analyzed commit in `data/subjects.csv` and its ancestors. A tool result is
    cut off after 20,000 characters; files and diffs come in pages of 500
    lines. A session ends when the LLM calls `submit_explanations`, and fails
-   after 60 steps.
+   after 200 steps; in the last 10 the LLM is asked to submit right away.
 
    Three layers keep a session within the 1M-token context window (constants
    at the top of `explain.py`; `refactor.py` uses the same loop):
@@ -265,7 +266,7 @@ included>`, so that smell gets its own session. For each session:
 4. For each smell the LLM answers with the commit the smell last emerged in
    (the oldest commit of the unbroken run back from the analyzed commit in which
    the smell is present: if it was removed and came back, the commit it came
-   back in, as `verify.py` checks), how it emerged (the change that caused it,
+   back in), how it emerged (the change that caused it,
    in one or two sentences) and a timeline of the commits that built it up.
 5. Cited commits that are not in the analyzed history (invented ones) are
    listed in `unknown_commits`. A smell the LLM did not answer is recorded as
@@ -294,19 +295,19 @@ python scripts/verify.py                  # all repos with explanations (on Wind
 python scripts/verify.py zo1223/OpaiTV    # only the given repos
 ```
 
-`verify.py` checks the commit in which the LLM says each smell last emerged:
-the oldest commit of the unbroken run, back from the analyzed commit, in which
-Designite finds the smell (an earlier appearance that was fixed does not count).
-For each smell it runs Designite on the analyzed commit and goes back through the
-commits that change C# code, down to the LLM's commit and then its parent. It
-stops at the first commit without the smell, so older commits are never analyzed.
-Example with commits c1 ... c8 (c8 analyzed):
+`verify.py` checks the commit in which the LLM says each smell emerged:
+Designite must find the smell at that commit and not at its parent. So it runs
+at most twice per smell:
 
-| LLM says | Designite finds the smell at | verdict     | analyzed           |
-|----------|------------------------------|-------------|--------------------|
-| c5       | c5 ... c8, not at c4         | `confirmed` | c8, c7, c6, c5, c4 |
-| c3       | c7, c8, not at c6            | `too_early` | c8, c7, c6         |
-| c6       | c3 ... c8                    | `too_late`  | c8, c7, c6, c5     |
+| At the LLM's commit | At its parent | verdict     |
+|---------------------|---------------|-------------|
+| found               | not found     | `confirmed` |
+| not found           | not checked   | `too_early` |
+| found               | found         | `too_late`  |
+
+If a smell was removed and came back, the commit of its earlier appearance is
+confirmed as well, although the LLM is asked for the last one. Only the testbed
+tells them apart (`first_emergence`).
 
 A smell counts as the same if smell, project and namespace match (for Cyclic
 Dependency and Scattered Functionality also the components Designite lists);
@@ -315,18 +316,16 @@ classes and descriptions are not compared, since they change as the code grows.
 Designite runs in a temporary git worktree, so `repos/` stays at the analyzed
 commit. Its results are cached per commit, in
 `output/verification/<owner>_<repo>/designite/<commit>/`, and shared by all
-smells. Commits Designite fails on are skipped, except the LLM's commit and its
-parent. The result is `output/verification/<owner>_<repo>/verification.csv`, one
+smells. The result is `output/verification/<owner>_<repo>/verification.csv`, one
 row per smell:
 
-| column           | meaning                                                                                                   |
-|------------------|-----------------------------------------------------------------------------------------------------------|
+| column           | meaning                                                                      |
+|------------------|------------------------------------------------------------------------------|
 | `description`    | Designite's description at the analyzed commit (for Cyclic Dependency and Scattered Functionality its components tell apart the smells of one namespace) |
-| `llm_commit`     | commit the LLM says the smell emerged in                                                                  |
-| `present_at`     | smell found at `llm_commit`: `yes`, `no`, or empty if not analyzed (the walk stopped at a later commit)   |
-| `present_before` | smell found at its parent: `yes`, `no`, `no parent`, or empty if not analyzed                             |
-| `verdict`        | `confirmed`, `too_early`, `too_late`, `not_reproduced` (Designite does not find the smell at the analyzed commit in this run), `unverifiable` (Designite failed on `llm_commit` or its parent) or `no_commit` (no answer, or a commit outside the analyzed history) |
-| `actual_commit`  | commit the smell last emerged in, if known: `llm_commit` when `confirmed`, the oldest commit of the unbroken run when `too_early`; empty otherwise |
+| `llm_commit`     | commit the LLM says the smell emerged in                                     |
+| `present_at`     | smell found at `llm_commit`: `yes`, `no`, or empty if not checked            |
+| `present_before` | smell found at its parent: `yes`, `no`, `no parent`, or empty if not checked |
+| `verdict`        | as above, or `unverifiable` (Designite failed on one of the two) or `no_commit` (no answer, or a commit outside the analyzed history) |
 
 `python scripts/plot.py` then also draws `output/verification/verdicts.png`: per
 smell type one bar, split into `confirmed`, `too_early`, `too_late` and all
