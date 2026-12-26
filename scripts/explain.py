@@ -4,13 +4,11 @@ the files declaring them) and the smell definitions from prompts/arch_smells.md,
 history itself with read-only tools (git_log, git_show, read_file, list_files, grep), limited to the analyzed commit
 and its ancestors, and ends by calling submit_explanations. prompts/explain_smell.md is the system prompt.
 Designite reports Dense Structure for "<All projects included>", so it gets its own session.
-Every commit the LLM cites for a smell is checked: grounded = it exists in the analyzed history; citing commits that
-did not change the smell's files is allowed (a smell can emerge through other files) but recorded.
+Commits the LLM cites that are not in the analyzed history (invented ones) are recorded as unknown_commits.
 Needs:   repos cloned by scripts/analyze.sh, Designite results in output/designite/, and ANTHROPIC_API_KEY in .env
-Usage:   python scripts/explain.py owner/repo [...]              explain the smells of the given repos
-         python scripts/explain.py --dry-run owner/repo [...]    only write the first message of each session
-Output:  output/explanations/<owner>_<repo>/explanations.json   per smell: Designite's finding, its files and commits,
-                                                                the LLM's answer and the grounding check; per session:
+Usage:   python scripts/explain.py owner/repo [...]    explain the smells of the given repos
+Output:  output/explanations/<owner>_<repo>/explanations.json   per smell: Designite's finding, its files,
+                                                                the LLM's answer and unknown_commits; per session:
                                                                 every step (text and tool calls), token usage, and
                                                                 what the context safeguards did (see explore)
          output/explanations/<owner>_<repo>/explanations.md     the same, readable, e.g. for developers to rate
@@ -38,7 +36,8 @@ OUT = ROOT / "output" / "explanations"
 SYSTEM = (ROOT / "prompts" / "explain_smell.md").read_text(encoding="utf-8")
 DEFINITIONS = (ROOT / "prompts" / "arch_smells.md").read_text(encoding="utf-8")
 ALL_PROJECTS = "<All projects included>"   # Designite's project for Dense Structure
-MAX_STEPS = 60              # model turns per session; a session that has not submitted by then fails
+MAX_STEPS = 200             # model turns per session; a session that has not submitted by then fails
+SUBMIT_STEPS = 10           # in the last steps of a session the model is asked to submit right away
 # Long sessions must stay within the context window (1,000,000 tokens), in three layers:
 MAX_RESULT_CHARS = 20_000   # 1. characters per tool result; longer results are cut off with a hint to narrow them
 CONTEXT_BETA = "context-management-2025-06-27"
@@ -55,16 +54,14 @@ USAGE = ["input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_
 EXPLANATION = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["smell_id", "emerged_in", "emerged_date", "how", "timeline", "why_problematic"],
+    "required": ["smell_id", "emerged_in", "how", "timeline"],
     "properties": {
         "smell_id": {"type": "integer"},
         "emerged_in": {"type": "string", "description": "short hash of the commit the smell last emerged in, or empty"},
-        "emerged_date": {"type": "string"},
         "how": {"type": "string"},
         "timeline": {"type": "array", "items": {
             "type": "object", "additionalProperties": False, "required": ["commit", "change"],
             "properties": {"commit": {"type": "string"}, "change": {"type": "string"}}}},
-        "why_problematic": {"type": "string"},
     },
 }
 
@@ -122,10 +119,11 @@ def class_files(repo_dir, project_files):
 
 
 def smell_files(declared, d):
-    """The repo-relative paths of the .cs files declaring the participating classes of Designite row `d`."""
+    """The repo-relative paths of the .cs files declaring the participating classes of Designite row `d`. Classes that
+    are not in its project are looked up in all projects (Scattered Functionality lists classes of other projects)."""
     classes = [c.strip().split(".")[-1] for c in d["Participating classes"].split(";") if c.strip()]
     in_project = declared.get(d["Project"], {})
-    return sorted(set().union(*(in_project.get(c, set()) for c in classes)))
+    return sorted(set().union(*(in_project.get(c) or declared[ALL_PROJECTS].get(c, set()) for c in classes)))
 
 
 def revision(repo_dir, commit, rev):
@@ -245,7 +243,7 @@ def explore(client, text, system, tools, run, submit, nudge, max_steps=MAX_STEPS
     after each step, e.g. to show progress.
     Returns (the input of the `submit` call, the steps taken, the summed token usage, the context record: from which
     step the API cleared tool results and the most it cleared in one request, and from which step the model was asked
-    to submit because the context was nearly full; None/0 if that never happened)."""
+    to submit because the context or the steps were nearly used up; None/0 if that never happened)."""
     messages, steps, usage = [{"role": "user", "content": text}], [], Counter()
     context = {"cleared_from_step": None, "cleared_tool_uses": 0, "cleared_input_tokens": 0,
                "submit_requested_from_step": None}
@@ -257,12 +255,13 @@ def explore(client, text, system, tools, run, submit, nudge, max_steps=MAX_STEPS
             context["cleared_from_step"] = context["cleared_from_step"] or len(steps) + 1
             context["cleared_tool_uses"] = max(context["cleared_tool_uses"], edit.cleared_tool_uses)
             context["cleared_input_tokens"] = max(context["cleared_input_tokens"], edit.cleared_input_tokens)
-        full = sum(getattr(message.usage, k) or 0 for k in USAGE if k != "output_tokens") > SUBMIT_AT
+        ending = (len(steps) >= max_steps - SUBMIT_STEPS
+                  or sum(getattr(message.usage, k) or 0 for k in USAGE if k != "output_tokens") > SUBMIT_AT)
         messages.append({"role": "assistant", "content": message.content})
         step = {"text": "\n".join(b.text for b in message.content if b.type == "text"), "calls": []}
         steps.append(step)
         calls = [b for b in message.content if b.type == "tool_use"]
-        if full:
+        if ending:
             context["submit_requested_from_step"] = context["submit_requested_from_step"] or len(steps)
         if not calls:
             if message.stop_reason != "end_turn":
@@ -285,9 +284,9 @@ def explore(client, text, system, tools, run, submit, nudge, max_steps=MAX_STEPS
                           "narrow it down with a path or a more specific pattern)")
             step["calls"].append({"tool": call.name, "input": call.input, "result_chars": len(result), "error": error})
             results.append({"type": "tool_result", "tool_use_id": call.id, "content": result, "is_error": error})
-        if full:   # after the tool results, as the API requires
-            results.append({"type": "text", "text": f"The conversation is close to the context limit. Stop exploring "
-                                                    f"and call {submit} now with what you have found."})
+        if ending:   # after the tool results, as the API requires
+            results.append({"type": "text", "text": f"This session is close to its limit. Stop exploring and call "
+                                                    f"{submit} now with what you have found."})
         messages.append({"role": "user", "content": results})
         if on_step:
             on_step(len(steps), step)
@@ -300,29 +299,19 @@ def context_note(context):
     if context["cleared_from_step"]:
         notes.append(f"tool results cleared from step {context['cleared_from_step']}")
     if context["submit_requested_from_step"]:
-        notes.append(f"asked to submit at step {context['submit_requested_from_step']} (context nearly full)")
+        notes.append(f"asked to submit at step {context['submit_requested_from_step']} (close to the limit)")
     return "".join(f", {n}" for n in notes)
 
 
-def changing_commits(repo_dir, commit, files):
-    """{full hash of each non-merge commit up to `commit` that changed `files`: the given files it changed}."""
-    log = git(repo_dir, "log", "--no-merges", "--name-only", "--format=@@%H", commit, "--", *sorted(files))
-    return {sha: set(changed) & files for sha, *changed in (b.strip().splitlines() for b in log.split("@@")[1:])}
-
-
-def grounding(answer, repo_dir, commit, smell_commits):
-    """Commits the LLM cites for a smell: those not in the analyzed history (unknown), and those in it that did not
-    change the smell's files (`smell_commits`, full hashes)."""
-    cited = {t["commit"] for t in answer["timeline"]} | ({answer["emerged_in"]} if answer["emerged_in"] else set())
-    resolved = {}
-    for c in cited:
+def unknown_commits(answer, repo_dir, commit):
+    """The commits the LLM cites for a smell that are not in the analyzed history."""
+    unknown = []
+    for cited in sorted({answer["emerged_in"], *(t["commit"] for t in answer["timeline"])} - {""}):
         try:
-            resolved[c] = revision(repo_dir, commit, c)
+            revision(repo_dir, commit, cited)
         except ValueError:
-            pass
-    return {"cited": len(cited), "unknown_commits": sorted(cited - resolved.keys()),
-            "other_commits": sorted(c for c, sha in resolved.items() if sha not in smell_commits),
-            "grounded": len(resolved) == len(cited)}
+            unknown.append(cited)
+    return unknown
 
 
 def markdown(repo, smells):
@@ -331,27 +320,23 @@ def markdown(repo, smells):
         d, a = s["designite"], s.get("answer")
         lines += [f"## {n}. {d['Smell']} in {d['Namespace']} ({d['Project']})", "",
                   f"**Designite:** {d['Description']}", "",
-                  f"**Classes:** {d['Participating classes']}", "",
-                  f"**Commits that changed its files:** {len(s['commits'])}", ""]
+                  f"**Classes:** {d['Participating classes']}", ""]
         if not a:
             lines += [f"_No explanation: {s['error']}_", ""]
             continue
-        lines += [f"**Emerged in:** {a['emerged_in'] or 'unknown'} {a['emerged_date']}", "",
+        lines += [f"**Emerged in:** {a['emerged_in'] or 'unknown'}", "",
                   f"**How:** {a['how']}", "", "**Timeline:**", ""]
         lines += [f"- `{t['commit']}`: {t['change']}" for t in a["timeline"]] or ["- none"]
-        lines += ["", f"**Why it is a problem:** {a['why_problematic']}", ""]
-        g = s["grounding"]
-        if g["unknown_commits"]:
-            lines += [f"_Cites commits that are not in the analyzed history: {', '.join(g['unknown_commits'])}_", ""]
-        if g["other_commits"]:
-            lines += [f"_Cites commits that did not change its files: {', '.join(g['other_commits'])}_", ""]
+        lines.append("")
+        if s["unknown_commits"]:
+            lines += [f"_Cites commits that are not in the analyzed history: {', '.join(s['unknown_commits'])}_", ""]
     return "\n".join(lines)
 
 
-def main(selected, dry_run):
+def main(selected):
     with open(ROOT / "data" / "subjects.csv", newline="") as f:
         subjects = {s["repo"]: s for s in csv.DictReader(f)}
-    client = None if dry_run else anthropic.Anthropic()
+    client = anthropic.Anthropic()
 
     for repo in selected:
         print(repo)
@@ -379,17 +364,11 @@ def main(selected, dry_run):
 
         all_smells, sessions = [], []
         for project, smells in groups.items():
-            changed = changing_commits(repo_dir, commit, set().union(*(s["files"] for s in smells)))
-            for s in smells:
-                s["commits"] = [sha[:10] for sha, files in changed.items() if files & set(s["files"])]
             all_smells += smells
             text = first_message(project, smells, commit)
             prompt_file = out / "prompts" / (re.sub(r"[^\w.-]", "_", project) + ".md")
             prompt_file.write_text(text + "\n", encoding="utf-8")
             label = f"    {project}: {len(smells)} smells"
-            if dry_run:
-                print(label)
-                continue
             try:
                 submitted, steps, usage, context = explore(
                     client, text, SYSTEM, TOOLS, lambda tool_name, args: run_tool(repo_dir, commit, tool_name, args),
@@ -402,28 +381,24 @@ def main(selected, dry_run):
             by_id = {a["smell_id"]: a for a in submitted["explanations"]}
             for i, s in enumerate(smells, 1):
                 if i in by_id:
-                    smell_commits = {sha for sha, files in changed.items() if files & set(s["files"])}
-                    s.update(answer=by_id[i], grounding=grounding(by_id[i], repo_dir, commit, smell_commits))
+                    s.update(answer=by_id[i], unknown_commits=unknown_commits(by_id[i], repo_dir, commit))
                 else:
                     s["error"] = "the LLM gave no explanation for this smell"
             sessions.append({"project": project, "prompt": prompt_file.relative_to(out).as_posix(),
                              "steps": steps, "usage": usage, "context": context})
             answered = [s for s in smells if "answer" in s]
             print(f"{label}: {len(answered)}/{len(smells)} explained, "
-                  f"{sum(s['grounding']['grounded'] for s in answered)} grounded, {len(steps)} steps, "
+                  f"{sum(bool(s['unknown_commits']) for s in answered)} citing unknown commits, {len(steps)} steps, "
                   f"{sum(len(st['calls']) for st in steps)} tool calls{context_note(context)}")
 
-        if not dry_run:
-            (out / "explanations.json").write_text(json.dumps(
-                {"repo": repo, "commit": subject["commit"], "model": MODEL, "effort": EFFORT,
-                 "smells": all_smells, "sessions": sessions}, indent=2), encoding="utf-8")
-            (out / "explanations.md").write_text(markdown(repo, all_smells), encoding="utf-8")
+        (out / "explanations.json").write_text(json.dumps(
+            {"repo": repo, "commit": subject["commit"], "model": MODEL, "effort": EFFORT,
+             "smells": all_smells, "sessions": sessions}, indent=2), encoding="utf-8")
+        (out / "explanations.md").write_text(markdown(repo, all_smells), encoding="utf-8")
         print(f"    -> {out.relative_to(ROOT).as_posix()}/")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("repos", nargs="+", help="owner/repo as in data/subjects.csv")
-    parser.add_argument("--dry-run", action="store_true", help="only write the first message of each session")
-    args = parser.parse_args()
-    main(args.repos, args.dry_run)
+    main(parser.parse_args().repos)

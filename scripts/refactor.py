@@ -1,13 +1,13 @@
 """Asks an LLM agent to refactor all architectural smells Designite found in a repo, and checks the result (RQ3).
 One agent session per repo, for all its smells at once, in a git worktree at the analyzed commit. The agent gets every
 smell (Designite's finding, participating classes and the files declaring them), the smells' definitions
-(prompts/arch_smells.md, without the reporting rules), Designite's namespace dependency graph at the analyzed commit
-(Designite_*_NamespaceMetrics.csv of scripts/analyze.sh: per namespace Ca, Ce and I in types, per dependency the types
-behind it), and with --with-explanation also how each smell emerged (RQ2, scripts/explain.py). It reads and edits the
-code with list_files, read_file, grep, edit_file, write_file and delete_file, can call build and, if the solution has
-test projects, run_tests, and ends with submit_refactoring: a summary, and per smell the refactorings applied, the steps
-and a rationale. prompts/refactor_smell.md is the system prompt; it also says what Designite counts as a component, a
-dependency and a class, and how it detects each smell. Designite is not available to the agent.
+(prompts/arch_smells.md, without the reporting rules), and Designite's namespace dependency graph at the analyzed
+commit (Designite_*_NamespaceMetrics.csv of scripts/analyze.sh: per namespace Ca, Ce and I in types, per dependency the
+types behind it). It reads and edits the code with list_files, read_file, grep, edit_file, write_file and delete_file,
+can call build and, if the solution has test projects, run_tests, and ends with submit_refactoring: a summary, and per
+smell the refactorings applied, the steps and a rationale. prompts/refactor_smell.md is the system prompt; it also says
+what Designite counts as a component, a dependency and a class, and how it detects each smell. Designite is not
+available to the agent.
 Its changes are committed in the worktree and checked once:
   1. builds          dotnet build of the solution succeeds
   2. tests_pass      dotnet test succeeds; no_tests if the solution has no test project, failing_before if the tests
@@ -20,11 +20,9 @@ Its changes are committed in the worktree and checked once:
   4. new smells      smells Designite finds after the refactoring but not at the analyzed commit, and that are not an
                      old smell found again: one row each
 Needs:   Windows (Designite), the .NET SDK, tools/designite/DesigniteConsole.dll, repos cloned and Designite results from
-         scripts/analyze.sh, ANTHROPIC_API_KEY in .env, and for --with-explanation the results of scripts/explain.py
-Usage:   python scripts/refactor.py owner/repo [...]                      refactor the smells of the given repos
-         python scripts/refactor.py --with-explanation owner/repo [...]   the same, with how each smell emerged
-         python scripts/refactor.py --dry-run owner/repo [...]            only write the first message of the session
-Output:  output/refactoring/<variant>/<owner>_<repo>/, variant: code, or explanation with --with-explanation
+         scripts/analyze.sh, and ANTHROPIC_API_KEY in .env
+Usage:   python scripts/refactor.py owner/repo [...]    refactor the smells of the given repos
+Output:  output/refactoring/<owner>_<repo>/
            refactoring.csv      one row per smell and per new smell, see COLUMNS
            refactorings.json    the LLM's summary; per smell Designite's finding, the LLM's answer and the checks; the
                                 new smells; every step of the session (text and tool calls), token usage, and
@@ -50,7 +48,6 @@ from llm_analyze import EFFORT, MODEL, ROOT, projects
 from verify import DESIGNITE_DIR, key, remove_worktree, smells_at, solution
 
 OUT = ROOT / "output" / "refactoring"
-EXPLANATIONS = ROOT / "output" / "explanations"
 SYSTEM = (ROOT / "prompts" / "refactor_smell.md").read_text(encoding="utf-8")
 MAX_STEPS = 200             # model turns per session; a session that has not submitted by then fails
 DOTNET_TIMEOUT = 20 * 60    # seconds per dotnet build or test
@@ -267,17 +264,15 @@ def dependency_graph(name):
 def first_message(smells, sln, tests, graph=""):
     parts = ["<smells>"]
     for s in smells:
-        d, how = s["designite"], s.get("explanation")
+        d = s["designite"]
         parts += [f'<smell id="{s["id"]}">',
                   f"Smell: {d['Smell']}",
                   f"Project: {d['Project']}",
                   f"Component: {d['Namespace']}",
                   f"Designite's finding: {d['Description']}",
                   f"Participating classes: {d['Participating classes']}",
-                  "Files: " + ", ".join(s["files"])]
-        if how:
-            parts.append(f"How it emerged: {how['how']}\nWhy it is a problem: {how['why_problematic']}")
-        parts.append("</smell>")
+                  "Files: " + ", ".join(s["files"]),
+                  "</smell>"]
     parts.append("</smells>")
     parts.append("<definitions>")
     for name in dict.fromkeys(s["designite"]["Smell"] for s in smells):
@@ -413,8 +408,8 @@ def refactor(client, smells, text, worktree, commit, sln, tests, before, cache, 
                   "steps": steps, "usage": usage, "context": context}
 
 
-def markdown(repo, variant, smells, session):
-    lines = [f"# Refactoring of the architectural smells of {repo} ({variant})", ""]
+def markdown(repo, smells, session):
+    lines = [f"# Refactoring of the architectural smells of {repo}", ""]
     if "summary" not in session:
         return "\n".join(lines + [f"_No refactoring: {session.get('error')}_", ""])
     lines += [f"**Summary:** {session['summary']}", "",
@@ -442,13 +437,12 @@ def markdown(repo, variant, smells, session):
 
 # --- main --------------------------------------------------------------------------------------------------------
 
-def main(selected, with_explanation, dry_run):
-    if not dry_run and not (DESIGNITE_DIR / "DesigniteConsole.dll").is_file():
+def main(selected):
+    if not (DESIGNITE_DIR / "DesigniteConsole.dll").is_file():
         raise SystemExit("Missing tools/designite/DesigniteConsole.dll - put Designite there.")
     with open(ROOT / "data" / "subjects.csv", newline="") as f:
         subjects = {s["repo"]: s for s in csv.DictReader(f)}
-    variant = "explanation" if with_explanation else "code"
-    client = None if dry_run else anthropic.Anthropic()
+    client = anthropic.Anthropic()
 
     for repo in selected:
         print(repo)
@@ -460,21 +454,13 @@ def main(selected, with_explanation, dry_run):
         if not repo_dir.is_dir() or not (ROOT / "output" / "designite" / name).is_dir():
             print("    not in repos/ or no Designite results - run scripts/analyze.sh first, skipped")
             continue
-        explained = {}
-        if with_explanation:
-            file = EXPLANATIONS / name / "explanations.json"
-            if not file.is_file():
-                print("    no explanations - run scripts/explain.py first, skipped")
-                continue
-            explained = {key(s["designite"]): s["answer"]
-                         for s in json.loads(file.read_text(encoding="utf-8"))["smells"] if s.get("answer")}
         repo_sln = solution(repo_dir)
         if not repo_sln or not repo_sln.is_file():
             print("    no .sln (or none could be generated from the .slnx), skipped")
             continue
         commit = git(repo_dir, "rev-parse", subject["commit"]).strip()
         sln_path = repo_sln.relative_to(repo_dir)
-        out = OUT / variant / name
+        out = OUT / name
         out.mkdir(parents=True, exist_ok=True)
         (out / "refactoring.patch").unlink(missing_ok=True)
 
@@ -486,19 +472,11 @@ def main(selected, with_explanation, dry_run):
             if not files:
                 print(f"    {d['Smell']} in {d['Namespace']}: no files found for its classes, skipped")
                 continue
-            if with_explanation and key(d) not in explained:
-                print(f"    {d['Smell']} in {d['Namespace']}: no explanation, given without it")
-            smells.append({"id": len(smells) + 1, "designite": d, "files": files, "explanation": explained.get(key(d)),
-                           "reproduced": True})
+            smells.append({"id": len(smells) + 1, "designite": d, "files": files, "reproduced": True})
         tests = has_tests(repo_sln)
         graph = dependency_graph(name)
         if not graph:
             print("    no Designite namespace metrics, given without the dependency graph")
-        if dry_run:
-            (out / "prompt.md").write_text(first_message(smells, sln_path.as_posix(), tests, graph) + "\n",
-                                           encoding="utf-8")
-            print(f"    {len(smells)} smells -> {(out / 'prompt.md').relative_to(ROOT).as_posix()}")
-            continue
 
         worktree = ROOT / "repos" / f"{name}.refactor"
         shutil.rmtree(worktree, ignore_errors=True)
@@ -529,10 +507,10 @@ def main(selected, with_explanation, dry_run):
             w.writeheader()
             w.writerows(rows)
         (out / "refactorings.json").write_text(json.dumps(
-            {"repo": repo, "commit": subject["commit"], "variant": variant, "model": MODEL, "effort": EFFORT,
+            {"repo": repo, "commit": subject["commit"], "model": MODEL, "effort": EFFORT,
              "tests_at_analyzed_commit": {None: "no_tests", True: "pass", False: "fail"}[tests],
              "smells": smells, "session": session}, indent=2), encoding="utf-8")
-        (out / "refactorings.md").write_text(markdown(repo, variant, smells, session), encoding="utf-8")
+        (out / "refactorings.md").write_text(markdown(repo, smells, session), encoding="utf-8")
         for r in rows:
             print(f"    {r['id'] or '-'}. {r['smell']} in {r['namespace']}: {r['verdict']}")
         fixed = sum(r["verdict"] == "fixed" for r in rows)
@@ -545,8 +523,4 @@ def main(selected, with_explanation, dry_run):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("repos", nargs="+", help="owner/repo as in data/subjects.csv")
-    parser.add_argument("--with-explanation", action="store_true",
-                        help="also give the LLM how each smell emerged (output/explanations/, scripts/explain.py)")
-    parser.add_argument("--dry-run", action="store_true", help="only write the first message of the session")
-    args = parser.parse_args()
-    main(args.repos, args.with_explanation, args.dry_run)
+    main(parser.parse_args().repos)
