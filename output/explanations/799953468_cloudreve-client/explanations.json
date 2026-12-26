@@ -1,0 +1,1399 @@
+{
+  "repo": "799953468/cloudreve-client",
+  "commit": "a9b3191aff4d5c381c0acd1305bc16b8563c93d9",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "smells": [
+    {
+      "designite": {
+        "Smell": "God Component",
+        "Project": "Cloudreve.Desktop",
+        "Namespace": "Cloudreve.Desktop",
+        "Description": "The tool detected the smell in this component because the component contains high number of classes. Number of classes in the component are: 46",
+        "Responsible classes": "Cloudreve.Desktop.Step' Cloudreve.Desktop.DirectoryCheckFailure' Cloudreve.Desktop.ConflictChoice' Cloudreve.Desktop.PairScanAttempt' Cloudreve.Desktop.LoginItemStatus' Cloudreve.Desktop.RemoteVersionFailure' Cloudreve.Desktop.ScanPhase' Cloudreve.Desktop.SharedState' Cloudreve.Desktop.SyncAction' Cloudreve.Desktop.UiLanguage' Cloudreve.Desktop.Program' Cloudreve.Desktop.SyncDecision' Cloudreve.Desktop.TrExtension' Cloudreve.Desktop.AdaptiveWorkQueue' Cloudreve.Desktop.BrandMark' Cloudreve.Desktop.DesktopLog' Cloudreve.Desktop.IgnoreRulesWindow",
+        "Participating classes": "Cloudreve.Desktop.ActivityWindow; Cloudreve.Desktop.AdaptiveWorkQueue; Cloudreve.Desktop.AddDriveWindow; Cloudreve.Desktop.Step; Cloudreve.Desktop.BrandMark; Cloudreve.Desktop.DesktopFiles; Cloudreve.Desktop.DesktopLog; Cloudreve.Desktop.DesktopLogin; Cloudreve.Desktop.DesktopPreferences; Cloudreve.Desktop.DesktopText; Cloudreve.Desktop.DownloadPartial; Cloudreve.Desktop.DriveClient; Cloudreve.Desktop.DriveProfiles; Cloudreve.Desktop.FileSliceContent; Cloudreve.Desktop.DirectoryCheckFailure; Cloudreve.Desktop.FolderPairStore; Cloudreve.Desktop.ConflictChoice; Cloudreve.Desktop.PairScanAttempt; Cloudreve.Desktop.FolderPairSync; Cloudreve.Desktop.IgnoreRulesWindow; Cloudreve.Desktop.LegacyVolumeIds; Cloudreve.Desktop.LoginItemStatus; Cloudreve.Desktop.ILoginItemService; Cloudreve.Desktop.MacLoginItem; Cloudreve.Desktop.MacTray; Cloudreve.Desktop.MountedDrive; Cloudreve.Desktop.PairIgnoreRules; Cloudreve.Desktop.RemoteVersionFailure; Cloudreve.Desktop.PairInventory; Cloudreve.Desktop.PairWake; Cloudreve.Desktop.Program; Cloudreve.Desktop.DesktopApp; Cloudreve.Desktop.SessionFileStore; Cloudreve.Desktop.SettingsWindow; Cloudreve.Desktop.ScanPhase; Cloudreve.Desktop.SyncActivity; Cloudreve.Desktop.SharedState; Cloudreve.Desktop.SyncAction; Cloudreve.Desktop.SyncDecision; Cloudreve.Desktop.TransferQueue; Cloudreve.Desktop.TransferFiles; Cloudreve.Desktop.UiLanguage; Cloudreve.Desktop.UiText; Cloudreve.Desktop.TrExtension; Cloudreve.Desktop.UploadCipher; Cloudreve.Desktop.WorkspaceHost"
+      },
+      "files": [
+        "src/Cloudreve.Desktop/ActivityWindow.cs",
+        "src/Cloudreve.Desktop/AdaptiveWorkQueue.cs",
+        "src/Cloudreve.Desktop/AddDriveWindow.cs",
+        "src/Cloudreve.Desktop/BrandMark.cs",
+        "src/Cloudreve.Desktop/DesktopFiles.cs",
+        "src/Cloudreve.Desktop/DesktopLog.cs",
+        "src/Cloudreve.Desktop/DesktopLogin.cs",
+        "src/Cloudreve.Desktop/DesktopPreferences.cs",
+        "src/Cloudreve.Desktop/DesktopText.cs",
+        "src/Cloudreve.Desktop/DownloadPartial.cs",
+        "src/Cloudreve.Desktop/DriveClient.cs",
+        "src/Cloudreve.Desktop/DriveMutations.cs",
+        "src/Cloudreve.Desktop/DriveProfiles.cs",
+        "src/Cloudreve.Desktop/DriveUpload.cs",
+        "src/Cloudreve.Desktop/FileSliceContent.cs",
+        "src/Cloudreve.Desktop/FolderPair.cs",
+        "src/Cloudreve.Desktop/FolderPairSync.Directories.cs",
+        "src/Cloudreve.Desktop/FolderPairSync.Moves.cs",
+        "src/Cloudreve.Desktop/FolderPairSync.Transfers.cs",
+        "src/Cloudreve.Desktop/FolderPairSync.cs",
+        "src/Cloudreve.Desktop/IgnoreRulesWindow.cs",
+        "src/Cloudreve.Desktop/LegacyVolumeIds.cs",
+        "src/Cloudreve.Desktop/MacLoginItem.cs",
+        "src/Cloudreve.Desktop/MacTray.cs",
+        "src/Cloudreve.Desktop/MountedDrive.cs",
+        "src/Cloudreve.Desktop/PairIgnoreRules.cs",
+        "src/Cloudreve.Desktop/PairInventory.cs",
+        "src/Cloudreve.Desktop/PairWake.cs",
+        "src/Cloudreve.Desktop/Program.cs",
+        "src/Cloudreve.Desktop/SessionFileStore.cs",
+        "src/Cloudreve.Desktop/SettingsWindow.cs",
+        "src/Cloudreve.Desktop/SyncActivity.cs",
+        "src/Cloudreve.Desktop/SyncDecision.cs",
+        "src/Cloudreve.Desktop/TransferQueue.cs",
+        "src/Cloudreve.Desktop/UiText.cs",
+        "src/Cloudreve.Desktop/UploadCipher.cs",
+        "src/Cloudreve.Desktop/WorkspaceHost.cs"
+      ],
+      "answer": {
+        "smell_id": 1,
+        "emerged_in": "9988b33bb5",
+        "how": "9988b33bb5 (\"Align desktop windows and menu bar with the Windows client\") replaced the single WorkspaceWindow (5 partial files) and PreferencesMenu with several new UI and support types: ActivityWindow, AddDriveWindow (with its nested Step enum), SettingsWindow, BrandMark, DesktopText, DesktopFiles, MacTray and MountedDrive. That took Cloudreve.Desktop from 27 types at its parent f9793da18a to 34, over the 30-type threshold.",
+        "timeline": [
+          {
+            "commit": "78d6b05e90",
+            "change": "Initial import creates Cloudreve.Desktop with about 9 types (DesktopLog, DesktopLogin, DriveClient, FileSliceContent, Program, DesktopApp, SessionVault, WorkspaceWindow)."
+          },
+          {
+            "commit": "d01e26ffd4",
+            "change": "Windows-parity work, together with the earlier pairing and sync commits, brings the component to 27 types (FolderPairStore, FolderPairSync, ConflictChoice, PairInventory, PairIgnoreRules, PairWake, SyncActivity, SyncAction, SyncDecision, UiText, UiLanguage, TrExtension, MacLoginItem, LoginItemStatus, DriveProfiles, SessionFileStore, WorkspaceHost, PreferencesMenu, ...). Still under the threshold, and still 27 at f9793da18a."
+          },
+          {
+            "commit": "9988b33bb5",
+            "change": "Smell emerges. Adds ActivityWindow, AddDriveWindow+Step, SettingsWindow, BrandMark, DesktopText, DesktopFiles, MacTray and MountedDrive, and removes WorkspaceWindow and PreferencesMenu: 34 types."
+          },
+          {
+            "commit": "e6b7dfb804",
+            "change": "Adds AdaptiveTransfers (later renamed AdaptiveWorkQueue) and the nested SyncActivity.SharedState class: 36 types."
+          },
+          {
+            "commit": "7de08dbb35",
+            "change": "Adds IgnoreRulesWindow."
+          },
+          {
+            "commit": "8b69fc287f",
+            "change": "Adds DownloadPartial, TransferQueue and TransferFiles to resume interrupted transfers."
+          },
+          {
+            "commit": "ea4c1896d4",
+            "change": "Adds the ILoginItemService interface for the launch-at-login fix."
+          },
+          {
+            "commit": "b2b3b14252",
+            "change": "Adds the RemoteVersionFailure enum in PairInventory.cs."
+          },
+          {
+            "commit": "ec9112c6ab",
+            "change": "Adds the ScanPhase enum for per-drive scan status."
+          },
+          {
+            "commit": "135e518f0e",
+            "change": "Adds LegacyVolumeIds, DirectoryCheckFailure and PairScanAttempt. The component reaches the 46 types reported at a9b3191aff."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Feature Concentration",
+        "Project": "Cloudreve.Desktop",
+        "Namespace": "Cloudreve.Sync",
+        "Description": "The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [NodeKind' MacFile' AttributeList' TypeBuffer' IdentityBuffer' UuidBytes' VolumeBuffer' ContentVersionBuffer' DirectoryChangeResult]' [FailureLog]. LCC (Lack of Component Cohesion) = 0'2",
+        "Responsible classes": "Cloudreve.Sync.FailureLog",
+        "Participating classes": "Cloudreve.Sync.NodeKind; Cloudreve.Sync.DirectoryChangeResult; Cloudreve.Sync.MacFile; Cloudreve.Sync.AttributeList; Cloudreve.Sync.TypeBuffer; Cloudreve.Sync.IdentityBuffer; Cloudreve.Sync.UuidBytes; Cloudreve.Sync.VolumeBuffer; Cloudreve.Sync.ContentVersionBuffer; Cloudreve.Sync.FailureLog"
+      },
+      "files": [
+        "src/Cloudreve.Sync/FailureLog.cs",
+        "src/Cloudreve.Sync/MacFile.cs"
+      ],
+      "answer": {
+        "smell_id": 2,
+        "emerged_in": "139bc37ebf",
+        "how": "139bc37ebf (\"Skip idle folder scans and improve sync failure diagnostics\") added src/Cloudreve.Sync/FailureLog.cs, a static Serilog exception-diagnostics helper, and linked it into the Desktop project next to MacFile.cs. FailureLog does not use or get used by any MacFile type, so the Cloudreve.Sync namespace now has 2 independent groups over 10 types (LCC = 0.2). Before this commit, the 9 MacFile types formed a single group (LCC 0).",
+        "timeline": [
+          {
+            "commit": "78d6b05e90",
+            "change": "Adds MacFile.cs with NodeKind, MacFile and the AttributeList/TypeBuffer interop structs, all connected through MacFile."
+          },
+          {
+            "commit": "d40ed7f424",
+            "change": "Cloudreve.Desktop.csproj compiles ../Cloudreve.Sync/MacFile.cs as a linked file, so these types belong to the analyzed Cloudreve.Sync namespace inside the desktop app."
+          },
+          {
+            "commit": "135e518f0e",
+            "change": "Expands MacFile with DirectoryChangeResult, UuidBytes and VolumeBuffer (IdentityBuffer and ContentVersionBuffer were already there): 9 types, still one cohesive group, all used by MacFile."
+          },
+          {
+            "commit": "139bc37ebf",
+            "change": "Smell emerges. Adds FailureLog.cs (unrelated logging diagnostics) and links it into the Desktop csproj, creating a second, isolated group."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Feature Concentration",
+        "Project": "Cloudreve.Sync",
+        "Namespace": "Cloudreve.Sync",
+        "Description": "The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [FailureLog' SyncJson' SyncEngine' NodeKind' MacFile' SyncResult]' [DirectoryChangeResult]' [AttributeList]' [TypeBuffer]' [IdentityBuffer]' [UuidBytes]' [VolumeBuffer]' [ContentVersionBuffer]' [Program]. LCC (Lack of Component Cohesion) = 0'64",
+        "Responsible classes": "Cloudreve.Sync.DirectoryChangeResult' Cloudreve.Sync.AttributeList' Cloudreve.Sync.TypeBuffer' Cloudreve.Sync.IdentityBuffer' Cloudreve.Sync.UuidBytes' Cloudreve.Sync.VolumeBuffer' Cloudreve.Sync.ContentVersionBuffer' Cloudreve.Sync.Program",
+        "Participating classes": "Cloudreve.Sync.FailureLog; Cloudreve.Sync.NodeKind; Cloudreve.Sync.DirectoryChangeResult; Cloudreve.Sync.MacFile; Cloudreve.Sync.AttributeList; Cloudreve.Sync.TypeBuffer; Cloudreve.Sync.IdentityBuffer; Cloudreve.Sync.UuidBytes; Cloudreve.Sync.VolumeBuffer; Cloudreve.Sync.ContentVersionBuffer; Cloudreve.Sync.SyncResult; Cloudreve.Sync.SyncJson; Cloudreve.Sync.Program; Cloudreve.Sync.SyncEngine"
+      },
+      "files": [
+        "src/Cloudreve.Sync/FailureLog.cs",
+        "src/Cloudreve.Sync/MacFile.cs",
+        "src/Cloudreve.Sync/Program.cs",
+        "src/Cloudreve.Sync/SyncEngine.cs"
+      ],
+      "answer": {
+        "smell_id": 1,
+        "emerged_in": "78d6b05e90",
+        "how": "The smell was already there in the initial commit that created the Cloudreve.Sync project. That commit added 8 types at once: SyncResult, SyncJson and Program in Program.cs, SyncEngine, and NodeKind, MacFile and the private interop structs AttributeList and TypeBuffer in MacFile.cs. Designite puts AttributeList, TypeBuffer and Program in groups of their own even at the analyzed version, where that code is unchanged. Applying the same grouping to this commit gives about 4 groups for 8 types (LCC \u2248 0.5), well above 0.2. This value is inferred, since Designite was not run on this commit.",
+        "timeline": [
+          {
+            "commit": "78d6b05e90",
+            "change": "Initial macOS client commit creates Cloudreve.Sync with 8 types: Program, SyncResult, SyncJson, SyncEngine, NodeKind, MacFile and the getattrlist structs AttributeList and TypeBuffer. The P/Invoke structs and Program come out as separate groups, so the smell is present from the start."
+          },
+          {
+            "commit": "d01e26ffd4",
+            "change": "Adds the private IdentityBuffer struct to MacFile.cs for reading file identities through getattrlist. It becomes another isolated group."
+          },
+          {
+            "commit": "e6b7dfb804",
+            "change": "Adds the ContentVersionBuffer struct (with the ContentVersion record) to MacFile.cs for reading content generations. Another isolated group."
+          },
+          {
+            "commit": "135e518f0e",
+            "change": "Adds the DirectoryChangeResult enum (directory create/remove through mkdirat/unlinkat) and the UuidBytes and VolumeBuffer structs (volume identity) to MacFile.cs. That makes three more isolated groups, and lack of cohesion goes up."
+          },
+          {
+            "commit": "139bc37ebf",
+            "change": "Adds FailureLog.cs (diagnostic logging used by Program), which brings the component to the 14 types and 9 groups reported (LCC = 0.64)."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Feature Concentration",
+        "Project": "Cloudreve.Sync.Tests",
+        "Namespace": "Cloudreve.Sync.Tests",
+        "Description": "The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [AdaptiveTransfersTests]' [DesktopLogTests]' [DriveProfilesTests]' [DriveProtocolTests' Handler]' [FolderPairSyncTests' GatedBaseline' Site]' [PairWakeTests]' [SessionFileStoreTests]' [SyncActivityTests]' [SyncDecisionTests]' [SyncTests]' [DesktopLanguageCollection]' [UiLanguageTests' TestApplication' WindowTests' LoginItemStub' Transport]' [UploadCipherTests]' [SelfRegisteredExtensions]. LCC (Lack of Component Cohesion) = 0'67",
+        "Responsible classes": "Cloudreve.Sync.Tests.FolderPairSyncTests' Cloudreve.Sync.Tests.GatedBaseline' Cloudreve.Sync.Tests.Site' Cloudreve.Sync.Tests.DriveProtocolTests' Cloudreve.Sync.Tests.Handler' Cloudreve.Sync.Tests.AdaptiveTransfersTests' Cloudreve.Sync.Tests.DesktopLogTests' Cloudreve.Sync.Tests.DriveProfilesTests' Cloudreve.Sync.Tests.PairWakeTests' Cloudreve.Sync.Tests.SessionFileStoreTests' Cloudreve.Sync.Tests.SyncActivityTests' Cloudreve.Sync.Tests.SyncDecisionTests' Cloudreve.Sync.Tests.SyncTests' Cloudreve.Sync.Tests.DesktopLanguageCollection' Cloudreve.Sync.Tests.UploadCipherTests' Cloudreve.Sync.Tests.SelfRegisteredExtensions",
+        "Participating classes": "Cloudreve.Sync.Tests.AdaptiveTransfersTests; Cloudreve.Sync.Tests.DesktopLogTests; Cloudreve.Sync.Tests.DriveProfilesTests; Cloudreve.Sync.Tests.DriveProtocolTests; Cloudreve.Sync.Tests.Handler; Cloudreve.Sync.Tests.FolderPairSyncTests; Cloudreve.Sync.Tests.GatedBaseline; Cloudreve.Sync.Tests.Site; Cloudreve.Sync.Tests.PairWakeTests; Cloudreve.Sync.Tests.SessionFileStoreTests; Cloudreve.Sync.Tests.SyncActivityTests; Cloudreve.Sync.Tests.SyncDecisionTests; Cloudreve.Sync.Tests.SyncTests; Cloudreve.Sync.Tests.DesktopLanguageCollection; Cloudreve.Sync.Tests.UiLanguageTests; Cloudreve.Sync.Tests.UploadCipherTests; Cloudreve.Sync.Tests.TestApplication; Cloudreve.Sync.Tests.WindowTests; Cloudreve.Sync.Tests.LoginItemStub; Cloudreve.Sync.Tests.Transport; Cloudreve.Sync.Tests.SelfRegisteredExtensions"
+      },
+      "files": [
+        "tests/Cloudreve.Sync.Tests/AdaptiveTransfersTests.cs",
+        "tests/Cloudreve.Sync.Tests/DesktopLogTests.cs",
+        "tests/Cloudreve.Sync.Tests/DriveProfilesTests.cs",
+        "tests/Cloudreve.Sync.Tests/DriveProtocolTests.cs",
+        "tests/Cloudreve.Sync.Tests/FolderPairSyncTests.cs",
+        "tests/Cloudreve.Sync.Tests/PairWakeTests.cs",
+        "tests/Cloudreve.Sync.Tests/SessionFileStoreTests.cs",
+        "tests/Cloudreve.Sync.Tests/SyncActivityTests.cs",
+        "tests/Cloudreve.Sync.Tests/SyncDecisionTests.cs",
+        "tests/Cloudreve.Sync.Tests/SyncTests.cs",
+        "tests/Cloudreve.Sync.Tests/UiLanguageTests.cs",
+        "tests/Cloudreve.Sync.Tests/UploadCipherTests.cs",
+        "tests/Cloudreve.Sync.Tests/WindowTests.cs"
+      ],
+      "answer": {
+        "smell_id": 1,
+        "emerged_in": "78d6b05e90",
+        "how": "The smell was already there in the initial import 78d6b05e90, which created the test project. It held 7 types (DesktopLogTests, DriveProtocolTests with its nested Handler, SyncTests, TestApplication, WindowTests and DirectoryHandler), and several of them are unrelated to each other: DesktopLogTests, SyncTests and DriveProtocolTests/Handler each form their own group. That is at least 3 groups out of 7 types, so LCC is well above 0.2. Later commits made it worse by adding more test classes for unrelated features that do not depend on each other.",
+        "timeline": [
+          {
+            "commit": "78d6b05e90",
+            "change": "Initial import creates Cloudreve.Sync.Tests with DesktopLogTests, DriveProtocolTests+Handler, SyncTests and WindowTests+TestApplication(+DirectoryHandler). These are separate, unrelated groups, so the smell is present from the start."
+          },
+          {
+            "commit": "d40ed7f424",
+            "change": "Adds SyncDecisionTests, another independent group."
+          },
+          {
+            "commit": "156d13fe8b",
+            "change": "Adds FolderPairSyncTests with its helper types (later GatedBaseline/Site), a separate feature group."
+          },
+          {
+            "commit": "6af2fdadc0",
+            "change": "Adds SessionFileStoreTests, another independent group."
+          },
+          {
+            "commit": "d01e26ffd4",
+            "change": "Adds DriveProfilesTests, PairWakeTests, SyncActivityTests, UiLanguageTests (with DesktopLanguageCollection) and UploadCipherTests, which adds many more unrelated groups."
+          },
+          {
+            "commit": "e6b7dfb804",
+            "change": "Adds AdaptiveTransfersTests, one more independent group."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Scattered Functionality",
+        "Project": "Cloudreve.Sync.Tests",
+        "Namespace": "Cloudreve.Sync.Tests",
+        "Description": "The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: Cloudreve.Sync' Cloudreve.Desktop",
+        "Responsible classes": "Cloudreve.Sync.MacFile' Cloudreve.Desktop.DesktopLog' Cloudreve.Desktop.DesktopPreferences' Cloudreve.Desktop.FolderPairStore' Cloudreve.Desktop.PairInventory",
+        "Participating classes": "Cloudreve.Sync.MacFile; Cloudreve.Desktop.DesktopLog; Cloudreve.Desktop.DesktopPreferences; Cloudreve.Desktop.FolderPairStore; Cloudreve.Desktop.PairInventory"
+      },
+      "files": [
+        "src/Cloudreve.Desktop/DesktopLog.cs",
+        "src/Cloudreve.Desktop/DesktopPreferences.cs",
+        "src/Cloudreve.Desktop/FolderPair.cs",
+        "src/Cloudreve.Desktop/PairInventory.cs",
+        "src/Cloudreve.Sync/MacFile.cs"
+      ],
+      "answer": {
+        "smell_id": 2,
+        "emerged_in": "e6b7dfb804",
+        "how": "e6b7dfb804 added FolderPairSyncTests.ReusesVerifiedDigestAfterRestartWithoutOpeningTheFile. It calls MacFile.GetContentVersion (Cloudreve.Sync) together with FolderPairStore.ReadBaseline and PairInventory.HashAsync (Cloudreve.Desktop). That gave a second test method calling exactly {Cloudreve.Sync, Cloudreve.Desktop}; the first, DesktopLogTests.PreferencesPersistAndChangeTheActiveLogThreshold, already calls MacFile.NormalizeSystemPath, DesktopLog.CreateLogger and DesktopPreferences.Save/Load.",
+        "timeline": [
+          {
+            "commit": "d01e26ffd4",
+            "change": "Adds DesktopLogTests.PreferencesPersistAndChangeTheActiveLogThreshold, the first test method that calls both Cloudreve.Sync (MacFile.NormalizeSystemPath) and Cloudreve.Desktop (DesktopLog.CreateLogger, DesktopPreferences.Save/Load). With only one such method, the smell is not there yet."
+          },
+          {
+            "commit": "e6b7dfb804",
+            "change": "Adds ReusesVerifiedDigestAfterRestartWithoutOpeningTheFile, which calls MacFile.GetContentVersion, FolderPairStore.ReadBaseline and PairInventory.HashAsync. This second method with the same {Sync, Desktop} call set makes the smell emerge."
+          },
+          {
+            "commit": "135e518f0e",
+            "change": "Adds more FolderPairSyncTests methods that combine MacFile.Identity/ReadVolumeIdentity with FolderPairStore.ReadBaseline (e.g. DoesNotRebindAnotherPersistentVolumeEvenWhenObjectNumbersMatch), which spreads the concern further across both components."
+          }
+        ]
+      },
+      "unknown_commits": []
+    }
+  ],
+  "sessions": [
+    {
+      "project": "Cloudreve.Desktop",
+      "prompt": "prompts/Cloudreve.Desktop.md",
+      "steps": [
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/Cloudreve.Desktop"
+              },
+              "result_chars": 1480,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/Cloudreve.Sync"
+              },
+              "result_chars": 516,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "a9b3191aff",
+                "pattern": "^\\s*(public |internal |private |protected )*(static |sealed |abstract |partial |readonly |record )*(class|struct|interface|enum|record) [A-Z]",
+                "path": "src/Cloudreve.Desktop"
+              },
+              "result_chars": 8058,
+              "error": false
+            },
+            {
+              "tool": "list_files",
+              "input": {
+                "commit": "a9b3191aff",
+                "path": "src"
+              },
+              "result_chars": 2410,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d01e26ffd4",
+                "pattern": "^\\s*(public |internal |private |protected )*(static |sealed |abstract |partial |readonly )*(class|struct|interface|enum) [A-Z]",
+                "path": "src/Cloudreve.Desktop"
+              },
+              "result_chars": 3134,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "e6b7dfb804",
+                "pattern": "^\\s*(public |internal |private |protected )*(static |sealed |abstract |partial |readonly )*(class|struct|interface|enum) [A-Z]",
+                "path": "src/Cloudreve.Desktop"
+              },
+              "result_chars": 3727,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "f9793da18a",
+                "pattern": "^\\s*(public |internal |private |protected )*(static |sealed |abstract |partial |readonly )*(class|struct|interface|enum) [A-Z]",
+                "path": "src/Cloudreve.Desktop"
+              },
+              "result_chars": 3134,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "9988b33bb5",
+                "pattern": "^\\s*(public |internal |private |protected )*(static |sealed |abstract |partial |readonly )*(class|struct|interface|enum) [A-Z]",
+                "path": "src/Cloudreve.Desktop"
+              },
+              "result_chars": 3467,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "9988b33bb5",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 5695,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "7de08dbb35",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 521,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "8b69fc287f",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 2704,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "6398ded9fc",
+                "pattern": "class (AdaptiveWorkQueue|AdaptiveTransfers|TransferFiles|DownloadPartial|TransferQueue)|interface ILoginItemService|enum ScanPhase",
+                "path": "src/Cloudreve.Desktop"
+              },
+              "result_chars": 370,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "135e518f0e",
+                "pattern": "class (LegacyVolumeIds|PairScanAttempt)|interface ILoginItemService|enum (ScanPhase|DirectoryCheckFailure|RemoteVersionFailure)",
+                "path": "src/Cloudreve.Desktop"
+              },
+              "result_chars": 456,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "139bc37ebf",
+                "pattern": "class (LegacyVolumeIds|PairScanAttempt)|enum (DirectoryCheckFailure|RemoteVersionFailure)",
+                "path": "src/Cloudreve.Desktop"
+              },
+              "result_chars": 313,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "ec9112c6ab",
+                "pattern": "class (LegacyVolumeIds|PairScanAttempt)|interface ILoginItemService|enum (ScanPhase|DirectoryCheckFailure|RemoteVersionFailure)",
+                "path": "src/Cloudreve.Desktop"
+              },
+              "result_chars": 219,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "ea4c1896d4",
+                "pattern": "interface ILoginItemService|enum ScanPhase",
+                "path": "src/Cloudreve.Desktop"
+              },
+              "result_chars": 78,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "e6b7dfb804",
+                "pattern": "class (TransferFiles|DownloadPartial|TransferQueue|IgnoreRulesWindow)",
+                "path": "src/Cloudreve.Desktop"
+              },
+              "result_chars": 10,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "b2b3b14252",
+                "pattern": "enum (RemoteVersionFailure|ScanPhase)",
+                "path": "src/Cloudreve.Desktop"
+              },
+              "result_chars": 76,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "ec9112c6ab",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 956,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "ea4c1896d4",
+                "pattern": "enum RemoteVersionFailure",
+                "path": "src/Cloudreve.Desktop"
+              },
+              "result_chars": 10,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "a9b3191aff",
+                "pattern": "namespace|^\\s*(public |internal |private )*(static |sealed |partial |readonly |unsafe )*(class|struct|interface|enum|record) ",
+                "path": "src/Cloudreve.Sync"
+              },
+              "result_chars": 1510,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/Cloudreve.Sync/FailureLog.cs"
+              },
+              "result_chars": 82,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/Cloudreve.Sync/MacFile.cs"
+              },
+              "result_chars": 434,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "a9b3191aff",
+                "path": "src/Cloudreve.Sync/Cloudreve.Sync.csproj",
+                "start_line": 1
+              },
+              "result_chars": 497,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "139bc37ebf",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 1637,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "a9b3191aff",
+                "path": "src/Cloudreve.Sync/FailureLog.cs",
+                "start_line": 1
+              },
+              "result_chars": 2576,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "a9b3191aff",
+                "path": "src/Cloudreve.Desktop/Cloudreve.Desktop.csproj",
+                "start_line": 1
+              },
+              "result_chars": 5177,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "139bc37ebf",
+                "path": "src/Cloudreve.Desktop/Cloudreve.Desktop.csproj",
+                "start_line": 1
+              },
+              "result_chars": 612,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "135e518f0e",
+                "pattern": "NodeKind|DirectoryChangeResult|AttributeList|TypeBuffer|IdentityBuffer|UuidBytes|VolumeBuffer|ContentVersionBuffer",
+                "path": "src/Cloudreve.Sync/MacFile.cs"
+              },
+              "result_chars": 2820,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "135e518f0e~1",
+                "pattern": "enum |struct ",
+                "path": "src/Cloudreve.Sync/MacFile.cs"
+              },
+              "result_chars": 442,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "78d6b05e90",
+                "pattern": "enum |struct |class |MacFile",
+                "path": "src"
+              },
+              "result_chars": 1810,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d40ed7f424",
+                "pattern": "MacFile",
+                "path": "src/Cloudreve.Desktop/Cloudreve.Desktop.csproj"
+              },
+              "result_chars": 128,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "156d13fe8b",
+                "pattern": "MacFile",
+                "path": "src/Cloudreve.Desktop/Cloudreve.Desktop.csproj"
+              },
+              "result_chars": 128,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "submit_explanations"
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input_tokens": 36,
+        "output_tokens": 8836,
+        "cache_creation_input_tokens": 37726,
+        "cache_read_input_tokens": 402107
+      },
+      "context": {
+        "cleared_from_step": null,
+        "cleared_tool_uses": 0,
+        "cleared_input_tokens": 0,
+        "submit_requested_from_step": null
+      }
+    },
+    {
+      "project": "Cloudreve.Sync",
+      "prompt": "prompts/Cloudreve.Sync.md",
+      "steps": [
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/Cloudreve.Sync"
+              },
+              "result_chars": 516,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "78d6b05e90",
+                "path": "src/Cloudreve.Sync",
+                "start_line": 1
+              },
+              "result_chars": 12902,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "a9b3191aff",
+                "path": "src/Cloudreve.Sync/Program.cs",
+                "start_line": 1
+              },
+              "result_chars": 2596,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "a9b3191aff",
+                "path": "src/Cloudreve.Sync/MacFile.cs",
+                "start_line": 1
+              },
+              "result_chars": 11086,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "156d13fe8b",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 1999,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "156d13fe8b",
+                "pattern": "(struct|enum|class) ",
+                "path": "src/Cloudreve.Sync"
+              },
+              "result_chars": 568,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d01e26ffd4",
+                "pattern": "(struct|enum|class) ",
+                "path": "src/Cloudreve.Sync"
+              },
+              "result_chars": 603,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "e6b7dfb804",
+                "pattern": "(struct|enum|class) ",
+                "path": "src/Cloudreve.Sync"
+              },
+              "result_chars": 794,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "135e518f0e",
+                "pattern": "(struct|enum|class) ",
+                "path": "src/Cloudreve.Sync"
+              },
+              "result_chars": 1107,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "139bc37ebf",
+                "pattern": "(struct|enum|class) ",
+                "path": "src/Cloudreve.Sync"
+              },
+              "result_chars": 1175,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "139bc37ebf",
+                "pattern": "FailureLog|DirectoryChangeResult",
+                "path": "src/Cloudreve.Sync"
+              },
+              "result_chars": 815,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "139bc37ebf",
+                "path": "src/Cloudreve.Sync/FailureLog.cs",
+                "start_line": 1
+              },
+              "result_chars": 2576,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "156d13fe8b",
+                "path": "src/Cloudreve.Sync/MacFile.cs",
+                "start_line": 1
+              },
+              "result_chars": 1098,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "submit_explanations"
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input_tokens": 20,
+        "output_tokens": 3780,
+        "cache_creation_input_tokens": 20170,
+        "cache_read_input_tokens": 113070
+      },
+      "context": {
+        "cleared_from_step": null,
+        "cleared_tool_uses": 0,
+        "cleared_input_tokens": 0,
+        "submit_requested_from_step": null
+      }
+    },
+    {
+      "project": "Cloudreve.Sync.Tests",
+      "prompt": "prompts/Cloudreve.Sync.Tests.md",
+      "steps": [
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tests/Cloudreve.Sync.Tests"
+              },
+              "result_chars": 1318,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "list_files",
+              "input": {
+                "commit": "78d6b05e90",
+                "path": "tests/Cloudreve.Sync.Tests"
+              },
+              "result_chars": 232,
+              "error": false
+            },
+            {
+              "tool": "list_files",
+              "input": {
+                "commit": "d40ed7f424",
+                "path": "tests/Cloudreve.Sync.Tests"
+              },
+              "result_chars": 280,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "78d6b05e90",
+                "pattern": "^\\s*(public |internal |private |sealed |static |file )*(partial )?(class|record|struct|interface|enum) ",
+                "path": "tests/Cloudreve.Sync.Tests"
+              },
+              "result_chars": 706,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d40ed7f424",
+                "pattern": "^\\s*(public |internal |private |sealed |static |file )*(partial )?(class|record|struct|interface|enum) ",
+                "path": "tests/Cloudreve.Sync.Tests"
+              },
+              "result_chars": 787,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "a9b3191aff",
+                "pattern": "^\\s*(\\[.*\\]\\s*)?(public |internal |private |sealed |static |file )*(partial )?(class|record|struct|interface|enum) ",
+                "path": "tests/Cloudreve.Sync.Tests"
+              },
+              "result_chars": 2037,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tests/Cloudreve.Sync.Tests/AdaptiveTransfersTests.cs"
+              },
+              "result_chars": 173,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tests/Cloudreve.Sync.Tests/DriveProfilesTests.cs"
+              },
+              "result_chars": 87,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tests/Cloudreve.Sync.Tests/FolderPairSyncTests.cs"
+              },
+              "result_chars": 774,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tests/Cloudreve.Sync.Tests/PairWakeTests.cs"
+              },
+              "result_chars": 254,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tests/Cloudreve.Sync.Tests/SessionFileStoreTests.cs"
+              },
+              "result_chars": 93,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tests/Cloudreve.Sync.Tests/SyncActivityTests.cs"
+              },
+              "result_chars": 260,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tests/Cloudreve.Sync.Tests/UiLanguageTests.cs"
+              },
+              "result_chars": 168,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tests/Cloudreve.Sync.Tests/UploadCipherTests.cs"
+              },
+              "result_chars": 87,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "a9b3191aff",
+                "pattern": "MacFile\\.|DesktopLog\\.|DesktopPreferences\\.|FolderPairStore\\.|PairInventory\\.",
+                "path": "tests/Cloudreve.Sync.Tests"
+              },
+              "result_chars": 3317,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "a9b3191aff",
+                "path": "tests/Cloudreve.Sync.Tests/DesktopLogTests.cs",
+                "start_line": 1
+              },
+              "result_chars": 7412,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "a9b3191aff",
+                "pattern": "WriteFailure\\(",
+                "path": "src"
+              },
+              "result_chars": 2678,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "a9b3191aff",
+                "path": "tests/Cloudreve.Sync.Tests/FolderPairSyncTests.cs",
+                "start_line": 80
+              },
+              "result_chars": 20099,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/Cloudreve.Sync/MacFile.cs"
+              },
+              "result_chars": 434,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "a9b3191aff",
+                "pattern": "^namespace ",
+                "path": ""
+              },
+              "result_chars": 3904,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "a9b3191aff",
+                "path": "tests/Cloudreve.Sync.Tests/FolderPairSyncTests.cs",
+                "start_line": 500
+              },
+              "result_chars": 20099,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "78d6b05e90",
+                "path": "tests/Cloudreve.Sync.Tests/DesktopLogTests.cs",
+                "start_line": 1
+              },
+              "result_chars": 1581,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "156d13fe8b",
+                "pattern": "MacFile|FailureLog|SyncEngine",
+                "path": "tests/Cloudreve.Sync.Tests"
+              },
+              "result_chars": 229,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "78d6b05e90",
+                "pattern": "MacFile|FailureLog|SyncEngine",
+                "path": "tests/Cloudreve.Sync.Tests"
+              },
+              "result_chars": 229,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d01e26ffd4",
+                "pattern": "MacFile|FailureLog|SyncEngine",
+                "path": "tests/Cloudreve.Sync.Tests"
+              },
+              "result_chars": 368,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "e6b7dfb804",
+                "pattern": "MacFile|FailureLog|SyncEngine",
+                "path": "tests/Cloudreve.Sync.Tests"
+              },
+              "result_chars": 537,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "9988b33bb5",
+                "pattern": "MacFile|FailureLog|SyncEngine",
+                "path": "tests/Cloudreve.Sync.Tests"
+              },
+              "result_chars": 368,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "e6b7dfb804",
+                "path": "tests/Cloudreve.Sync.Tests/FolderPairSyncTests.cs",
+                "start_line": 200
+              },
+              "result_chars": 20099,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tests/Cloudreve.Sync.Tests/DesktopLogTests.cs"
+              },
+              "result_chars": 428,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "d01e26ffd4",
+                "path": "tests/Cloudreve.Sync.Tests/DesktopLogTests.cs",
+                "start_line": 1
+              },
+              "result_chars": 3162,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d01e26ffd4",
+                "pattern": "static .*\\(this ",
+                "path": "src/Cloudreve.Sync"
+              },
+              "result_chars": 10,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "e6b7dfb804",
+                "pattern": "static .*\\(this ",
+                "path": "src/Cloudreve.Sync"
+              },
+              "result_chars": 10,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "a9b3191aff",
+                "pattern": "static .*\\(this ",
+                "path": "src/Cloudreve.Sync"
+              },
+              "result_chars": 10,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "f9793da18a",
+                "pattern": "MacFile|FailureLog",
+                "path": "tests/Cloudreve.Sync.Tests"
+              },
+              "result_chars": 139,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": ""
+              },
+              "result_chars": 1611,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "e6b7dfb804",
+                "pattern": "GetContentVersion|NormalizeSystemPath",
+                "path": "src/Cloudreve.Sync/MacFile.cs"
+              },
+              "result_chars": 193,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "e6b7dfb804",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 2901,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "ec9112c6ab",
+                "pattern": "MacFile\\.",
+                "path": "tests/Cloudreve.Sync.Tests"
+              },
+              "result_chars": 308,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "135e518f0e",
+                "pattern": "MacFile\\.",
+                "path": "tests/Cloudreve.Sync.Tests"
+              },
+              "result_chars": 1476,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "submit_explanations"
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input_tokens": 46,
+        "output_tokens": 9321,
+        "cache_creation_input_tokens": 53050,
+        "cache_read_input_tokens": 613379
+      },
+      "context": {
+        "cleared_from_step": null,
+        "cleared_tool_uses": 0,
+        "cleared_input_tokens": 0,
+        "submit_requested_from_step": null
+      }
+    }
+  ]
+}
