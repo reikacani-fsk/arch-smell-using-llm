@@ -337,11 +337,12 @@ testbed.
 ## Refactoring the smells (RQ3)
 
 ```bash
-python scripts/refactor.py youke1686/FlyDisk    # Windows, like verify.py: one agent session for all smells
+python scripts/refactor.py youke1686/FlyDisk CS-LX/CPURacer    # Windows, like verify.py: one agent session per repo
 ```
 
 `refactor.py` lets an LLM agent remove all smells of a repo in one session and
-checks the result, in a temporary git worktree at the analyzed commit:
+checks the result, in a temporary git worktree at the analyzed commit. The given
+repos run in parallel, only Designite runs one at a time:
 
 1. **Baseline.** Designite, `dotnet build` and `dotnet test` run on the unchanged
    code. A repo on which Designite or the build fails is skipped. Only the C#

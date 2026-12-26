@@ -1,5 +1,6 @@
 """Asks an LLM agent to refactor all architectural smells Designite found in a repo, and checks the result (RQ3).
-One session per repo, for all its smells at once, in a git worktree at the analyzed commit:
+One session per repo, for all its smells at once, in a git worktree at the analyzed commit. The given repos run in
+parallel; only Designite runs one at a time.
   1. Designite, dotnet build and dotnet test run on the unchanged code (the baseline).
   2. The agent gets every smell and Designite's namespace dependency graph; the system prompt
      (prompts/refactor_smell.md) has Designite's rules from prompts/arch_smells.md. It reads and edits the code, can
@@ -26,6 +27,8 @@ import os
 import re
 import shutil
 import subprocess
+import threading
+import time
 
 import anthropic
 
@@ -37,6 +40,7 @@ from verify import DESIGNITE_DIR, key, remove_worktree, smells_at, solution
 OUT = ROOT / "output" / "refactoring"
 RULES = DEFINITIONS[DEFINITIONS.index("# Unit of analysis"):DEFINITIONS.index("# Reporting rules")].strip()
 SYSTEM = (ROOT / "prompts" / "refactor_smell.md").read_text(encoding="utf-8").replace("{rules}", RULES)
+LOCK = threading.Lock()     # the repos run in parallel, but Designite and the generation of a .sln one at a time
 DOTNET_TIMEOUT = 20 * 60    # seconds per dotnet build or test
 TEST_PROJECT = re.compile(r"Microsoft\.NET\.Test\.Sdk|<IsTestProject>\s*true|xunit|nunit|mstest", re.I)
 SAME_CLASSES = 0.5          # share of a new smell's classes that must come from a removed smell to be that smell renamed
@@ -182,7 +186,8 @@ def run_tool(worktree, sln, name, args):
 def checkout(worktree, sha):
     git(worktree, "checkout", "-q", "--force", "--detach", sha)
     git(worktree, "clean", "-fdxq")
-    solution(worktree)   # git clean removes a .sln generated from a .slnx: generate it again
+    with LOCK:
+        solution(worktree)   # git clean removes a .sln generated from a .slnx: generate it again
 
 
 def commit_changes(worktree, message):
@@ -252,8 +257,9 @@ def first_message(smells, sln, tests_before, graph):
 
 def smells_of(worktree, sha, cache):
     """{key: Designite row} of the smells at commit `sha`, or None if Designite failed."""
-    if smells_at(worktree, sha, cache) is None:
-        return None
+    with LOCK:
+        if smells_at(worktree, sha, cache) is None:
+            return None
     return {key(d): d for d in designite(sha, base=cache)[0]}
 
 
@@ -322,28 +328,33 @@ def markdown(repo, smells, rows, session):
 
 # --- main --------------------------------------------------------------------------------------------------------
 
-def refactor(client, repo, name, commit, worktree, sln, declared, out):
+def say(text):
+    """Prints a line of a session, with its repo (the name of its thread)."""
+    print(f"{threading.current_thread().name}: {text}\n", end="", flush=True)
+
+
+def refactor(client, repo, commit, repo_dir, worktree, sln, out):
     """Runs the baseline, the agent session and the checks for one repo, and writes the results to `out`."""
     before = smells_of(worktree, commit, out / "designite")
     checkout(worktree, commit)
     builds, output = dotnet(worktree, "build", sln)
     if before is None or not builds:
-        print("    skipped, fails at the analyzed commit: " + ("Designite" if before is None else errors(output)[:500]))
+        say("skipped, fails at the analyzed commit: " + ("Designite" if before is None else errors(output)[:500]))
         return
-    if before.keys() != {key(d) for d in designite(name)[0]}:
-        print("    warning: Designite's smells differ from those of scripts/analyze.sh (RQ1 and RQ2)")
+    if before.keys() != {key(d) for d in designite(out.name)[0]}:
+        say("warning: Designite's smells differ from those of scripts/analyze.sh (RQ1 and RQ2)")
     project_texts = [read(sln.parent / p.replace("\\", "/"))[0] for p in csprojs(sln)]
     has_tests = any(map(TEST_PROJECT.search, project_texts))
     tests_before = "no_tests" if not has_tests else "yes" if dotnet(worktree, "test", sln)[0] else "failing_before"
 
-    smells = []
+    smells, declared = [], class_files(repo_dir, projects(repo_dir))
     for d in sorted(before.values(), key=lambda d: (d["Project"], d["Namespace"], d["Smell"])):
         if files := smell_files(declared, d):
             smells.append({"id": len(smells) + 1, "designite": d, "files": files})
         else:
-            print(f"    {d['Smell']} in {d['Namespace']}: no files found for its classes, skipped")
-    print(f"    {len(smells)} smells, tests before: {tests_before}")
-    text = first_message(smells, sln.relative_to(worktree).as_posix(), tests_before, dependency_graph(name))
+            say(f"{d['Smell']} in {d['Namespace']}: no files found for its classes, skipped")
+    say(f"{len(smells)} smells, tests before: {tests_before}")
+    text = first_message(smells, sln.relative_to(worktree).as_posix(), tests_before, dependency_graph(out.name))
     (out / "prompt.md").write_text(text + "\n", encoding="utf-8")
     (out / "refactoring.patch").unlink(missing_ok=True)
 
@@ -353,9 +364,9 @@ def refactor(client, repo, name, commit, worktree, sln, declared, out):
             client, text, SYSTEM, [t for t in TOOLS if has_tests or t["name"] != "run_tests"],
             lambda tool_name, args: run_tool(worktree, sln, tool_name, args),
             "submit_refactoring", "Finish the refactoring and submit it with submit_refactoring.",
-            on_step=lambda n, step: print(f"    step {n}: {', '.join(c['tool'] for c in step['calls'])}", flush=True))
+            on_step=lambda n, step: say(f"step {n}: {', '.join(c['tool'] for c in step['calls'])}"))
     except (anthropic.APIError, RuntimeError) as e:
-        print(f"    LLM failed: {e}")
+        say(f"LLM failed: {e}")
         session = {"error": str(e)}
         rows = [row_of(s["designite"], id=s["id"], verdict="no_answer") for s in smells]
     else:
@@ -372,7 +383,7 @@ def refactor(client, repo, name, commit, worktree, sln, declared, out):
         rows = check(smells, before, after, builds, tests_pass)
         session = {"summary": answer["summary"], "commit_after": sha, "steps": steps, "usage": usage,
                    "context": context}
-        print(f"    {len(steps)} steps{context_note(context)}")
+        say(f"{len(steps)} steps{context_note(context)}")
     for s, r in zip(smells, rows):
         s["verdict"] = r["verdict"]
 
@@ -385,9 +396,9 @@ def refactor(client, repo, name, commit, worktree, sln, declared, out):
         indent=2), encoding="utf-8")
     (out / "refactorings.md").write_text(markdown(repo, smells, rows, session), encoding="utf-8")
     for r in rows:
-        print(f"    {r['id'] or '-'}. {r['smell']} in {r['namespace']}: {r['verdict']}")
-    print(f"    {sum(r['verdict'] == 'fixed' for r in rows)}/{len(smells)} fixed, {len(rows) - len(smells)} new smells "
-          f"-> {out.relative_to(ROOT).as_posix()}/")
+        say(f"{r['id'] or '-'}. {r['smell']} in {r['namespace']}: {r['verdict']}")
+    say(f"{sum(r['verdict'] == 'fixed' for r in rows)}/{len(smells)} fixed, {len(rows) - len(smells)} new smells "
+        f"-> {out.relative_to(ROOT).as_posix()}/")
 
 
 def main(selected):
@@ -396,26 +407,29 @@ def main(selected):
     subjects = {s["repo"]: s for s in read_csv(ROOT / "data" / "subjects.csv")}
     client = anthropic.Anthropic()
 
-    for repo in selected:
-        print(repo)
+    jobs = []
+    for repo in dict.fromkeys(selected):
         name = repo.replace("/", "_")
         repo_dir, out = ROOT / "repos" / name, OUT / name
         sln = solution(repo_dir) if repo in subjects and (DESIGNITE / name).is_dir() and repo_dir.is_dir() else None
         if not sln or not sln.is_file():
-            print("    no Designite results or no solution in repos/ - run scripts/analyze.sh first, skipped")
+            print(f"{repo}: no Designite results or no solution in repos/ - run scripts/analyze.sh first, skipped")
             continue
         commit = git(repo_dir, "rev-parse", subjects[repo]["commit"]).strip()
         out.mkdir(parents=True, exist_ok=True)
-
         worktree = (ROOT / "repos" / f"{name}.refactor").resolve()
         shutil.rmtree(worktree, ignore_errors=True)
         git(repo_dir, "worktree", "prune")
         git(repo_dir, "worktree", "add", "-q", "--detach", str(worktree), commit)
-        try:
-            refactor(client, repo, name, commit, worktree, worktree / sln.relative_to(repo_dir),
-                     class_files(repo_dir, projects(repo_dir)), out)
-        finally:
-            remove_worktree(repo_dir, worktree)
+        args = client, repo, commit, repo_dir, worktree, worktree / sln.relative_to(repo_dir), out
+        jobs.append((repo_dir, worktree, threading.Thread(target=refactor, args=args, name=repo, daemon=True)))
+
+    for *_, thread in jobs:
+        thread.start()
+    while any(thread.is_alive() for *_, thread in jobs):   # not join(), which ignores Ctrl+C on Windows
+        time.sleep(1)
+    for repo_dir, worktree, _ in jobs:   # only now, since it stops the build servers, which all repos share
+        remove_worktree(repo_dir, worktree)
 
 
 if __name__ == "__main__":
