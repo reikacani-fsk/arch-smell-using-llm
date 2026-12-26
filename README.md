@@ -309,9 +309,11 @@ If a smell was removed and came back, the commit of its earlier appearance is
 confirmed as well, although the LLM is asked for the last one. Only the testbed
 tells them apart (`first_emergence`).
 
-A smell counts as the same if smell, project and namespace match (for Cyclic
-Dependency and Scattered Functionality also the components Designite lists);
-classes and descriptions are not compared, since they change as the code grows.
+A smell counts as the same if smell, project and namespace match. For Scattered
+Functionality the components Designite lists must match too. For Cyclic
+Dependency they replace the namespace, because Designite reports the same cycle
+in different components at different commits. Classes and descriptions are not
+compared, since they change as the code grows.
 
 Designite runs in a temporary git worktree, so `repos/` stays at the analyzed
 commit. Its results are cached per commit, in
@@ -335,76 +337,59 @@ testbed.
 ## Refactoring the smells (RQ3)
 
 ```bash
-python scripts/refactor.py zo1223/OpaiTV    # Windows, like verify.py: one agent session for all smells
+python scripts/refactor.py youke1686/FlyDisk    # Windows, like verify.py: one agent session for all smells
 ```
 
-`refactor.py` lets an LLM agent refactor the code to remove all smells
-Designite found in a repo, in one session, and then checks the result once:
+`refactor.py` lets an LLM agent remove all smells of a repo in one session and
+checks the result, in a temporary git worktree at the analyzed commit:
 
-1. The agent works in a temporary git worktree at the analyzed commit. It gets
-   every smell (Designite's finding, participating classes and their files),
-   the smells' definitions (from `prompts/arch_smells.md`), and Designite's
-   namespace dependency graph at the analyzed commit (from the
-   `Designite_*_NamespaceMetrics.csv` of `analyze.sh`: per namespace its
-   afferent and efferent coupling counted in types and its instability, per
-   dependency the types behind it, and the average degree). The system prompt
-   is `prompts/refactor_smell.md`: goals, what Designite counts as a component,
-   a dependency and a class and how it detects each smell, method (find the
-   causes, plan across the smells since they often share a cause, apply and
-   build step by step, check), a catalog of refactorings and rules (keep
-   behaviour and tests, remove dependencies instead of hiding them).
-2. The agent reads and edits the code with `list_files`, `read_file`, `grep`,
-   `edit_file`, `write_file` and `delete_file`, and can call `build` and, if the
-   solution has a test project, `run_tests`. It cannot run Designite. It ends
-   with `submit_refactoring`: a summary, and for every smell the refactorings
-   applied (from the catalog), the steps and a rationale. Each step is printed
-   while it runs. A session fails after 200 steps, and stays within the
-   context window as in RQ2 (the three layers above). A model turn that fails
-   because the connection drops or the API is overloaded is retried 5 times
-   (after 15 s, 30 s, ... 240 s).
-3. Its changes are committed in the worktree, saved as a patch, and checked:
+1. **Baseline.** Designite, `dotnet build` and `dotnet test` run on the unchanged
+   code. A repo on which Designite or the build fails is skipped. Only the C#
+   projects are built: `dotnet` cannot build others, such as the C++ project in
+   CPURacer's solution.
+2. **Session.** The agent gets every smell (Designite's finding, participating
+   classes and their files) and Designite's namespace dependency graph (per
+   namespace Ca, Ce and I, per dependency the types behind it). The system
+   prompt, `prompts/refactor_smell.md`, has goals, method, a catalog of
+   refactorings and rules; Designite's detection rules are inserted from
+   `prompts/arch_smells.md`. The agent can list, read, search, edit, create and
+   delete files, `build`, and `run_tests` if there is a test project. It cannot
+   run Designite. It ends with a summary and, per smell, the refactorings applied,
+   the steps and a rationale. The limits of RQ2 apply (200 steps, three context
+   layers, retries).
+3. **Checks.** The changes are committed in the worktree, saved as a patch and
+   checked with `dotnet build`, `dotnet test` and Designite.
 
-| # | column          | check                                                                                     |
-|---|-----------------|-------------------------------------------------------------------------------------------|
-| 1 | `builds`        | `dotnet build` of the solution succeeds (one value for the whole refactoring)              |
-| 2 | `tests_pass`    | `dotnet test` succeeds; `no_tests` if the solution has no test project, `failing_before` if the tests already fail at the analyzed commit |
-| 3 | `smell_removed` | per smell: Designite no longer finds it (the same smell as in `verify.py`), and does not find it again under other names either (`renamed`, see below) |
-| 4 | new smells      | each smell Designite finds after the refactoring, neither at the analyzed commit nor as an old smell under other names, gets its own row, with verdict `new_smell` |
+| column          | values                                                                                   |
+|-----------------|------------------------------------------------------------------------------------------|
+| `builds`        | `yes`, `no`                                                                              |
+| `tests_pass`    | `yes`, `no`, `no_tests` (no test project), `failing_before` (they already fail in step 1, so they check nothing) |
+| `smell_removed` | `yes`, `no`, `renamed`, or empty if Designite failed                                     |
+| `verdict`       | the first that applies: `broken_build`, `tests_fail`, `unverifiable` (Designite failed), `not_fixed`, `renamed`, `fixed`; `no_answer` if the session failed; `new_smell` for a smell found only after the refactoring (not listed if the build or the tests fail) |
 
-Renaming or moving a component changes how `verify.py` identifies its smells
-(by namespace, and for Cyclic Dependency and Scattered Functionality by the
-components Designite names), so an unchanged smell would count as fixed plus a
-new smell. A smell Designite finds after the refactoring but not at the
-analyzed commit is therefore an old smell found again if it is the same smell
-in the same project and at least half of its participating classes, compared by
-simple name, are the old smell's. A smell between components (Cyclic
-Dependency, Unstable Dependency, Scattered Functionality) must also be in the
-same namespace; a component's own smell (God Component, Feature Concentration,
-Ambiguous Interface) may move with its classes, e.g. to the namespaces the
-component was split into. Each such smell belongs to the old smell it shares
-most classes with, and is listed in that smell's `found_as` column instead of
-as a new smell. An old smell found only under other names gets
-`smell_removed` = `renamed` and the verdict `renamed`, which counts as not
-fixed. `verify.py` (RQ2) keeps its own matching.
+All smells are refactored together, so a broken build or failing tests count for
+every smell of the repo, and a new smell cannot be traced to one refactoring.
 
-Repos that do not build or that Designite fails on at the analyzed commit are
-skipped. Smells Designite does not find at the analyzed commit in this run are
-not given to the LLM (`not_reproduced`). For the other smells the `verdict` is
-the first failed check: `broken_build`, `tests_fail`, `unverifiable` (Designite
-failed on the refactored code), `not_fixed`, `renamed`, otherwise `fixed`; `no_answer` if
-the session failed or the LLM did not answer the smell. Since all smells are
-refactored together, a broken build or failing tests count for every smell,
-and a new smell cannot be traced to the refactoring of one smell.
+**Renamed smells.** Moving or renaming classes does not remove a smell, but
+Designite then reports it under another name. So a removed smell counts as
+`renamed`, not as `fixed`, if Designite now finds the same type of smell in the
+same project and at least half of that smell's classes (by simple name) are the
+removed one's. Each smell is paired at most once, the best matches first, so the
+numbers add up to Designite's: before = `fixed` + `renamed` + `not_fixed`, after =
+`not_fixed` + `renamed` + `new_smell`. `found_as` is the namespace it is in now.
 
-Results go to `output/refactoring/<owner>_<repo>/`: `refactoring.csv` (one row
-per smell and per new smell: `id`, smell, project, namespace, description,
-`refactoring_type`, the checks, `found_as` and `verdict`), `refactorings.json` (the summary; the refactored
-commit, which names its folder in `designite/`; per smell its finding, answer,
-checks and the smells it was found again as; the new smells; every step of the
-session and token usage),
-`refactorings.md` (readable), `refactoring.patch` (the code changes),
-`prompt.md` (the first message) and `designite/` (Designite's results per
-commit, cached).
+Results go to `output/refactoring/<owner>_<repo>/`: `refactoring.csv` (one row per
+smell and per new smell), `refactorings.json` (the LLM's answers, the verdicts and
+the session with every step and token usage), `refactorings.md` (readable),
+`refactoring.patch`, `prompt.md` (the first message) and `designite/<commit>/`
+(Designite's results before and after).
+
+`python scripts/plot.py` then also draws `output/refactoring/refactoring.png`: per
+smell type the smells before (B) and after (A) the refactoring, summed over all
+repos except the testbed. Both bars start with the smells that are not fixed; on
+top are the fixed ones (B) and the new ones (A). `renamed` smells count as not
+fixed here (`refactoring.csv` tells them apart). "Refactoring failed" (any other
+verdict) is only shown if it occurs.
 
 For the testbed, `testbed/ground_truth.json` records for each smell the
 refactorings that remove it and the intended fix. `testbed/score.py` compares

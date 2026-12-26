@@ -2,8 +2,8 @@
 find the smell at that commit and not at its parent. So it runs at most twice per smell.
 If a smell was removed and came back, the commit of its earlier appearance is confirmed as well, although the LLM is
 asked for the last one; only the testbed tells them apart (testbed/score.py).
-A smell found at another commit is the same smell if smell, project and namespace match (for Cyclic Dependency and
-Scattered Functionality, also the components Designite lists).
+A smell found at another commit is the same smell if smell, project and namespace match. For Scattered Functionality the
+components Designite lists must match too, and for Cyclic Dependency they replace the namespace (see key).
 Designite runs as in analyze.sh (restore first; if Designite then crashes, again without restore) in a temporary git
 worktree, so repos/ stays at the analyzed commit. Results are cached per commit and shared by all smells.
 Needs:   Windows (Designite), tools/designite/DesigniteConsole.dll, and explanations from scripts/explain.py
@@ -42,11 +42,13 @@ COLUMNS = {
 
 def key(row):
     """What identifies a smell across commits. A namespace can have several cycles and several scattered concerns:
-    they differ in the components Designite lists ("... in the cycle are: A' B'" or "... the same concern: A' B'")."""
+    they differ in the components Designite lists ("... in the cycle are: A' B'" or "... the same concern: A' B'").
+    A cycle has no namespace here: Designite reports the same cycle in different components at different commits."""
     components = frozenset()
     if row["Smell"] in ("Cyclic Dependency", "Scattered Functionality"):
         components = frozenset(c.strip(" .") for c in row["Description"].split(":")[-1].split("'"))
-    return row["Smell"], row["Project"], row["Namespace"], components
+    namespace = "" if row["Smell"] == "Cyclic Dependency" else row["Namespace"]
+    return row["Smell"], row["Project"], namespace, components
 
 
 def designite_ok(log):
