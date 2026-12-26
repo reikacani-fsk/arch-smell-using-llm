@@ -1,0 +1,330 @@
+{
+  "repo": "youke1686/FlyDisk",
+  "commit": "ff9c57ff61828c95f905f6b404ebba387e12fc36",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "smells": [
+    {
+      "designite": {
+        "Smell": "Cyclic Dependency",
+        "Project": "FlyDisk",
+        "Namespace": "FlyDisk",
+        "Description": "The tool detected the smell in this component because this component participates in a cyclic dependency. The participating components in the cycle are: FlyDisk' FlyDisk.Engine",
+        "Responsible classes": "FlyDisk.Dialogs' FlyDisk.DiskText' FlyDisk.Form1' FlyDisk.OccupancyQuery' FlyDisk.Engine.CachedPhysicalDisk' FlyDisk.Engine.CacheService' FlyDisk.Engine.VolumeOccupancy' FlyDisk.Engine.L2Verifier",
+        "Participating classes": "FlyDisk.Dialogs; FlyDisk.DiskText; FlyDisk.Form1; FlyDisk.OccupancyQuery; FlyDisk.Engine.CachedPhysicalDisk; FlyDisk.Engine.CacheService; FlyDisk.Engine.VolumeOccupancy; FlyDisk.Engine.L2Verifier"
+      },
+      "files": [
+        "FlyDisk/Dialogs.cs",
+        "FlyDisk/DiskText.cs",
+        "FlyDisk/Engine/CacheService.cs",
+        "FlyDisk/Engine/CachedPhysicalDisk.cs",
+        "FlyDisk/Engine/VolumeOccupancy.cs",
+        "FlyDisk/Form1.Designer.cs",
+        "FlyDisk/Form1.cs",
+        "FlyDisk/L2Verify.cs",
+        "FlyDisk/Occupancy.cs"
+      ],
+      "error": "nothing submitted after 60 steps"
+    },
+    {
+      "designite": {
+        "Smell": "Cyclic Dependency",
+        "Project": "FlyDisk",
+        "Namespace": "FlyDisk",
+        "Description": "The tool detected the smell in this component because this component participates in a cyclic dependency. The participating components in the cycle are: FlyDisk' FlyDisk.Localization' FlyDisk.Engine",
+        "Responsible classes": "FlyDisk.Dialogs' FlyDisk.DiskText' FlyDisk.Form1' FlyDisk.OccupancyQuery' FlyDisk.Localization.Locale' FlyDisk.Engine.CachedPhysicalDisk' FlyDisk.Engine.CacheService' FlyDisk.Engine.VolumeOccupancy' FlyDisk.Engine.L2Verifier",
+        "Participating classes": "FlyDisk.Dialogs; FlyDisk.DiskText; FlyDisk.Form1; FlyDisk.OccupancyQuery; FlyDisk.Localization.Locale; FlyDisk.Engine.CachedPhysicalDisk; FlyDisk.Engine.CacheService; FlyDisk.Engine.VolumeOccupancy; FlyDisk.Engine.L2Verifier"
+      },
+      "files": [
+        "FlyDisk/Dialogs.cs",
+        "FlyDisk/DiskText.cs",
+        "FlyDisk/Engine/CacheService.cs",
+        "FlyDisk/Engine/CachedPhysicalDisk.cs",
+        "FlyDisk/Engine/VolumeOccupancy.cs",
+        "FlyDisk/Form1.Designer.cs",
+        "FlyDisk/Form1.cs",
+        "FlyDisk/L2Verify.cs",
+        "FlyDisk/Localization/Locale.cs",
+        "FlyDisk/Occupancy.cs"
+      ],
+      "error": "nothing submitted after 60 steps"
+    },
+    {
+      "designite": {
+        "Smell": "God Component",
+        "Project": "FlyDisk",
+        "Namespace": "FlyDisk",
+        "Description": "The tool detected the smell in this component because the component contains high number of classes. Number of classes in the component are: 35",
+        "Responsible classes": "FlyDisk.Session' FlyDisk.StartFailKind' FlyDisk.VolumeBudget' FlyDisk.EmbeddedFont' FlyDisk.SpeedState' FlyDisk.Row",
+        "Participating classes": "FlyDisk.Dialogs; FlyDisk.ChoiceForm; FlyDisk.DiskText; FlyDisk.Form1; FlyDisk.Session; FlyDisk.StartFailKind; FlyDisk.VolumeBudget; FlyDisk.EmbeddedFont; FlyDisk.HelpDocument; FlyDisk.Inspector; FlyDisk.SpeedState; FlyDisk.DiskItem; FlyDisk.StatText; FlyDisk.BriefView; FlyDisk.SpeedTile; FlyDisk.L2Manage; FlyDisk.L2ManageForm; FlyDisk.Row; FlyDisk.DiskChoice; FlyDisk.RowView; FlyDisk.L2VerifyForm; FlyDisk.OccupancyGateResult; FlyDisk.OccupancyQuery; FlyDisk.OccupancyProgressForm; FlyDisk.OccupancyResultForm; FlyDisk.PickerForm; FlyDisk.Entry; FlyDisk.PARAFORMAT2; FlyDisk.Program; FlyDisk.RemoteForm; FlyDisk.RiskBypassForm; FlyDisk.Settings; FlyDisk.UpdateService; FlyDisk.WarningForm; FlyDisk.ApplicationConfiguration"
+      },
+      "files": [
+        "FlyDisk/Dialogs.cs",
+        "FlyDisk/DiskText.cs",
+        "FlyDisk/Form1.Designer.cs",
+        "FlyDisk/Form1.cs",
+        "FlyDisk/HelpDocument.cs",
+        "FlyDisk/Inspector.Designer.cs",
+        "FlyDisk/Inspector.cs",
+        "FlyDisk/L2Manage.cs",
+        "FlyDisk/L2Verify.cs",
+        "FlyDisk/Occupancy.cs",
+        "FlyDisk/PickerForm.cs",
+        "FlyDisk/Program.cs",
+        "FlyDisk/RemoteForm.cs",
+        "FlyDisk/RiskBypassForm.cs",
+        "FlyDisk/Settings.Designer.cs",
+        "FlyDisk/Settings.cs",
+        "FlyDisk/UpdateService.cs",
+        "FlyDisk/WarningForm.cs"
+      ],
+      "error": "nothing submitted after 60 steps"
+    },
+    {
+      "designite": {
+        "Smell": "Scattered Functionality",
+        "Project": "FlyDisk",
+        "Namespace": "FlyDisk",
+        "Description": "The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Localization' FlyDisk.Models",
+        "Responsible classes": "FlyDisk.Localization.Locale' FlyDisk.Models.ConfigService' FlyDisk.Localization.LocalizationManager' FlyDisk.Models.DiskConfig' FlyDisk.Models.L2DiskConfig' FlyDisk.Models.StateService",
+        "Participating classes": "FlyDisk.Localization.Locale; FlyDisk.Models.ConfigService; FlyDisk.Localization.LocalizationManager; FlyDisk.Models.DiskConfig; FlyDisk.Models.L2DiskConfig; FlyDisk.Models.StateService"
+      },
+      "files": [
+        "FlyDisk/Localization/Locale.cs",
+        "FlyDisk/Localization/LocalizationManager.cs",
+        "FlyDisk/Models/ConfigService.cs",
+        "FlyDisk/Models/DiskConfig.cs",
+        "FlyDisk/Models/StateService.cs"
+      ],
+      "error": "nothing submitted after 60 steps"
+    },
+    {
+      "designite": {
+        "Smell": "Scattered Functionality",
+        "Project": "FlyDisk",
+        "Namespace": "FlyDisk",
+        "Description": "The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Localization' FlyDisk.Engine' FlyDisk.Models",
+        "Responsible classes": "FlyDisk.Localization.Locale' FlyDisk.Engine.PhysicalDiskHandle' FlyDisk.Engine.SsdCacheService' FlyDisk.Engine.L2Verifier' FlyDisk.Models.DiskConfig' FlyDisk.Models.StateService' FlyDisk.Models.L2DiskConfig' FlyDisk.Models.BlockGeometry' FlyDisk.Engine.LogService' FlyDisk.Models.ServiceConstants",
+        "Participating classes": "FlyDisk.Localization.Locale; FlyDisk.Engine.PhysicalDiskHandle; FlyDisk.Engine.SsdCacheService; FlyDisk.Engine.L2Verifier; FlyDisk.Models.DiskConfig; FlyDisk.Models.StateService; FlyDisk.Models.L2DiskConfig; FlyDisk.Models.BlockGeometry; FlyDisk.Engine.LogService; FlyDisk.Models.ServiceConstants"
+      },
+      "files": [
+        "FlyDisk/Engine/LogService.cs",
+        "FlyDisk/Engine/PhysicalDiskHandle.cs",
+        "FlyDisk/Engine/SsdCacheService.cs",
+        "FlyDisk/L2Verify.cs",
+        "FlyDisk/Localization/Locale.cs",
+        "FlyDisk/Models/BlockGeometry.cs",
+        "FlyDisk/Models/DiskConfig.cs",
+        "FlyDisk/Models/ServiceConstants.cs",
+        "FlyDisk/Models/StateService.cs"
+      ],
+      "error": "nothing submitted after 60 steps"
+    },
+    {
+      "designite": {
+        "Smell": "Scattered Functionality",
+        "Project": "FlyDisk",
+        "Namespace": "FlyDisk",
+        "Description": "The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Localization' FlyDisk.Engine",
+        "Responsible classes": "FlyDisk.Localization.Locale' FlyDisk.Engine.PhysicalDiskHandle' FlyDisk.Engine.TargetService' FlyDisk.Engine.RemotePeer' FlyDisk.Engine.SsdCacheService' FlyDisk.Engine.BlockSourceInfo' FlyDisk.Engine.LogService' FlyDisk.Engine.SystemMemory' FlyDisk.Engine.L2Verifier",
+        "Participating classes": "FlyDisk.Localization.Locale; FlyDisk.Engine.PhysicalDiskHandle; FlyDisk.Engine.TargetService; FlyDisk.Engine.RemotePeer; FlyDisk.Engine.SsdCacheService; FlyDisk.Engine.BlockSourceInfo; FlyDisk.Engine.LogService; FlyDisk.Engine.SystemMemory; FlyDisk.Engine.L2Verifier"
+      },
+      "files": [
+        "FlyDisk/Engine/IBlockSource.cs",
+        "FlyDisk/Engine/LogService.cs",
+        "FlyDisk/Engine/PhysicalDiskHandle.cs",
+        "FlyDisk/Engine/RemotePeer.cs",
+        "FlyDisk/Engine/SsdCacheService.cs",
+        "FlyDisk/Engine/SystemMemory.cs",
+        "FlyDisk/Engine/TargetService.cs",
+        "FlyDisk/L2Verify.cs",
+        "FlyDisk/Localization/Locale.cs"
+      ],
+      "error": "nothing submitted after 60 steps"
+    },
+    {
+      "designite": {
+        "Smell": "Scattered Functionality",
+        "Project": "FlyDisk",
+        "Namespace": "FlyDisk",
+        "Description": "The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Engine' FlyDisk.Models",
+        "Responsible classes": "FlyDisk.Engine.PhysicalDiskHandle' FlyDisk.Models.L2DiskConfig' FlyDisk.Engine.BlockSourceInfo' FlyDisk.Engine.SsdCacheService' FlyDisk.Models.ConfigService' FlyDisk.Engine.LogService' FlyDisk.Models.StateService' FlyDisk.Engine.SystemMemory' FlyDisk.Models.BlockGeometry",
+        "Participating classes": "FlyDisk.Engine.PhysicalDiskHandle; FlyDisk.Models.L2DiskConfig; FlyDisk.Engine.BlockSourceInfo; FlyDisk.Engine.SsdCacheService; FlyDisk.Models.ConfigService; FlyDisk.Engine.LogService; FlyDisk.Models.StateService; FlyDisk.Engine.SystemMemory; FlyDisk.Models.BlockGeometry"
+      },
+      "files": [
+        "FlyDisk/Engine/IBlockSource.cs",
+        "FlyDisk/Engine/LogService.cs",
+        "FlyDisk/Engine/PhysicalDiskHandle.cs",
+        "FlyDisk/Engine/SsdCacheService.cs",
+        "FlyDisk/Engine/SystemMemory.cs",
+        "FlyDisk/Models/BlockGeometry.cs",
+        "FlyDisk/Models/ConfigService.cs",
+        "FlyDisk/Models/DiskConfig.cs",
+        "FlyDisk/Models/StateService.cs"
+      ],
+      "error": "nothing submitted after 60 steps"
+    },
+    {
+      "designite": {
+        "Smell": "Cyclic Dependency",
+        "Project": "FlyDisk",
+        "Namespace": "FlyDisk.Engine",
+        "Description": "The tool detected the smell in this component because this component participates in a cyclic dependency. The participating components in the cycle are: FlyDisk.Engine' FlyDisk.Localization",
+        "Responsible classes": "FlyDisk.Engine.CachedPhysicalDisk' FlyDisk.Engine.CacheService' FlyDisk.Engine.VolumeOccupancy' FlyDisk.Engine.L2Verifier' FlyDisk.Localization.Locale",
+        "Participating classes": "FlyDisk.Engine.CachedPhysicalDisk; FlyDisk.Engine.CacheService; FlyDisk.Engine.VolumeOccupancy; FlyDisk.Engine.L2Verifier; FlyDisk.Localization.Locale"
+      },
+      "files": [
+        "FlyDisk/Engine/CacheService.cs",
+        "FlyDisk/Engine/CachedPhysicalDisk.cs",
+        "FlyDisk/Engine/VolumeOccupancy.cs",
+        "FlyDisk/L2Verify.cs",
+        "FlyDisk/Localization/Locale.cs"
+      ],
+      "error": "nothing submitted after 60 steps"
+    },
+    {
+      "designite": {
+        "Smell": "God Component",
+        "Project": "FlyDisk",
+        "Namespace": "FlyDisk.Engine",
+        "Description": "The tool detected the smell in this component because the component contains high number of classes. Number of classes in the component are: 59",
+        "Responsible classes": "FlyDisk.Engine.CacheNode' FlyDisk.Engine.ISCSI_TARGET_PORTALW' FlyDisk.Engine.ISCSI_LOGIN_OPTIONS' FlyDisk.Engine.ISCSI_UNIQUE_SESSION_ID' FlyDisk.Engine.ISCSI_SESSION_INFOW' FlyDisk.Engine.L2LedgerState' FlyDisk.Engine.L2LedgerStatus' FlyDisk.Engine.L2SourceFlags' FlyDisk.Engine.L2SourceState' FlyDisk.Engine.L2LedgerProbe' FlyDisk.Engine.LedgerCommit' FlyDisk.Engine.DEVICE_SEEK_PENALTY_DESCRIPTOR' FlyDisk.Engine.STORAGE_HOTPLUG_INFO' FlyDisk.Engine.RemoteDiskInfo' FlyDisk.Engine.RemoteProtocol' FlyDisk.Engine.SmartCounterSnapshot' FlyDisk.Engine.ATA_PASS_THROUGH_EX' FlyDisk.Engine.SCSI_PASS_THROUGH_DIRECT' FlyDisk.Engine.LUID' FlyDisk.Engine.LUID_AND_ATTRIBUTES' FlyDisk.Engine.TOKEN_PRIVILEGES' FlyDisk.Engine.L2CacheInfo' FlyDisk.Engine.EngineOutcome' FlyDisk.Engine.StopFailureKind' FlyDisk.Engine.L2VerifyPhase' FlyDisk.Engine.L2VerifyProgress' FlyDisk.Engine.L2VerifyResult' FlyDisk.Engine.L2RepairResult' FlyDisk.Engine.Slab' FlyDisk.Engine.SlotRef",
+        "Participating classes": "FlyDisk.Engine.CachedPhysicalDisk; FlyDisk.Engine.CacheService; FlyDisk.Engine.Slab; FlyDisk.Engine.SlotRef; FlyDisk.Engine.CacheNode; FlyDisk.Engine.IBlockSource; FlyDisk.Engine.BlockSourceInfo; FlyDisk.Engine.IscsiInitiator; FlyDisk.Engine.ISCSI_TARGET_PORTALW; FlyDisk.Engine.ISCSI_LOGIN_OPTIONS; FlyDisk.Engine.ISCSI_UNIQUE_SESSION_ID; FlyDisk.Engine.ISCSI_SESSION_INFOW; FlyDisk.Engine.L2LedgerState; FlyDisk.Engine.L2LedgerStatus; FlyDisk.Engine.L2SourceFlags; FlyDisk.Engine.L2SourceState; FlyDisk.Engine.L2IndexHeader; FlyDisk.Engine.L2ContainerHeader; FlyDisk.Engine.L2LedgerFormat; FlyDisk.Engine.L2LedgerProbe; FlyDisk.Engine.LedgerCommit; FlyDisk.Engine.LogService; FlyDisk.Engine.PhysicalDiskInfo; FlyDisk.Engine.PhysicalDiskHandle; FlyDisk.Engine.DEVICE_SEEK_PENALTY_DESCRIPTOR; FlyDisk.Engine.STORAGE_HOTPLUG_INFO; FlyDisk.Engine.RemoteDiskInfo; FlyDisk.Engine.RemoteLinkException; FlyDisk.Engine.RemoteDeviceChangedException; FlyDisk.Engine.RemotePeer; FlyDisk.Engine.RemoteProtocol; FlyDisk.Engine.RemoteChannel; FlyDisk.Engine.SmartCounterSnapshot; FlyDisk.Engine.SmartCounterReader; FlyDisk.Engine.ATA_PASS_THROUGH_EX; FlyDisk.Engine.SCSI_PASS_THROUGH_DIRECT; FlyDisk.Engine.SsdCacheService; FlyDisk.Engine.HashingStream; FlyDisk.Engine.LUID; FlyDisk.Engine.LUID_AND_ATTRIBUTES; FlyDisk.Engine.TOKEN_PRIVILEGES; FlyDisk.Engine.L2LedgerUnusableException; FlyDisk.Engine.L2CacheInfo; FlyDisk.Engine.MemoryStatus; FlyDisk.Engine.SystemMemory; FlyDisk.Engine.MEMORYSTATUSEX; FlyDisk.Engine.TargetService; FlyDisk.Engine.IscsiCloneCheckException; FlyDisk.Engine.IscsiAutoLoginException; FlyDisk.Engine.EngineOutcome; FlyDisk.Engine.EngineResult; FlyDisk.Engine.StopFailureKind; FlyDisk.Engine.VolumeOccupancy; FlyDisk.Engine.SafeFindVolumeHandle; FlyDisk.Engine.L2VerifyPhase; FlyDisk.Engine.L2VerifyProgress; FlyDisk.Engine.L2VerifyResult; FlyDisk.Engine.L2RepairResult; FlyDisk.Engine.L2Verifier"
+      },
+      "files": [
+        "FlyDisk/Engine/CacheService.cs",
+        "FlyDisk/Engine/CachedPhysicalDisk.cs",
+        "FlyDisk/Engine/IBlockSource.cs",
+        "FlyDisk/Engine/IscsiInitiator.cs",
+        "FlyDisk/Engine/L2LedgerFormat.cs",
+        "FlyDisk/Engine/LedgerCommit.cs",
+        "FlyDisk/Engine/LogService.cs",
+        "FlyDisk/Engine/PhysicalDiskHandle.cs",
+        "FlyDisk/Engine/RemotePeer.cs",
+        "FlyDisk/Engine/RemoteProtocol.cs",
+        "FlyDisk/Engine/SmartCounters.cs",
+        "FlyDisk/Engine/SsdCacheService.cs",
+        "FlyDisk/Engine/SystemMemory.cs",
+        "FlyDisk/Engine/TargetService.cs",
+        "FlyDisk/Engine/VolumeOccupancy.cs",
+        "FlyDisk/L2Verify.cs"
+      ],
+      "error": "nothing submitted after 60 steps"
+    },
+    {
+      "designite": {
+        "Smell": "Scattered Functionality",
+        "Project": "FlyDisk",
+        "Namespace": "FlyDisk.Engine",
+        "Description": "The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Localization' FlyDisk.Models",
+        "Responsible classes": "FlyDisk.Localization.Locale' FlyDisk.Models.BlockGeometry",
+        "Participating classes": "FlyDisk.Localization.Locale; FlyDisk.Models.BlockGeometry"
+      },
+      "files": [
+        "FlyDisk/Localization/Locale.cs",
+        "FlyDisk/Models/BlockGeometry.cs"
+      ],
+      "error": "nothing submitted after 60 steps"
+    },
+    {
+      "designite": {
+        "Smell": "Unstable Dependency",
+        "Project": "FlyDisk",
+        "Namespace": "FlyDisk.Engine",
+        "Description": "The tool detected the smell in this component because this component depends on other components that are less stable than itself. This component depends on following less stable component(s): FlyDisk",
+        "Responsible classes": "FlyDisk.Engine.DiskText",
+        "Participating classes": "FlyDisk.Engine.DiskText"
+      },
+      "files": [
+        "FlyDisk/DiskText.cs"
+      ],
+      "error": "nothing submitted after 60 steps"
+    },
+    {
+      "designite": {
+        "Smell": "Ambiguous Interface",
+        "Project": "FlyDisk",
+        "Namespace": "FlyDisk.Engine.HandleScan",
+        "Description": "The tool detected the smell in this component because the component provides only a single' general entry-point via the following class: HandleInfoRetriever",
+        "Responsible classes": "FlyDisk.Engine.HandleScan.HandleInfoRetriever",
+        "Participating classes": "FlyDisk.Engine.HandleScan.HandleInfoRetriever"
+      },
+      "files": [
+        "FlyDisk/Engine/HandleScan/HandleInfoRetriever.cs"
+      ],
+      "error": "nothing submitted after 60 steps"
+    },
+    {
+      "designite": {
+        "Smell": "Unstable Dependency",
+        "Project": "FlyDisk",
+        "Namespace": "FlyDisk.Localization",
+        "Description": "The tool detected the smell in this component because this component depends on other components that are less stable than itself. This component depends on following less stable component(s): FlyDisk.Engine",
+        "Responsible classes": "FlyDisk.Localization.LogService",
+        "Participating classes": "FlyDisk.Localization.LogService"
+      },
+      "files": [
+        "FlyDisk/Engine/LogService.cs"
+      ],
+      "error": "nothing submitted after 60 steps"
+    },
+    {
+      "designite": {
+        "Smell": "Feature Concentration",
+        "Project": "FlyDisk",
+        "Namespace": "FlyDisk.Models",
+        "Description": "The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [L2DiskSnapshot' AppState' L2DiskConfig' DiskConfig' StateService' BlockGeometry' ServiceConstants' ConfigService]' [CacheStats]. LCC (Lack of Component Cohesion) = 0'22",
+        "Responsible classes": "FlyDisk.Models.CacheStats",
+        "Participating classes": "FlyDisk.Models.L2DiskSnapshot; FlyDisk.Models.AppState; FlyDisk.Models.BlockGeometry; FlyDisk.Models.CacheStats; FlyDisk.Models.ConfigService; FlyDisk.Models.L2DiskConfig; FlyDisk.Models.DiskConfig; FlyDisk.Models.ServiceConstants; FlyDisk.Models.StateService"
+      },
+      "files": [
+        "FlyDisk/Models/AppState.cs",
+        "FlyDisk/Models/BlockGeometry.cs",
+        "FlyDisk/Models/CacheStats.cs",
+        "FlyDisk/Models/ConfigService.cs",
+        "FlyDisk/Models/DiskConfig.cs",
+        "FlyDisk/Models/ServiceConstants.cs",
+        "FlyDisk/Models/StateService.cs"
+      ],
+      "error": "nothing submitted after 60 steps"
+    },
+    {
+      "designite": {
+        "Smell": "Cyclic Dependency",
+        "Project": "FlyDisk",
+        "Namespace": "FlyDisk.Theming",
+        "Description": "The tool detected the smell in this component because this component participates in a cyclic dependency. The participating components in the cycle are: FlyDisk.Theming' FlyDisk.Engine' FlyDisk",
+        "Responsible classes": "FlyDisk.Theming.ShortcutIcon' FlyDisk.Engine.CachedPhysicalDisk' FlyDisk.Engine.CacheService' FlyDisk.Engine.VolumeOccupancy' FlyDisk.Engine.L2Verifier' FlyDisk.Dialogs' FlyDisk.DiskText' FlyDisk.Form1' FlyDisk.OccupancyQuery",
+        "Participating classes": "FlyDisk.Theming.ShortcutIcon; FlyDisk.Engine.CachedPhysicalDisk; FlyDisk.Engine.CacheService; FlyDisk.Engine.VolumeOccupancy; FlyDisk.Engine.L2Verifier; FlyDisk.Dialogs; FlyDisk.DiskText; FlyDisk.Form1; FlyDisk.OccupancyQuery"
+      },
+      "files": [
+        "FlyDisk/Dialogs.cs",
+        "FlyDisk/DiskText.cs",
+        "FlyDisk/Engine/CacheService.cs",
+        "FlyDisk/Engine/CachedPhysicalDisk.cs",
+        "FlyDisk/Engine/VolumeOccupancy.cs",
+        "FlyDisk/Form1.Designer.cs",
+        "FlyDisk/Form1.cs",
+        "FlyDisk/L2Verify.cs",
+        "FlyDisk/Occupancy.cs",
+        "FlyDisk/Theming/ShortcutIcon.cs"
+      ],
+      "error": "nothing submitted after 60 steps"
+    },
+    {
+      "designite": {
+        "Smell": "Unstable Dependency",
+        "Project": "FlyDisk",
+        "Namespace": "FlyDisk.Theming",
+        "Description": "The tool detected the smell in this component because this component depends on other components that are less stable than itself. This component depends on following less stable component(s): FlyDisk.Engine",
+        "Responsible classes": "FlyDisk.Theming.LogService",
+        "Participating classes": "FlyDisk.Theming.LogService"
+      },
+      "files": [
+        "FlyDisk/Engine/LogService.cs"
+      ],
+      "error": "nothing submitted after 60 steps"
+    }
+  ],
+  "sessions": []
+}

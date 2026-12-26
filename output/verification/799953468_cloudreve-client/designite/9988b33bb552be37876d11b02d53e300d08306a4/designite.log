@@ -1,0 +1,18 @@
+Designite Console (Version 5.3.0.0)
+(c) 2026 Designite. All rights reserved.
+Analyzing projects...
+Analyzing projects - Done.
+Exporting results in CSV files...
+Exporting results in CSV files - Done.
+--------Analysis summary--------
+Solution path: C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\799953468_cloudreve-client.verify\CloudreveMac.sln
+Total namespaces: 6	Total classes: 68
+Total methods: 312	Total lines of code: 6134
+Total architecture smells: 3
+Total design smells: 46
+Total implementation smells: 373
+Total testability smells: 38
+Total test smells: 0
+Total duplication: 0%
+--------------------------------
+Processing complete.
