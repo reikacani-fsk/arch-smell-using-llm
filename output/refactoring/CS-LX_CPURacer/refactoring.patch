@@ -1,0 +1,701 @@
+diff --git a/src/CPURacer.App/App.xaml.cs b/src/CPURacer.App/App.xaml.cs
+index 560bbcc..221f272 100644
+--- a/src/CPURacer.App/App.xaml.cs
++++ b/src/CPURacer.App/App.xaml.cs
+@@ -5,7 +5,6 @@ using System.Windows.Threading;
+ using CPURacer.Capture;
+ using CPURacer.Game;
+ using CPURacer.Localization;
+-using CPURacer.Overlay;
+ using CPURacer.Taskmgr;
+ using Application = System.Windows.Application;
+ using Forms = System.Windows.Forms;
+@@ -36,8 +35,7 @@ public partial class App : Application
+     private ToolStripMenuItem? _langMenuItem;
+     private ToolStripMenuItem? _langEnItem;
+     private ToolStripMenuItem? _langZhItem;
+-    private OverlayWindow? _overlay;
+-    private NativeExternalOverlay? _nativeOverlay;
++    private OverlayHost? _overlays;
+     private TaskmgrWatcher? _watcher;
+     private bool _debugOverlay;
+     private bool _showFitPolyline;
+@@ -74,19 +72,9 @@ public partial class App : Application
+         Locale.Changed += OnLocaleChanged;
+         GameInput.Install();
+ 
+-        _overlay = new OverlayWindow
+-        {
+-            ShowDebugChrome = _debugOverlay,
+-            ShowFitPolyline = _showFitPolyline,
+-        };
+-        _nativeOverlay = new NativeExternalOverlay
+-        {
+-            ShowDebugChrome = _debugOverlay,
+-            ShowFitPolyline = _showFitPolyline,
+-        };
++        _overlays = new OverlayHost(_followMode, _debugOverlay, _showFitPolyline);
+         // Terrain egress only — never run physics inside TickExternalFrame.
+-        _overlay.HeightFieldUpdated += OnHeightFieldUpdated;
+-        _nativeOverlay.HeightFieldUpdated += OnHeightFieldUpdated;
++        _overlays.HeightFieldUpdated += OnHeightFieldUpdated;
+ 
+         _watcher = new TaskmgrWatcher();
+         _watcher.SetFollowMode(_followMode);
+@@ -307,14 +295,9 @@ public partial class App : Application
+             }
+ 
+             _showFitPolyline = _fitItem.Checked;
+-            if (_overlay is not null)
++            if (_overlays is not null)
+             {
+-                _overlay.ShowFitPolyline = _showFitPolyline;
+-            }
+-
+-            if (_nativeOverlay is not null)
+-            {
+-                _nativeOverlay.ShowFitPolyline = _showFitPolyline;
++                _overlays.ShowFitPolyline = _showFitPolyline;
+             }
+         };
+         _advancedItem.DropDownItems.Add(_fitItem);
+@@ -399,7 +382,7 @@ public partial class App : Application
+ 
+         if (_overlayItem is not null)
+         {
+-            _overlayItem.Text = _overlay?.ForceVisible == true
++            _overlayItem.Text = _overlays?.ManualPlaceholderVisible == true
+                 ? Strings.TrayManualOverlayCancel
+                 : Strings.TrayManualOverlay;
+         }
+@@ -441,28 +424,12 @@ public partial class App : Application
+ 
+     private void SetCenterPrompt(string? expanded)
+     {
+-        if (_nativeOverlay is not null)
+-        {
+-            _nativeOverlay.CenterPrompt = expanded;
+-        }
+-
+-        if (_overlay is not null)
+-        {
+-            _overlay.CenterPrompt = expanded;
+-        }
++        _overlays?.SetCenterPrompt(expanded);
+     }
+ 
+     private void ClearPlayerBanners()
+     {
+-        if (_nativeOverlay is not null)
+-        {
+-            _nativeOverlay.PlayerBanner = null;
+-        }
+-
+-        if (_overlay is not null)
+-        {
+-            _overlay.PlayerBanner = null;
+-        }
++        _overlays?.ClearPlayerBanners();
+     }
+ 
+     private void RefreshStagePrompts()
+@@ -505,7 +472,7 @@ public partial class App : Application
+     /// <summary>Child-only capture path (External uses TickExternalFrame).</summary>
+     private void CaptureTickChild()
+     {
+-        if (_overlay is null || _watcher is null || !_watcher.IsTracking)
++        if (_overlays is null || _watcher is null || !_watcher.IsTracking)
+         {
+             return;
+         }
+@@ -520,7 +487,7 @@ public partial class App : Application
+         {
+             _captureFailStreak = 0;
+             _capStatus = "cap=sleep";
+-            _overlay.SetHeightField(null, _capStatus);
++            _overlays.SetChildHeightField(null, _capStatus);
+             UpdateTrayTip(roi);
+             return;
+         }
+@@ -533,11 +500,11 @@ public partial class App : Application
+             _capStatus = $"cap=fail({_captureFailStreak})";
+             if (_captureFailStreak < 3)
+             {
+-                _overlay.SetCaptureStatus(_capStatus);
++                _overlays.SetChildCaptureStatus(_capStatus);
+             }
+             else
+             {
+-                _overlay.SetHeightField(null, _capStatus);
++                _overlays.SetChildHeightField(null, _capStatus);
+             }
+ 
+             UpdateTrayTip(roi);
+@@ -549,12 +516,12 @@ public partial class App : Application
+         if (field is null)
+         {
+             _capStatus = $"cap={_screenCapture.Name}-ok extract=skip";
+-            _overlay.SetCaptureStatus(_capStatus);
++            _overlays.SetChildCaptureStatus(_capStatus);
+         }
+         else
+         {
+             _capStatus = $"cap={_screenCapture.Name}-ok cols={field.PlotWidth}";
+-            _overlay.SetHeightField(field, _capStatus);
++            _overlays.SetChildHeightField(field, _capStatus);
+         }
+ 
+         UpdateTrayTip(roi);
+@@ -566,7 +533,7 @@ public partial class App : Application
+     /// </summary>
+     private void TickExternalFrameSafe()
+     {
+-        if (_nativeOverlay is null || _watcher is null || !_watcher.IsTracking)
++        if (_overlays is null || _watcher is null || !_watcher.IsTracking)
+         {
+             return;
+         }
+@@ -578,7 +545,7 @@ public partial class App : Application
+ 
+         try
+         {
+-            _nativeOverlay.TickExternalFrame(_windowCapture, _extractor);
++            _overlays.TickExternalFrame(_windowCapture, _extractor);
+             _externalFrameFailStreak = 0;
+         }
+         catch (Exception ex)
+@@ -660,14 +627,7 @@ public partial class App : Application
+             _spaceWasDown = deadSpace;
+ 
+             var deadCar = _race.GetCarState();
+-            if (_followMode == TrackFollowMode.External)
+-            {
+-                _nativeOverlay?.SetCarPose(deadCar);
+-            }
+-            else
+-            {
+-                _overlay?.SetCarPose(deadCar);
+-            }
++            _overlays?.SetCarPose(deadCar);
+ 
+             RenderExternalNow();
+             return;
+@@ -715,19 +675,7 @@ public partial class App : Application
+         }
+ 
+         var car = _race.GetCarState();
+-        if (_followMode == TrackFollowMode.External)
+-        {
+-            if (_nativeOverlay is not null)
+-            {
+-                _nativeOverlay.PlayerBanner = null;
+-                _nativeOverlay.SetCarPose(car);
+-            }
+-        }
+-        else if (_overlay is not null)
+-        {
+-            _overlay.PlayerBanner = null;
+-            _overlay.SetCarPose(car);
+-        }
++        _overlays?.ShowRunningCar(car);
+ 
+         // Edge-only menu sync (e.g. running → dead). Never every-frame SyncRaceMenu.
+         if (wasRunning != _race.IsRunning)
+@@ -741,10 +689,7 @@ public partial class App : Application
+     /// <summary>External 模式：物理步进/提示更新后立即用最新地形重绘，保证画面配对。</summary>
+     private void RenderExternalNow()
+     {
+-        if (_followMode == TrackFollowMode.External)
+-        {
+-            _nativeOverlay?.RenderNow();
+-        }
++        _overlays?.RenderNow();
+     }
+ 
+     private void PollDebugToggle()
+@@ -761,14 +706,9 @@ public partial class App : Application
+     private void SetDebugChrome(bool on, bool syncMenu)
+     {
+         _debugOverlay = on;
+-        if (_overlay is not null)
++        if (_overlays is not null)
+         {
+-            _overlay.ShowDebugChrome = on;
+-        }
+-
+-        if (_nativeOverlay is not null)
+-        {
+-            _nativeOverlay.ShowDebugChrome = on;
++            _overlays.ShowDebugChrome = on;
+         }
+ 
+         if (syncMenu && _debugItem is not null && _debugItem.Checked != on)
+@@ -813,9 +753,7 @@ public partial class App : Application
+             return;
+         }
+ 
+-        var field = _followMode == TrackFollowMode.External
+-            ? _nativeOverlay?.CurrentHeightField
+-            : _overlay?.CurrentHeightField;
++        var field = _overlays?.CurrentHeightField;
+         var roi = _watcher.CurrentRoi;
+ 
+         string tip;
+@@ -835,14 +773,7 @@ public partial class App : Application
+ 
+         ClearPlayerBanners();
+         SetCenterPrompt(FigglePrompt.Expand(tip));
+-        if (_followMode == TrackFollowMode.External)
+-        {
+-            _nativeOverlay?.SetCarPose(null);
+-        }
+-        else
+-        {
+-            _overlay?.SetCarPose(null);
+-        }
++        _overlays?.SetCarPose(null);
+     }
+ 
+     private void ClearBanners()
+@@ -910,8 +841,7 @@ public partial class App : Application
+         {
+             _raceWanted = false;
+             _race.Stop();
+-            _overlay?.SetCarPose(null);
+-            _nativeOverlay?.SetCarPose(null);
++            _overlays?.ClearCarPoses();
+             SyncRaceHostLoop();
+             SyncRaceMenu();
+             UpdateTrayTip(_watcher?.CurrentRoi);
+@@ -928,9 +858,7 @@ public partial class App : Application
+             return;
+         }
+ 
+-        var field = _followMode == TrackFollowMode.External
+-            ? _nativeOverlay?.CurrentHeightField
+-            : _overlay?.CurrentHeightField;
++        var field = _overlays?.CurrentHeightField;
+         if (field is null)
+         {
+             Forms.MessageBox.Show(
+@@ -952,9 +880,7 @@ public partial class App : Application
+             return;
+         }
+ 
+-        var field = _followMode == TrackFollowMode.External
+-            ? _nativeOverlay?.CurrentHeightField
+-            : _overlay?.CurrentHeightField;
++        var field = _overlays?.CurrentHeightField;
+         if (field is null)
+         {
+             return;
+@@ -972,9 +898,7 @@ public partial class App : Application
+ 
+         _raceWanted = true;
+         _lastRaceTime = TimeSpan.Zero;
+-        var field = _followMode == TrackFollowMode.External
+-            ? _nativeOverlay?.CurrentHeightField
+-            : _overlay?.CurrentHeightField;
++        var field = _overlays?.CurrentHeightField;
+         if (field is not null)
+         {
+             _race.SetTerrain(field);
+@@ -1011,9 +935,7 @@ public partial class App : Application
+ 
+         _raceWanted = true;
+         _lastRaceTime = TimeSpan.Zero;
+-        var field = _followMode == TrackFollowMode.External
+-            ? _nativeOverlay?.CurrentHeightField
+-            : _overlay?.CurrentHeightField;
++        var field = _overlays?.CurrentHeightField;
+         if (field is not null)
+         {
+             _race.SetTerrain(field);
+@@ -1048,21 +970,15 @@ public partial class App : Application
+         }
+ 
+         _followMode = mode;
++        if (_overlays is not null)
++        {
++            _overlays.Mode = mode;
++        }
++
+         _watcher?.SetFollowMode(mode);
+         if (_watcher?.IsTracking == true)
+         {
+-            if (mode == TrackFollowMode.External)
+-            {
+-                _overlay?.SetCarPose(null);
+-                _overlay?.ClearRoi();
+-                _nativeOverlay?.ApplyRoi(_watcher.CurrentRoi);
+-            }
+-            else
+-            {
+-                _nativeOverlay?.SetCarPose(null);
+-                _nativeOverlay?.ClearRoi();
+-                _overlay?.ApplyRoi(_watcher.CurrentRoi);
+-            }
++            _overlays?.SwitchToActive(_watcher.CurrentRoi);
+         }
+ 
+         SyncPipelineClocks();
+@@ -1085,14 +1001,7 @@ public partial class App : Application
+ 
+     private void OnRoiChanged(ChartRoi? roi)
+     {
+-        if (_followMode == TrackFollowMode.External)
+-        {
+-            _nativeOverlay?.ApplyRoi(roi);
+-        }
+-        else
+-        {
+-            _overlay?.ApplyRoi(roi);
+-        }
++        _overlays?.ApplyRoi(roi);
+ 
+         UpdateTrayTip(roi);
+     }
+@@ -1150,11 +1059,11 @@ public partial class App : Application
+             return;
+         }
+ 
+-        var show = _followMode == TrackFollowMode.External && _nativeOverlay is not null
+-            ? _nativeOverlay.IsVisible
++        var show = _followMode == TrackFollowMode.External && _overlays is not null
++            ? _overlays.ExternalVisible
+             : roi.Value.ShouldShow;
+-        var cap = _followMode == TrackFollowMode.External && _nativeOverlay is not null
+-            ? _nativeOverlay.DiagnosticStatus
++        var cap = _followMode == TrackFollowMode.External && _overlays is not null
++            ? _overlays.ExternalDiagnosticStatus
+             : _capStatus;
+         _statusItem.Text =
+             $"{Strings.TrayStatusPrefix}{roi.Value.Width}x{roi.Value.Height} ({backend}/{follow}) show={show} {cap} {race}";
+@@ -1176,8 +1085,7 @@ public partial class App : Application
+     {
+         if (_watcher is null
+             || _trackItem is null
+-            || _overlay is null
+-            || _nativeOverlay is null
++            || _overlays is null
+             || _captureTimer is null
+             || _watcher.IsTracking)
+         {
+@@ -1199,14 +1107,7 @@ public partial class App : Application
+         _captureFailStreak = 0;
+         _externalFrameFailStreak = 0;
+         _capStatus = "cap=…";
+-        if (_followMode == TrackFollowMode.External)
+-        {
+-            _nativeOverlay.ApplyRoi(_watcher.CurrentRoi);
+-        }
+-        else
+-        {
+-            _overlay.ApplyRoi(_watcher.CurrentRoi);
+-        }
++        _overlays.ApplyRoi(_watcher.CurrentRoi);
+ 
+         SyncPipelineClocks();
+         UpdateTrayTip(_watcher.CurrentRoi);
+@@ -1216,8 +1117,7 @@ public partial class App : Application
+     {
+         if (_watcher is null
+             || _trackItem is null
+-            || _overlay is null
+-            || _nativeOverlay is null
++            || _overlays is null
+             || _captureTimer is null
+             || !_watcher.IsTracking)
+         {
+@@ -1226,8 +1126,7 @@ public partial class App : Application
+ 
+         _raceWanted = false;
+         _race.Stop();
+-        _overlay.SetCarPose(null);
+-        _nativeOverlay.SetCarPose(null);
++        _overlays.ClearCarPoses();
+         StopRaceHostLoop();
+         _captureTimer.Stop();
+         _watcher.Stop();
+@@ -1235,9 +1134,7 @@ public partial class App : Application
+         _capStatus = "";
+         _captureFailStreak = 0;
+         _externalFrameFailStreak = 0;
+-        _overlay.SetHeightField(null);
+-        _overlay.ClearRoi();
+-        _nativeOverlay.ClearRoi();
++        _overlays.ResetChart();
+         ClearBanners();
+         SyncRaceMenu();
+         UpdateTrayTip(null);
+@@ -1245,21 +1142,20 @@ public partial class App : Application
+ 
+     private void ToggleOverlayManual()
+     {
+-        if (_overlay is null || _overlayItem is null)
++        if (_overlays is null || _overlayItem is null)
+         {
+             return;
+         }
+ 
+-        if (_overlay.ForceVisible)
++        if (_overlays.ManualPlaceholderVisible)
+         {
+-            _overlay.HidePlaceholder();
++            _overlays.HidePlaceholder();
+             _overlayItem.Checked = false;
+             _overlayItem.Text = Strings.TrayManualOverlay;
+         }
+         else
+         {
+-            _overlay.ShowDebugChrome = _debugOverlay;
+-            _overlay.ShowPlaceholder();
++            _overlays.ShowPlaceholder(_debugOverlay);
+             _overlayItem.Checked = true;
+             _overlayItem.Text = Strings.TrayManualOverlayCancel;
+         }
+@@ -1319,18 +1215,11 @@ public partial class App : Application
+         _watcher?.Dispose();
+         _watcher = null;
+ 
+-        if (_overlay is not null)
+-        {
+-            _overlay.HeightFieldUpdated -= OnHeightFieldUpdated;
+-            _overlay.Close();
+-            _overlay = null;
+-        }
+-
+-        if (_nativeOverlay is not null)
++        if (_overlays is not null)
+         {
+-            _nativeOverlay.HeightFieldUpdated -= OnHeightFieldUpdated;
+-            _nativeOverlay.Dispose();
+-            _nativeOverlay = null;
++            _overlays.HeightFieldUpdated -= OnHeightFieldUpdated;
++            _overlays.Dispose();
++            _overlays = null;
+         }
+ 
+         if (_tray is not null)
+diff --git a/src/CPURacer.App/OverlayHost.cs b/src/CPURacer.App/OverlayHost.cs
+new file mode 100644
+index 0000000..bd566d0
+--- /dev/null
++++ b/src/CPURacer.App/OverlayHost.cs
+@@ -0,0 +1,216 @@
++using CPURacer.Capture;
++using CPURacer.Game;
++using CPURacer.Overlay;
++using CPURacer.Taskmgr;
++
++namespace CPURacer.App;
++
++/// <summary>
++/// Owns the two overlay surfaces (WPF child <see cref="OverlayWindow"/> and the
++/// native External overlay) and routes every overlay operation to the surface
++/// that belongs to the current follow mode.
++/// </summary>
++internal sealed class OverlayHost : IDisposable
++{
++    private readonly OverlayWindow _window;
++    private readonly NativeExternalOverlay _native;
++
++    public OverlayHost(TrackFollowMode mode, bool showDebugChrome, bool showFitPolyline)
++    {
++        Mode = mode;
++        _window = new OverlayWindow
++        {
++            ShowDebugChrome = showDebugChrome,
++            ShowFitPolyline = showFitPolyline,
++        };
++        _native = new NativeExternalOverlay
++        {
++            ShowDebugChrome = showDebugChrome,
++            ShowFitPolyline = showFitPolyline,
++        };
++        _window.HeightFieldUpdated += OnHeightFieldUpdated;
++        _native.HeightFieldUpdated += OnHeightFieldUpdated;
++    }
++
++    /// <summary>Terrain egress of either overlay surface.</summary>
++    public event Action<HeightField>? HeightFieldUpdated;
++
++    /// <summary>Follow mode that selects the active overlay surface.</summary>
++    public TrackFollowMode Mode { get; set; }
++
++    private bool IsExternal => Mode == TrackFollowMode.External;
++
++    /// <summary>Terrain of the active overlay surface.</summary>
++    public HeightField? CurrentHeightField => IsExternal
++        ? _native.CurrentHeightField
++        : _window.CurrentHeightField;
++
++    public bool ShowDebugChrome
++    {
++        get => _window.ShowDebugChrome;
++        set
++        {
++            _window.ShowDebugChrome = value;
++            _native.ShowDebugChrome = value;
++        }
++    }
++
++    public bool ShowFitPolyline
++    {
++        get => _window.ShowFitPolyline;
++        set
++        {
++            _window.ShowFitPolyline = value;
++            _native.ShowFitPolyline = value;
++        }
++    }
++
++    /// <summary>Whether the manual (debug) placeholder of the child overlay is shown.</summary>
++    public bool ManualPlaceholderVisible => _window.ForceVisible;
++
++    /// <summary>Visibility of the native External overlay.</summary>
++    public bool ExternalVisible => _native.IsVisible;
++
++    /// <summary>Diagnostic status of the native External overlay.</summary>
++    public string ExternalDiagnosticStatus => _native.DiagnosticStatus;
++
++    public void SetCenterPrompt(string? expanded)
++    {
++        _native.CenterPrompt = expanded;
++        _window.CenterPrompt = expanded;
++    }
++
++    public void ClearPlayerBanners()
++    {
++        _native.PlayerBanner = null;
++        _window.PlayerBanner = null;
++    }
++
++    /// <summary>Sets the car pose on the active overlay surface.</summary>
++    public void SetCarPose(CarState? pose)
++    {
++        if (IsExternal)
++        {
++            _native.SetCarPose(pose);
++        }
++        else
++        {
++            _window.SetCarPose(pose);
++        }
++    }
++
++    /// <summary>Clears the player banner and shows the running car on the active overlay surface.</summary>
++    public void ShowRunningCar(CarState? pose)
++    {
++        if (IsExternal)
++        {
++            _native.PlayerBanner = null;
++            _native.SetCarPose(pose);
++        }
++        else
++        {
++            _window.PlayerBanner = null;
++            _window.SetCarPose(pose);
++        }
++    }
++
++    /// <summary>Removes the car from both overlay surfaces.</summary>
++    public void ClearCarPoses()
++    {
++        _window.SetCarPose(null);
++        _native.SetCarPose(null);
++    }
++
++    /// <summary>Applies the chart ROI to the active overlay surface.</summary>
++    public void ApplyRoi(ChartRoi? roi)
++    {
++        if (IsExternal)
++        {
++            _native.ApplyRoi(roi);
++        }
++        else
++        {
++            _window.ApplyRoi(roi);
++        }
++    }
++
++    /// <summary>
++    /// After a follow-mode switch: clears the inactive surface and applies the ROI
++    /// to the active one.
++    /// </summary>
++    public void SwitchToActive(ChartRoi? roi)
++    {
++        if (IsExternal)
++        {
++            _window.SetCarPose(null);
++            _window.ClearRoi();
++            _native.ApplyRoi(roi);
++        }
++        else
++        {
++            _native.SetCarPose(null);
++            _native.ClearRoi();
++            _window.ApplyRoi(roi);
++        }
++    }
++
++    /// <summary>Drops the terrain and ROI of both surfaces (tracking stopped).</summary>
++    public void ResetChart()
++    {
++        _window.SetHeightField(null);
++        _window.ClearRoi();
++        _native.ClearRoi();
++    }
++
++    /// <summary>External terrain feed: capture + extract + SetTerrain + placement.</summary>
++    public void TickExternalFrame(IFrameCapture capture, HeightFieldExtractor extractor)
++    {
++        _native.TickExternalFrame(capture, extractor);
++    }
++
++    /// <summary>External mode: redraw immediately with the latest terrain.</summary>
++    public void RenderNow()
++    {
++        if (IsExternal)
++        {
++            _native.RenderNow();
++        }
++    }
++
++    /// <summary>Child mode: sets the captured terrain of the child overlay.</summary>
++    public void SetChildHeightField(HeightField? field, string captureStatus)
++    {
++        _window.SetHeightField(field, captureStatus);
++    }
++
++    /// <summary>Child mode: updates the capture status of the child overlay.</summary>
++    public void SetChildCaptureStatus(string captureStatus)
++    {
++        _window.SetCaptureStatus(captureStatus);
++    }
++
++    public void ShowPlaceholder(bool showDebugChrome)
++    {
++        _window.ShowDebugChrome = showDebugChrome;
++        _window.ShowPlaceholder();
++    }
++
++    public void HidePlaceholder()
++    {
++        _window.HidePlaceholder();
++    }
++
++    private void OnHeightFieldUpdated(HeightField field)
++    {
++        HeightFieldUpdated?.Invoke(field);
++    }
++
++    public void Dispose()
++    {
++        _window.HeightFieldUpdated -= OnHeightFieldUpdated;
++        _window.Close();
++
++        _native.HeightFieldUpdated -= OnHeightFieldUpdated;
++        _native.Dispose();
++    }
++}
