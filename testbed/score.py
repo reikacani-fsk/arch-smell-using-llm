@@ -117,10 +117,9 @@ def score_refactorings():
     for s in json.loads(REFACTORINGS.read_text(encoding="utf-8"))["smells"]:
         d, answer = s["designite"], s.get("answer") or {}
         llm_types = answer.get("refactorings", [])
-        verdict_ = (s.get("checks") or {}).get("verdict") or ("no_answer" if s.get("error") else "not_reproduced")
         expected = next((e for e in TRUTH["smells"] if matches(e, d)), None)
         row = {"smell": f"{d['Smell']} in {d['Namespace']}", "expected_types": "", "llm_types": "; ".join(llm_types),
-               "type_match": "", "verdict": verdict_, "llm_refactoring": refactoring(answer),
+               "type_match": "", "verdict": s["verdict"], "llm_refactoring": refactoring(answer),
                "ground_truth_refactoring": ""}
         if expected:
             seen.add(expected["id"])
@@ -129,7 +128,7 @@ def score_refactorings():
                        type_match=("yes" if set(types) & set(llm_types) else "no") if llm_types else "",
                        ground_truth_refactoring=expected["refactoring"]["fix"])
         else:
-            row["verdict"] = f"not_in_ground_truth ({verdict_})"
+            row["verdict"] = f"not_in_ground_truth ({s['verdict']})"
         rows.append(row)
     rows += [{"smell": e["id"], "expected_types": "; ".join(e["refactoring"]["types"]), "llm_types": "",
               "type_match": "", "verdict": "not_found_by_designite", "llm_refactoring": "",

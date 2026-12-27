@@ -1,36 +1,25 @@
 """Asks an LLM agent to refactor all architectural smells Designite found in a repo, and checks the result (RQ3).
-One agent session per repo, for all its smells at once, in a git worktree at the analyzed commit. The agent gets every
-smell (Designite's finding, participating classes and the files declaring them), the smells' definitions
-(prompts/arch_smells.md, without the reporting rules), and Designite's namespace dependency graph at the analyzed
-commit (Designite_*_NamespaceMetrics.csv of scripts/analyze.sh: per namespace Ca, Ce and I in types, per dependency the
-types behind it). It reads and edits the code with list_files, read_file, grep, edit_file, write_file and delete_file,
-can call build and, if the solution has test projects, run_tests, and ends with submit_refactoring: a summary, and per
-smell the refactorings applied, the steps and a rationale. prompts/refactor_smell.md is the system prompt; it also says
-what Designite counts as a component, a dependency and a class, and how it detects each smell. Designite is not
-available to the agent.
-Its changes are committed in the worktree and checked once:
-  1. builds          dotnet build of the solution succeeds
-  2. tests_pass      dotnet test succeeds; no_tests if the solution has no test project, failing_before if the tests
-                     already fail at the analyzed commit
-  3. smell_removed   per smell: Designite no longer finds it (the same smell as in verify.py: smell, project and
-                     namespace, and for Cyclic Dependency and Scattered Functionality the components), and does not
-                     find it again under other names either: a smell Designite finds after the refactoring but not at
-                     the analyzed commit is the old smell found again (renamed, or split into several) if it is the
-                     same smell in the same project with mostly the same participating classes (found_again)
-  4. new smells      smells Designite finds after the refactoring but not at the analyzed commit, and that are not an
-                     old smell found again: one row each
-Needs:   Windows (Designite), the .NET SDK, tools/designite/DesigniteConsole.dll, repos cloned and Designite results from
+One session per repo, for all its smells at once, in a git worktree at the analyzed commit. The repos run in
+parallel; only Designite runs one at a time.
+  1. Designite, dotnet build and dotnet test run on the unchanged code (the baseline).
+  2. The agent gets every smell and Designite's namespace dependency graph; the system prompt
+     (prompts/refactor_smell.md) has Designite's rules from prompts/arch_smells.md. It reads and edits the code, can
+     build and test it, but cannot run Designite, and ends with submit_refactoring.
+  3. Its changes are committed and checked with dotnet build, dotnet test and Designite. The verdict of a smell is
+     fixed, not_fixed, renamed (Designite finds it only under other names: not fixed) or, for all smells of the repo,
+     broken_build, tests_fail (but passed before), unverifiable (Designite failed) or no_answer (the session failed).
+     A smell found only after the refactoring, and not an old one renamed, is a new_smell.
+Needs:   Windows (Designite), the .NET SDK, tools/designite/DesigniteConsole.dll, repos and Designite results from
          scripts/analyze.sh, and ANTHROPIC_API_KEY in .env
-Usage:   python scripts/refactor.py owner/repo [...]    refactor the smells of the given repos
+Usage:   python scripts/refactor.py                     all repos with Designite results
+         python scripts/refactor.py owner/repo [...]    only the given repos
 Output:  output/refactoring/<owner>_<repo>/
-           refactoring.csv      one row per smell and per new smell, see COLUMNS
-           refactorings.json    the LLM's summary; per smell Designite's finding, the LLM's answer and the checks; the
-                                new smells; every step of the session (text and tool calls), token usage, and
-                                what the context safeguards did (see explain.explore)
+           refactoring.csv      one row per smell, and one per new smell (without id), see COLUMNS
+           refactorings.json    the smells with the LLM's answers and verdicts, and the session (steps, token usage)
            refactorings.md      the same, readable
            refactoring.patch    the code changes
            prompt.md            the first message of the session
-           designite/<commit>/  Designite's results at the analyzed commit and after the refactoring
+           designite/<commit>/  Designite's results before and after the refactoring
 """
 import argparse
 import csv
@@ -39,41 +28,33 @@ import os
 import re
 import shutil
 import subprocess
+import threading
+import time
 
 import anthropic
 
-from compare import DESIGNITE, designite, read as read_csv
-from explain import PAGE_LINES, START, class_files, context_note, definition, explore, git, page, smell_files, tool
+from compare import DESIGNITE, designite, read as read_csv, simple_names
+from explain import DEFINITIONS, PAGE_LINES, START, class_files, context_note, explore, git, page, smell_files, tool
 from llm_analyze import EFFORT, MODEL, ROOT, projects
 from verify import DESIGNITE_DIR, key, remove_worktree, smells_at, solution
 
 OUT = ROOT / "output" / "refactoring"
-SYSTEM = (ROOT / "prompts" / "refactor_smell.md").read_text(encoding="utf-8")
-MAX_STEPS = 200             # model turns per session; a session that has not submitted by then fails
+RULES = DEFINITIONS[DEFINITIONS.index("# Unit of analysis"):DEFINITIONS.index("# Reporting rules")].strip()
+SYSTEM = (ROOT / "prompts" / "refactor_smell.md").read_text(encoding="utf-8").replace("{rules}", RULES)
+LOCK = threading.Lock()     # the repos run in parallel, but Designite and the generation of a .sln one at a time
 DOTNET_TIMEOUT = 20 * 60    # seconds per dotnet build or test
 TEST_PROJECT = re.compile(r"Microsoft\.NET\.Test\.Sdk|<IsTestProject>\s*true|xunit|nunit|mstest", re.I)
+SAME_CLASSES = 0.5          # share of a new smell's classes that must come from a removed smell to be that smell renamed
 REFACTORINGS = ["Move Class", "Move Method", "Extract Class", "Extract Component", "Split Component",
                 "Merge Components", "Invert Dependency", "Replace Type with Data", "Consolidate Duplicate Logic",
                 "Make Interface Explicit", "Other"]   # the catalog in prompts/refactor_smell.md
-COLUMNS = {
-    "id": "number of the smell in the prompt; empty for a new smell", "smell": "", "project": "", "namespace": "",
-    "description": "Designite's description: at the analyzed commit, or after the refactoring for a new smell",
-    "refactoring_type": "the refactorings the LLM applied for this smell, from the catalog in prompts/refactor_smell.md",
-    "builds": "yes or no: dotnet build succeeds after the refactoring (the same for all rows)",
-    "tests_pass": "yes, no, no_tests (no test project) or failing_before (the tests fail at the analyzed commit); "
-                  "the same for all rows",
-    "smell_removed": "yes: Designite no longer finds the smell; no: it finds it as before; renamed: it finds it only "
-                     "under other names (see found_as); empty if Designite failed, and for new smells",
-    "found_as": "where Designite finds the smell under other names after the refactoring (renamed, or split off): "
-                "namespace, and for a smell between components the components it names; several separated by ' | '",
-    "verdict": "fixed, not_fixed, renamed (only found under other names: not fixed), tests_fail, broken_build, "
-               "unverifiable (Designite failed on the refactored code), not_reproduced (Designite does not find the "
-               "smell at the analyzed commit in this run; not given to the LLM), no_answer (the session failed, or "
-               "the LLM did not answer this smell) or new_smell (found after the refactoring, neither at the analyzed "
-               "commit nor as an old smell under other names)",
-}
-RELATIONS = {"Cyclic Dependency", "Unstable Dependency", "Scattered Functionality"}   # smells between components
-FOUND_AGAIN = 0.5   # share of a new smell's participating classes that must be in an old smell for it to be that smell
+COLUMNS = ["id", "smell", "project", "namespace", "description",   # Designite's finding; id is its number in the prompt
+           "refactoring_type",   # the refactorings the LLM applied for the smell
+           "builds",             # yes or no
+           "tests_pass",         # yes, no, no_tests (no test project) or failing_before (they already fail before)
+           "smell_removed",      # yes, no, renamed, or empty if Designite failed
+           "found_as",           # renamed: the namespace Designite finds the smell in now
+           "verdict"]
 
 FILE = {"type": "string", "description": "repo-relative file path"}
 DIR = {"type": "string", "description": "repo-relative directory, or empty for the whole repo"}
@@ -85,8 +66,8 @@ ANSWER = {
     "properties": {
         "smell_id": {"type": "integer"},
         "refactorings": {"type": "array", "items": {"type": "string", "enum": REFACTORINGS}},
-        "steps": {"type": "array", "items": {"type": "string"}},
-        "rationale": {"type": "string"},
+        "steps": {"type": "array", "items": TEXT},
+        "rationale": TEXT,
     },
 }
 TOOLS = [
@@ -132,23 +113,39 @@ def write(p, text, newline="\n", bom=False):
     p.write_bytes((b"\xef\xbb\xbf" if bom else b"") + text.replace("\r\n", "\n").replace("\n", newline).encode("utf-8"))
 
 
+def csprojs(sln):
+    """The C# projects the .sln lists, as written there, that exist in the repo."""
+    listed = re.findall(r'"([^"]+\.csproj)"', sln.read_text(encoding="utf-8-sig", errors="replace"))
+    return [p for p in listed if (sln.parent / p.replace("\\", "/")).is_file()]
+
+
 def dotnet(worktree, command, sln):
-    """Runs `dotnet build` or `dotnet test` on the solution. Returns (succeeded, output). No MSBuild nodes stay
-    behind (-nodeReuse:false), so they cannot keep files of the worktree open."""
+    """Runs `dotnet build` or `dotnet test` on the C# projects of the solution. Returns (succeeded, output). They are
+    given as a solution filter, since dotnet cannot build the others (e.g. C++). Options are environment variables,
+    since the Microsoft.Testing.Platform test runner rejects MSBuild options; without node reuse no MSBuild process
+    stays behind and keeps files of the worktree open."""
+    slnf = sln.with_name("refactor.slnf")
+    slnf.write_text(json.dumps({"solution": {"path": sln.name, "projects": csprojs(sln)}}), encoding="utf-8")
     try:
-        done = subprocess.run(["dotnet", command, str(sln), "-nologo", "-nodeReuse:false"], cwd=worktree,
-                              capture_output=True, text=True, encoding="utf-8", errors="replace",
-                              stdin=subprocess.DEVNULL, timeout=DOTNET_TIMEOUT)
+        done = subprocess.run(["dotnet", command, str(slnf)], cwd=worktree, capture_output=True, text=True,
+                              encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=DOTNET_TIMEOUT,
+                              env={**os.environ, "MSBUILDDISABLENODEREUSE": "1", "DOTNET_NOLOGO": "1"})
     except subprocess.TimeoutExpired:
         return False, f"dotnet {command} timed out after {DOTNET_TIMEOUT // 60} minutes"
+    finally:
+        slnf.unlink()
     return done.returncode == 0, (done.stdout + done.stderr).replace(str(worktree) + os.sep, "")
+
+
+def errors(output):
+    """The error lines of a dotnet build, each once."""
+    return "\n".join(dict.fromkeys(l.strip() for l in output.splitlines() if re.search(r"\berror\b", l))) or output
 
 
 def run_tool(worktree, sln, name, args):
     """The result of tool `name` on the working copy; ValueError, OSError or CalledProcessError on failure."""
     if name == "list_files":
-        base = resolve(worktree, args["path"])
-        files = (p.relative_to(worktree) for p in base.rglob("*") if p.is_file())
+        files = (p.relative_to(worktree) for p in resolve(worktree, args["path"]).rglob("*") if p.is_file())
         return "\n".join(sorted(f.as_posix() for f in files if not {".git", "bin", "obj"} & set(f.parts))) or "no files"
     if name == "grep":
         path = args["path"].strip()
@@ -161,8 +158,7 @@ def run_tool(worktree, sln, name, args):
             raise
     if name == "build":
         ok, output = dotnet(worktree, "build", sln)
-        errors = dict.fromkeys(line.strip() for line in output.splitlines() if re.search(r"\berror\b", line))
-        return "Build succeeded." if ok else "\n".join(errors) or output
+        return "Build succeeded." if ok else errors(output)
     if name == "run_tests":
         ok, output = dotnet(worktree, "test", sln)
         return "All tests passed." if ok else "\n".join(output.splitlines()[-200:])
@@ -179,6 +175,8 @@ def run_tool(worktree, sln, name, args):
         return f"edited {path}"
     if name == "write_file":
         write(p, args["content"], *(read(p)[1:] if p.is_file() else ()))
+        # so that it is committed even if .gitignore matches its folder, e.g. build/
+        git(worktree, "add", "--force", "--", p.relative_to(worktree).as_posix())
         return f"wrote {path}"
     if name == "delete_file":
         p.unlink()
@@ -189,7 +187,8 @@ def run_tool(worktree, sln, name, args):
 def checkout(worktree, sha):
     git(worktree, "checkout", "-q", "--force", "--detach", sha)
     git(worktree, "clean", "-fdxq")
-    solution(worktree)   # git clean removes a .sln generated from a .slnx: generate it again
+    with LOCK:
+        solution(worktree)   # git clean removes a .sln generated from a .slnx: generate it again
 
 
 def commit_changes(worktree, message):
@@ -202,66 +201,40 @@ def commit_changes(worktree, message):
     return git(worktree, "rev-parse", "HEAD").strip()
 
 
-def has_tests(sln):
-    """Whether the solution contains a test project."""
-    for csproj in re.findall(r'"([^"]+\.csproj)"', sln.read_text(encoding="utf-8-sig", errors="replace")):
-        p = sln.parent / csproj.replace("\\", "/")
-        if p.is_file() and TEST_PROJECT.search(p.read_text(encoding="utf-8-sig", errors="replace")):
-            return True
-    return False
-
-
-# --- the session and its checks ----------------------------------------------------------------------------------
+# --- the prompt --------------------------------------------------------------------------------------------------
 
 def dependency_graph(name):
-    """Designite's namespace dependency graph at the analyzed commit, as text, from the Designite_*_NamespaceMetrics.csv
-    of scripts/analyze.sh: per namespace Ca, Ce and I counted in types (as for Unstable Dependency), per dependency the
-    types on both sides, and the average degree (as for Dense Structure, which counts every namespace Designite lists,
-    also those without dependencies). Empty if there are no namespace metrics."""
+    """Designite's namespace dependency graph at the analyzed commit, from the NamespaceMetrics files of analyze.sh: per
+    namespace Ca, Ce and I in types, per dependency the types on both sides, and the average degree."""
     rows = [r for f in sorted((DESIGNITE / name).glob("Designite_*_NamespaceMetrics.csv")) for r in read_csv(f)]
-    if not rows:
-        return ""
-    longest_first = sorted({r["Namespace"] for r in rows}, key=len, reverse=True)
+    namespaces = sorted({r["Namespace"] for r in rows}, key=len, reverse=True)   # longest first
 
-    def types(value):
-        """[(namespace, simple name)] of the fully qualified types in a "Ca types" or "Ce types" cell."""
-        result = []
-        for t in dict.fromkeys(t.strip() for t in value.split("'")):
-            if t:
-                base = t.split("<")[0]   # e.g. JsonDictionaryStore<T>
-                ns = next((n for n in longest_first if base.startswith(n + ".")), base.rpartition(".")[0])
-                result.append((ns, t[len(ns) + 1:]))
+    def types(cell):
+        """{namespace: its types} in a "Ca types" or "Ce types" cell."""
+        result = {}
+        for t in filter(None, map(str.strip, cell.split("'"))):
+            ns = next((n for n in namespaces if t.startswith(n + ".")), t.rpartition(".")[0])
+            result.setdefault(ns, set()).add(t.removeprefix(ns + "."))
         return result
 
-    ca = {(r["Project"], r["Namespace"]): types(r["Ca types"]) for r in rows}
-    ce = {(r["Project"], r["Namespace"]): types(r["Ce types"]) for r in rows}
-    users_of = {}   # namespace -> the types of other namespaces that use it
-    for (_, ns), used_by in ca.items():
-        users_of.setdefault(ns, []).extend(used_by)
+    users = {}   # (X, Y): the types of namespace X that use Y; Y can be in several projects
+    for r in rows:
+        for x, names in types(r["Ca types"]).items():
+            users.setdefault((x, r["Namespace"]), set()).update(names)
 
     lines, edges = [], set()
     for r in rows:
-        k, ns = (r["Project"], r["Namespace"]), r["Namespace"]
-        head = f"{ns} (project {r['Project']}): "
-        if not ca[k] and not ce[k]:
-            lines.append(head + "no dependencies")
-            continue
-        lines.append(head + f"Ca {len(ca[k])}, Ce {len(ce[k])}, I {len(ce[k]) / (len(ca[k]) + len(ce[k])):.2f}")
-        for target in sorted({n for n, _ in ce[k]}):
-            edges.add((ns, target))
-            used = ", ".join(sorted(t for n, t in ce[k] if n == target))
-            users = sorted(t for n, t in users_of.get(target, []) if n == ns)
-            verb = "uses" if len(users) == 1 else "use"
-            lines.append(f"  -> {target}: " + (f"{', '.join(users)} {verb} {used}" if users else f"uses {used}"))
-    lines.append(f"{len(rows)} namespaces and {len(edges)} dependencies: average degree "
-                 f"2 * {len(edges)} / {len(rows)} = {2 * len(edges) / len(rows):.2f}")
-    intro = ("Designite's namespace dependency graph of the whole solution at the analyzed version. For each namespace: "
-             "Ca and Ce counted in types and I = Ce / (Ca + Ce), as for Unstable Dependency; then each of its "
-             "dependencies, with the types of the namespace that use the other namespace and the types they use there.")
-    return "\n".join([intro, ""] + lines)
+        x, used = r["Namespace"], types(r["Ce types"])
+        ca, ce = (sum(map(len, t.values())) for t in (types(r["Ca types"]), used))
+        lines.append(f"{x} (project {r['Project']}): Ca {ca}, Ce {ce}, I {ce / (ca + ce or 1):.2f}")
+        for y in sorted(used):
+            edges.add((x, y))
+            lines.append(f"  -> {y}: {', '.join(sorted(users.get((x, y), [])))} use {', '.join(sorted(used[y]))}")
+    lines.append(f"{len(rows)} namespaces, {len(edges)} dependencies: average degree {2 * len(edges) / len(rows):.2f}")
+    return "\n".join(lines)
 
 
-def first_message(smells, sln, tests, graph=""):
+def first_message(smells, sln, tests_before, graph):
     parts = ["<smells>"]
     for s in smells:
         d = s["designite"]
@@ -273,254 +246,195 @@ def first_message(smells, sln, tests, graph=""):
                   f"Participating classes: {d['Participating classes']}",
                   "Files: " + ", ".join(s["files"]),
                   "</smell>"]
-    parts.append("</smells>")
-    parts.append("<definitions>")
-    for name in dict.fromkeys(s["designite"]["Smell"] for s in smells):
-        # without the reporting rules for detection ("Report one instance ...")
-        parts.append(f"## {name}\n{definition(name).split(chr(10) + 'Report')[0].strip()}")
-    parts.append("</definitions>")
-    if graph:
-        parts.append(f"<dependency_graph>\n{graph}\n</dependency_graph>")
-    parts.append(f"The solution is {sln}. It has {'test projects' if tests else 'no test projects'}.")
-    parts.append("Refactor the code so that the smells above are removed.")
+    tests = {"no_tests": "It has no test projects.", "yes": "It has test projects, and all tests pass.",
+             "failing_before": "It has test projects, but some tests already fail: do not try to fix those."}
+    parts += ["</smells>", "<dependency_graph>", graph, "</dependency_graph>",
+              f"The solution is {sln}. {tests[tests_before]}",
+              "Refactor the code so that the smells above are removed."]
     return "\n".join(parts)
 
 
-def row_of(d, **values):
-    row = dict.fromkeys(COLUMNS, "")
-    row.update(smell=d["Smell"], project=d["Project"], namespace=d["Namespace"], description=d["Description"])
-    return {**row, **values}
+# --- the checks --------------------------------------------------------------------------------------------------
+
+def smells_of(worktree, sha, cache):
+    """{key: Designite row} of the smells at commit `sha`, or None if Designite failed."""
+    with LOCK:
+        if smells_at(worktree, sha, cache) is None:
+            return None
+    return {key(d): d for d in designite(sha, base=cache)[0]}
 
 
-def verdict(row):
-    if row["builds"] == "no":
+def renamed_smells(before, after):
+    """{key of a removed smell: key of the new smell it is now}. Moving or renaming classes gives an unchanged smell a
+    new key. A new smell is therefore a removed one renamed if it is the same smell in the same project and at least
+    SAME_CLASSES of its classes (by simple name) are the removed smell's. Each is paired once, best matches first."""
+    pairs = []
+    for new in (k for k in after if k not in before):
+        names = simple_names(after[new])
+        for old in (k for k in before if k not in after and k[:2] == new[:2]):
+            shared = len(names & simple_names(before[old])) / (len(names) or 1)
+            if shared >= SAME_CLASSES:
+                pairs.append((shared, old, new))
+    renamed = {}
+    for _, old, new in sorted(pairs, key=lambda p: -p[0]):
+        if old not in renamed and new not in renamed.values():
+            renamed[old] = new
+    return renamed
+
+
+def verdict(builds, tests_pass, smell_removed):
+    if builds == "no":
         return "broken_build"
-    if row["tests_pass"] == "no":
+    if tests_pass == "no":
         return "tests_fail"
-    if not row["smell_removed"]:
-        return "unverifiable"
-    return {"yes": "fixed", "no": "not_fixed", "renamed": "renamed"}[row["smell_removed"]]
+    return {"yes": "fixed", "no": "not_fixed", "renamed": "renamed", "": "unverifiable"}[smell_removed]
 
 
-def class_names(d):
-    """The participating classes of a Designite row by simple name (e.g. InlineProgress<T>), so that moving them to
-    another namespace does not change them."""
-    names = set()
-    for c in d["Participating classes"].split(";"):
-        c = c.strip()
-        if c:
-            names.add(c[c.split("<")[0].rfind(".") + 1:])
-    return names
+def row_of(d, **values):
+    return {**dict.fromkeys(COLUMNS, ""), "smell": d["Smell"], "project": d["Project"], "namespace": d["Namespace"],
+            "description": d["Description"], **values}
 
 
-def place(d):
-    """Where Designite finds a smell: its namespace, and for a smell between components the components it names."""
-    if d["Smell"] not in RELATIONS:
-        return d["Namespace"]
-    components = [c.strip(" .") for c in d["Description"].split(":")[-1].split("'")]
-    return f"{d['Namespace']} ({', '.join(c for c in components if c)})"
-
-
-def found_again(old, new):
-    """Which of the `new` smells (Designite rows after the refactoring that are not at the analyzed commit) are an `old`
-    smell found again under other names. A new smell is the old smell it shares most participating classes with
-    (by simple name) if it is the same smell in the same project and at least FOUND_AGAIN of its participating
-    classes are the old smell's. A smell between components (RELATIONS) must also be in the same namespace, since
-    the namespace is where it is reported: e.g. a scattered method that now uses renamed components. A component's own
-    smell (God Component, Feature Concentration, Ambiguous Interface) moves with its classes, e.g. to the namespaces a
-    component was split into. Dense Structure is one per solution, so key() already matches it.
-    Returns {index in old: [the new smells it is found again as]}."""
-    found = {}
-    for n in new:
-        names = class_names(n)
-        if n["Smell"] == "Dense Structure" or not names:
-            continue
-        best = None
-        for i, o in enumerate(old):
-            if (o["Smell"], o["Project"]) != (n["Smell"], n["Project"]) or \
-                    (o["Smell"] in RELATIONS and o["Namespace"] != n["Namespace"]):
-                continue
-            shared = len(names & class_names(o))
-            if shared >= FOUND_AGAIN * len(names) and (best is None or shared > best[0]):
-                best = (shared, i)
-        if best:
-            found.setdefault(best[1], []).append(n)
-    return found
-
-
-def refactor(client, smells, text, worktree, commit, sln, tests, before, cache, out):
-    """Runs the agent session for all `smells`, commits and checks its changes. Adds each smell's answer and checks to
-    it. Returns (the rows of refactoring.csv, the session: summary, new smells, steps and usage, or error)."""
-    rows = [row_of(s["designite"], id=s["id"], verdict="not_reproduced") for s in smells if not s["reproduced"]]
-    given = [s for s in smells if s["reproduced"]]
-    if not given:
-        return rows, {"error": "no smell reproduced"}
-
-    def progress(number, step):
-        print(f"    step {number}: " + (", ".join(c["tool"] for c in step["calls"]) or "text only"), flush=True)
-
-    checkout(worktree, commit)
-    tools = TOOLS if tests else [t for t in TOOLS if t["name"] != "run_tests"]
-    try:
-        answer, steps, usage, context = explore(
-            client, text, SYSTEM, tools, lambda name, args: run_tool(worktree, sln, name, args),
-            "submit_refactoring", "Finish the refactoring and submit it with submit_refactoring.", MAX_STEPS, progress)
-        if context_note(context):
-            print("    context" + context_note(context).removeprefix(","))
-    except (anthropic.APIError, RuntimeError) as e:
-        print(f"    LLM failed: {e}")
-        for s in given:
-            s["error"] = str(e)
-        return rows + [row_of(s["designite"], id=s["id"], verdict="no_answer") for s in given], {"error": str(e)}
-
-    sha = commit_changes(worktree, f"Refactor the architectural smells of {out.name}")
-    (out / "refactoring.patch").write_text(git(worktree, "diff", commit, sha), encoding="utf-8")
-    checkout(worktree, sha)
-    builds = "yes" if dotnet(worktree, "build", sln)[0] else "no"
-    tests_pass = ("no_tests" if tests is None else "failing_before" if not tests else
-                  "yes" if dotnet(worktree, "test", sln)[0] else "no")
-    after = smells_at(worktree, sha, cache)
-    after_rows = designite(sha, base=cache)[0] if after is not None else []
-    new = [d for d in after_rows if key(d) not in before]
-    again = found_again([s["designite"] for s in given], new)
-    new = [d for d in new if not any(d is f for fs in again.values() for f in fs)]
-
-    answers = {a["smell_id"]: a for a in answer["smells"]}
-    for i, s in enumerate(given):
-        k = key(s["designite"])
-        a = answers.get(s["id"])
-        removed = "" if after is None else "no" if k in after else "renamed" if i in again else "yes"
-        row = row_of(s["designite"], id=s["id"], builds=builds, tests_pass=tests_pass, smell_removed=removed,
-                     found_as=" | ".join(place(d) for d in again.get(i, [])))
-        if i in again:
-            s["found_as"] = again[i]
-        row["verdict"] = verdict(row) if a else "no_answer"
-        if a:
-            s["answer"] = a
-            row["refactoring_type"] = "; ".join(a["refactorings"])
-        else:
-            s["error"] = "the LLM gave no answer for this smell"
-        s["checks"] = {c: row[c] for c in ("builds", "tests_pass", "smell_removed", "verdict")}
-        rows.append(row)
-    rows += [row_of(d, builds=builds, tests_pass=tests_pass, verdict="new_smell") for d in new]
-    return rows, {"summary": answer["summary"], "commit_after": sha, "builds": builds, "tests_pass": tests_pass,
-                  "designite_after": "failed" if after is None else "ok", "new_smells": new,
-                  "steps": steps, "usage": usage, "context": context}
-
-
-def markdown(repo, smells, session):
-    lines = [f"# Refactoring of the architectural smells of {repo}", ""]
-    if "summary" not in session:
-        return "\n".join(lines + [f"_No refactoring: {session.get('error')}_", ""])
-    lines += [f"**Summary:** {session['summary']}", "",
-              f"**Checks:** builds {session['builds']}, tests {session['tests_pass']}, "
-              f"Designite after the refactoring {session['designite_after']}", "",
-              "**Patch:** [refactoring.patch](refactoring.patch)", ""]
+def check(smells, before, after, builds, tests_pass):
+    """The rows of refactoring.csv: one per smell, with its verdict, and one per new smell. New smells are left out if
+    the build or the tests fail: the refactoring is then unusable, and all old smells count as still there."""
+    renamed = renamed_smells(before, after or {})
+    rows = []
     for s in smells:
-        d, a, c = s["designite"], s.get("answer"), s.get("checks", {})
-        lines += [f"## {s['id']}. {d['Smell']} in {d['Namespace']} ({d['Project']})", "",
-                  f"**Designite:** {d['Description']}", ""]
-        if not a:
-            lines += [f"_No refactoring: {s.get('error') or 'not reproduced by Designite'}_", ""]
-            continue
-        lines += [f"**Refactorings:** {', '.join(a['refactorings']) or 'none'}", "", "**Steps:**", ""]
-        lines += [f"- {step}" for step in a["steps"]] or ["- none"]
-        lines += ["", f"**Rationale:** {a['rationale']}", "",
-                  f"**Smell removed:** {c.get('smell_removed') or 'unknown'} -> **{c.get('verdict')}**", ""]
-        if s.get("found_as"):
-            lines += ["**Found again as:** " + "; ".join(f"{d['Smell']} in {place(d)}" for d in s["found_as"]), ""]
-    lines += ["## New smells", ""]
-    lines += [f"- {d['Smell']} in {d['Namespace']} ({d['Project']}): {d['Description']}"
-              for d in session["new_smells"]] or ["none"]
+        k = key(s["designite"])
+        removed = "" if after is None else "no" if k in after else "renamed" if k in renamed else "yes"
+        rows.append(row_of(s["designite"], id=s["id"], builds=builds, tests_pass=tests_pass, smell_removed=removed,
+                           refactoring_type="; ".join(s.get("answer", {}).get("refactorings", [])),
+                           found_as=after[renamed[k]]["Namespace"] if removed == "renamed" else "",
+                           verdict=verdict(builds, tests_pass, removed)))
+    if builds == "no" or tests_pass == "no":
+        return rows
+    return rows + [row_of(d, builds=builds, tests_pass=tests_pass, verdict="new_smell")
+                   for k, d in (after or {}).items() if k not in before and k not in renamed.values()]
+
+
+def markdown(repo, smells, rows, session):
+    lines = [f"# Refactoring of the architectural smells of {repo}", "",
+             session.get("summary") or f"_No refactoring: {session['error']}_", ""]
+    for s, r in zip(smells, rows):
+        lines += [f"## {r['id']}. {r['smell']} in {r['namespace']} ({r['project']}): {r['verdict']}", "",
+                  f"**Designite:** {r['description']}", ""]
+        if a := s.get("answer"):
+            lines += [f"**Refactorings:** {r['refactoring_type'] or 'none'}", "",
+                      *(f"- {step}" for step in a["steps"]), "", f"**Rationale:** {a['rationale']}", ""]
+    lines += ["## New smells", "", *(f"- {r['smell']} in {r['namespace']} ({r['project']}): {r['description']}"
+                                     for r in rows[len(smells):])]
     return "\n".join(lines + [""])
 
 
 # --- main --------------------------------------------------------------------------------------------------------
 
+def say(text):
+    """Prints a line of a session, with its repo (the name of its thread)."""
+    print(f"{threading.current_thread().name}: {text}\n", end="", flush=True)
+
+
+def refactor(client, repo, commit, repo_dir, worktree, sln, out):
+    """Runs the baseline, the agent session and the checks for one repo, and writes the results to `out`."""
+    before = smells_of(worktree, commit, out / "designite")
+    checkout(worktree, commit)
+    builds, output = dotnet(worktree, "build", sln)
+    if before is None or not builds:
+        say("skipped, fails at the analyzed commit: " + ("Designite" if before is None else errors(output)[:500]))
+        return
+    if before.keys() != {key(d) for d in designite(out.name)[0]}:
+        say("warning: Designite's smells differ from those of scripts/analyze.sh (RQ1 and RQ2)")
+    project_texts = [read(sln.parent / p.replace("\\", "/"))[0] for p in csprojs(sln)]
+    has_tests = any(map(TEST_PROJECT.search, project_texts))
+    tests_before = "no_tests" if not has_tests else "yes" if dotnet(worktree, "test", sln)[0] else "failing_before"
+
+    smells, declared = [], class_files(repo_dir, projects(repo_dir))
+    for d in sorted(before.values(), key=lambda d: (d["Project"], d["Namespace"], d["Smell"])):
+        if files := smell_files(declared, d):
+            smells.append({"id": len(smells) + 1, "designite": d, "files": files})
+        else:
+            say(f"{d['Smell']} in {d['Namespace']}: no files found for its classes, skipped")
+    say(f"{len(smells)} smells, tests before: {tests_before}")
+    text = first_message(smells, sln.relative_to(worktree).as_posix(), tests_before, dependency_graph(out.name))
+    (out / "prompt.md").write_text(text + "\n", encoding="utf-8")
+    (out / "refactoring.patch").unlink(missing_ok=True)
+
+    checkout(worktree, commit)
+    try:
+        answer, steps, usage, context = explore(
+            client, text, SYSTEM, [t for t in TOOLS if has_tests or t["name"] != "run_tests"],
+            lambda tool_name, args: run_tool(worktree, sln, tool_name, args),
+            "submit_refactoring", "Finish the refactoring and submit it with submit_refactoring.",
+            on_step=lambda n, step: say(f"step {n}: {', '.join(c['tool'] for c in step['calls'])}"))
+    except (anthropic.APIError, RuntimeError) as e:
+        say(f"LLM failed: {e}")
+        session = {"error": str(e)}
+        rows = [row_of(s["designite"], id=s["id"], verdict="no_answer") for s in smells]
+    else:
+        sha = commit_changes(worktree, f"Refactor the architectural smells of {repo}")
+        write(out / "refactoring.patch", git(worktree, "diff", commit, sha))
+        checkout(worktree, sha)
+        builds = "yes" if dotnet(worktree, "build", sln)[0] else "no"
+        tests_pass = tests_before if tests_before != "yes" else "yes" if dotnet(worktree, "test", sln)[0] else "no"
+        after = smells_of(worktree, sha, out / "designite")
+        answers = {a["smell_id"]: a for a in answer["smells"]}
+        for s in smells:
+            if s["id"] in answers:
+                s["answer"] = answers[s["id"]]
+        rows = check(smells, before, after, builds, tests_pass)
+        session = {"summary": answer["summary"], "commit_after": sha, "steps": steps, "usage": usage,
+                   "context": context}
+        say(f"{len(steps)} steps{context_note(context)}")
+    for s, r in zip(smells, rows):
+        s["verdict"] = r["verdict"]
+
+    with open(out / "refactoring.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=COLUMNS, lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    (out / "refactorings.json").write_text(json.dumps(
+        {"repo": repo, "commit": commit, "model": MODEL, "effort": EFFORT, "smells": smells, "session": session},
+        indent=2), encoding="utf-8")
+    (out / "refactorings.md").write_text(markdown(repo, smells, rows, session), encoding="utf-8")
+    for r in rows:
+        say(f"{r['id'] or '-'}. {r['smell']} in {r['namespace']}: {r['verdict']}")
+    say(f"{sum(r['verdict'] == 'fixed' for r in rows)}/{len(smells)} fixed, {len(rows) - len(smells)} new smells "
+        f"-> {out.relative_to(ROOT).as_posix()}/")
+
+
 def main(selected):
     if not (DESIGNITE_DIR / "DesigniteConsole.dll").is_file():
         raise SystemExit("Missing tools/designite/DesigniteConsole.dll - put Designite there.")
-    with open(ROOT / "data" / "subjects.csv", newline="") as f:
-        subjects = {s["repo"]: s for s in csv.DictReader(f)}
+    subjects = {s["repo"]: s for s in read_csv(ROOT / "data" / "subjects.csv")}
     client = anthropic.Anthropic()
 
-    for repo in selected:
-        print(repo)
-        subject, name = subjects.get(repo), repo.replace("/", "_")
-        repo_dir = ROOT / "repos" / name
-        if not subject:
-            print("    not in data/subjects.csv, skipped")
+    jobs = []
+    for repo in dict.fromkeys(selected) or [r for r in subjects if (DESIGNITE / r.replace("/", "_")).is_dir()]:
+        name = repo.replace("/", "_")
+        repo_dir, out = ROOT / "repos" / name, OUT / name
+        sln = solution(repo_dir) if repo in subjects and (DESIGNITE / name).is_dir() and repo_dir.is_dir() else None
+        if not sln or not sln.is_file():
+            print(f"{repo}: no Designite results or no solution in repos/ - run scripts/analyze.sh first, skipped")
             continue
-        if not repo_dir.is_dir() or not (ROOT / "output" / "designite" / name).is_dir():
-            print("    not in repos/ or no Designite results - run scripts/analyze.sh first, skipped")
-            continue
-        repo_sln = solution(repo_dir)
-        if not repo_sln or not repo_sln.is_file():
-            print("    no .sln (or none could be generated from the .slnx), skipped")
-            continue
-        commit = git(repo_dir, "rev-parse", subject["commit"]).strip()
-        sln_path = repo_sln.relative_to(repo_dir)
-        out = OUT / name
+        commit = git(repo_dir, "rev-parse", subjects[repo]["commit"]).strip()
         out.mkdir(parents=True, exist_ok=True)
-        (out / "refactoring.patch").unlink(missing_ok=True)
-
-        # the smells, with the files declaring their participating classes
-        declared = class_files(repo_dir, projects(repo_dir))
-        smells = []
-        for d in sorted(designite(name)[0], key=lambda d: (d["Project"], d["Namespace"], d["Smell"])):
-            files = smell_files(declared, d)
-            if not files:
-                print(f"    {d['Smell']} in {d['Namespace']}: no files found for its classes, skipped")
-                continue
-            smells.append({"id": len(smells) + 1, "designite": d, "files": files, "reproduced": True})
-        tests = has_tests(repo_sln)
-        graph = dependency_graph(name)
-        if not graph:
-            print("    no Designite namespace metrics, given without the dependency graph")
-
-        worktree = ROOT / "repos" / f"{name}.refactor"
+        worktree = (ROOT / "repos" / f"{name}.refactor").resolve()
         shutil.rmtree(worktree, ignore_errors=True)
         git(repo_dir, "worktree", "prune")
         git(repo_dir, "worktree", "add", "-q", "--detach", str(worktree), commit)
-        worktree, cache = worktree.resolve(), out / "designite"
-        sln = worktree / sln_path
-        try:
-            # Designite and the build at the analyzed commit; its tests (None: no tests) decide what tests_pass means
-            before = smells_at(worktree, commit, cache)
-            checkout(worktree, commit)
-            if before is None or not dotnet(worktree, "build", sln)[0]:
-                print("    Designite or dotnet build fails at the analyzed commit, skipped")
-                continue
-            tests = dotnet(worktree, "test", sln)[0] if tests else None
-            for s in smells:
-                s["reproduced"] = key(s["designite"]) in before
-            text = first_message([s for s in smells if s["reproduced"]], sln_path.as_posix(), tests is not None, graph)
-            (out / "prompt.md").write_text(text + "\n", encoding="utf-8")
-            print(f"    {sum(s['reproduced'] for s in smells)}/{len(smells)} smells reproduced, refactoring them")
-            rows, session = refactor(client, smells, text, worktree, commit, sln, tests, before, cache, out)
-        finally:
-            remove_worktree(repo_dir, worktree)
-        rows.sort(key=lambda r: (r["id"] == "", r["id"] or 0))   # the smells by id, then the new smells
+        args = client, repo, commit, repo_dir, worktree, worktree / sln.relative_to(repo_dir), out
+        jobs.append((repo_dir, worktree, threading.Thread(target=refactor, args=args, name=repo, daemon=True)))
 
-        with open(out / "refactoring.csv", "w", newline="", encoding="utf-8") as f:
-            w = csv.DictWriter(f, fieldnames=list(COLUMNS), lineterminator="\n")
-            w.writeheader()
-            w.writerows(rows)
-        (out / "refactorings.json").write_text(json.dumps(
-            {"repo": repo, "commit": subject["commit"], "model": MODEL, "effort": EFFORT,
-             "tests_at_analyzed_commit": {None: "no_tests", True: "pass", False: "fail"}[tests],
-             "smells": smells, "session": session}, indent=2), encoding="utf-8")
-        (out / "refactorings.md").write_text(markdown(repo, smells, session), encoding="utf-8")
-        for r in rows:
-            print(f"    {r['id'] or '-'}. {r['smell']} in {r['namespace']}: {r['verdict']}")
-        fixed = sum(r["verdict"] == "fixed" for r in rows)
-        renamed = sum(r["verdict"] == "renamed" for r in rows)
-        new = sum(r["verdict"] == "new_smell" for r in rows)
-        print(f"    {fixed}/{len(smells)} fixed, {renamed} only renamed, {new} new smells "
-              f"-> {out.relative_to(ROOT).as_posix()}/")
+    for *_, thread in jobs:
+        thread.start()
+    while any(thread.is_alive() for *_, thread in jobs):   # not join(), which ignores Ctrl+C on Windows
+        time.sleep(1)
+    for repo_dir, worktree, _ in jobs:   # only now, since it stops the build servers, which all repos share
+        remove_worktree(repo_dir, worktree)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("repos", nargs="+", help="owner/repo as in data/subjects.csv")
+    parser.add_argument("repos", nargs="*",
+                        help="owner/repo as in data/subjects.csv (default: all with Designite results)")
     main(parser.parse_args().repos)

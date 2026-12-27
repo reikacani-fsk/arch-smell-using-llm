@@ -1,0 +1,1525 @@
+diff --git a/src/Cloudreve.Desktop/ActivityWindow.cs b/src/Cloudreve.Desktop/ActivityWindow.cs
+index c19bfb7..d1d4525 100644
+--- a/src/Cloudreve.Desktop/ActivityWindow.cs
++++ b/src/Cloudreve.Desktop/ActivityWindow.cs
+@@ -3,6 +3,8 @@ using Avalonia.Controls;
+ using Avalonia.Layout;
+ using Avalonia.Media;
+ using Avalonia.Threading;
++using Cloudreve.Desktop.Reconciliation;
++using Cloudreve.Desktop.Sync;
+ 
+ namespace Cloudreve.Desktop;
+ 
+diff --git a/src/Cloudreve.Desktop/AddDriveWindow.cs b/src/Cloudreve.Desktop/AddDriveWindow.cs
+index 34abb8b..cf5d6a4 100644
+--- a/src/Cloudreve.Desktop/AddDriveWindow.cs
++++ b/src/Cloudreve.Desktop/AddDriveWindow.cs
+@@ -1,6 +1,7 @@
+ using System.Web;
+ using Avalonia.Controls;
+ using Avalonia.Platform.Storage;
++using Cloudreve.Desktop.Sync;
+ using Serilog;
+ using Serilog.Events;
+ 
+diff --git a/src/Cloudreve.Desktop/Cloudreve.Desktop.csproj b/src/Cloudreve.Desktop/Cloudreve.Desktop.csproj
+index 07c3b95..e7a9c5c 100644
+--- a/src/Cloudreve.Desktop/Cloudreve.Desktop.csproj
++++ b/src/Cloudreve.Desktop/Cloudreve.Desktop.csproj
+@@ -23,8 +23,8 @@
+     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+   </ItemGroup>
+   <ItemGroup>
+-    <Compile Include="../Cloudreve.Sync/MacFile.cs" Link="Sync/MacFile.cs" />
+-    <Compile Include="../Cloudreve.Sync/FailureLog.cs" Link="Sync/FailureLog.cs" />
++    <Compile Include="../Cloudreve.Sync/FileSystem/MacFile.cs" Link="Shared/FileSystem/MacFile.cs" />
++    <Compile Include="../Cloudreve.Sync/Diagnostics/FailureLog.cs" Link="Shared/Diagnostics/FailureLog.cs" />
+     <Compile Remove="WorkspaceWindow.Sync.cs" />
+     <Compile Remove="WorkspaceWindow.Files.cs" />
+     <Compile Remove="WorkspaceWindow.Activity.cs" />
+diff --git a/src/Cloudreve.Desktop/AdaptiveWorkQueue.cs b/src/Cloudreve.Desktop/Concurrency/AdaptiveWorkQueue.cs
+similarity index 98%
+rename from src/Cloudreve.Desktop/AdaptiveWorkQueue.cs
+rename to src/Cloudreve.Desktop/Concurrency/AdaptiveWorkQueue.cs
+index 07a83a7..8178e5c 100644
+--- a/src/Cloudreve.Desktop/AdaptiveWorkQueue.cs
++++ b/src/Cloudreve.Desktop/Concurrency/AdaptiveWorkQueue.cs
+@@ -1,7 +1,7 @@
+ using System.Net;
+ using System.Runtime.ExceptionServices;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Concurrency;
+ 
+ // Only the coordinator changes the window, merges results or queues discovered children.
+ internal sealed class AdaptiveWorkQueue
+diff --git a/src/Cloudreve.Desktop/DesktopFiles.cs b/src/Cloudreve.Desktop/DesktopFiles.cs
+index 8428feb..fe30eda 100644
+--- a/src/Cloudreve.Desktop/DesktopFiles.cs
++++ b/src/Cloudreve.Desktop/DesktopFiles.cs
+@@ -1,6 +1,7 @@
+ using System.Diagnostics;
+ using Avalonia.Controls;
+ using Avalonia.Platform.Storage;
++using Cloudreve.Desktop.Sync;
+ 
+ namespace Cloudreve.Desktop;
+ 
+diff --git a/src/Cloudreve.Desktop/DesktopPreferences.cs b/src/Cloudreve.Desktop/DesktopPreferences.cs
+index cf0c03e..c451e88 100644
+--- a/src/Cloudreve.Desktop/DesktopPreferences.cs
++++ b/src/Cloudreve.Desktop/DesktopPreferences.cs
+@@ -1,5 +1,6 @@
+ using System.Text.Json;
+-using Cloudreve.Sync;
++using Cloudreve.Desktop.Sync;
++using Cloudreve.Sync.FileSystem;
+ using Serilog.Core;
+ using Serilog.Events;
+ 
+diff --git a/src/Cloudreve.Desktop/DesktopText.cs b/src/Cloudreve.Desktop/DesktopText.cs
+index 70e7c44..eb5f94b 100644
+--- a/src/Cloudreve.Desktop/DesktopText.cs
++++ b/src/Cloudreve.Desktop/DesktopText.cs
+@@ -1,5 +1,6 @@
+ using System.Text.Json;
+ using Avalonia.Markup.Xaml;
++using Cloudreve.Desktop.Sync;
+ 
+ namespace Cloudreve.Desktop;
+ 
+diff --git a/src/Cloudreve.Desktop/IgnoreRulesWindow.cs b/src/Cloudreve.Desktop/IgnoreRulesWindow.cs
+index 6d4a214..9edba56 100644
+--- a/src/Cloudreve.Desktop/IgnoreRulesWindow.cs
++++ b/src/Cloudreve.Desktop/IgnoreRulesWindow.cs
+@@ -1,4 +1,5 @@
+ using Avalonia.Controls;
++using Cloudreve.Desktop.Sync;
+ using Serilog;
+ using Serilog.Events;
+ 
+diff --git a/src/Cloudreve.Desktop/MountedDrive.cs b/src/Cloudreve.Desktop/MountedDrive.cs
+index 18b3738..d3a8c07 100644
+--- a/src/Cloudreve.Desktop/MountedDrive.cs
++++ b/src/Cloudreve.Desktop/MountedDrive.cs
+@@ -1,3 +1,4 @@
++using Cloudreve.Desktop.Sync;
+ using Serilog;
+ using Serilog.Events;
+ 
+diff --git a/src/Cloudreve.Desktop/PairWake.cs b/src/Cloudreve.Desktop/PairWake.cs
+index fc60e23..2ffe423 100644
+--- a/src/Cloudreve.Desktop/PairWake.cs
++++ b/src/Cloudreve.Desktop/PairWake.cs
+@@ -1,4 +1,5 @@
+ using System.Threading.Channels;
++using Cloudreve.Desktop.Sync;
+ using Serilog;
+ using Serilog.Events;
+ 
+diff --git a/src/Cloudreve.Desktop/Program.cs b/src/Cloudreve.Desktop/Program.cs
+index f0d9806..6e342af 100644
+--- a/src/Cloudreve.Desktop/Program.cs
++++ b/src/Cloudreve.Desktop/Program.cs
+@@ -6,6 +6,7 @@ using Avalonia.Controls.ApplicationLifetimes;
+ using Avalonia.Platform;
+ using Avalonia.Themes.Fluent;
+ using Avalonia.Threading;
++using Cloudreve.Desktop.Sync;
+ using Serilog;
+ using Serilog.Events;
+ 
+diff --git a/src/Cloudreve.Desktop/SyncDecision.cs b/src/Cloudreve.Desktop/Reconciliation/SyncDecision.cs
+similarity index 97%
+rename from src/Cloudreve.Desktop/SyncDecision.cs
+rename to src/Cloudreve.Desktop/Reconciliation/SyncDecision.cs
+index c94a4b9..b25cd8d 100644
+--- a/src/Cloudreve.Desktop/SyncDecision.cs
++++ b/src/Cloudreve.Desktop/Reconciliation/SyncDecision.cs
+@@ -1,4 +1,4 @@
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Reconciliation;
+ 
+ internal sealed record FileBaseline(string LocalHash, string RemoteVersion, string? LocalId = null, string? RemoteId = null, bool IsDirectory = false,
+     uint LocalGeneration = 0);
+diff --git a/src/Cloudreve.Desktop/SettingsWindow.cs b/src/Cloudreve.Desktop/SettingsWindow.cs
+index 8eb21bd..9280dfe 100644
+--- a/src/Cloudreve.Desktop/SettingsWindow.cs
++++ b/src/Cloudreve.Desktop/SettingsWindow.cs
+@@ -3,6 +3,7 @@ using Avalonia.Controls;
+ using Avalonia.Layout;
+ using Avalonia.Media;
+ using Avalonia.Threading;
++using Cloudreve.Desktop.Sync;
+ using Serilog;
+ using Serilog.Events;
+ 
+diff --git a/src/Cloudreve.Desktop/DesktopLog.cs b/src/Cloudreve.Desktop/Sync/DesktopLog.cs
+similarity index 96%
+rename from src/Cloudreve.Desktop/DesktopLog.cs
+rename to src/Cloudreve.Desktop/Sync/DesktopLog.cs
+index 9a386ee..f894a54 100644
+--- a/src/Cloudreve.Desktop/DesktopLog.cs
++++ b/src/Cloudreve.Desktop/Sync/DesktopLog.cs
+@@ -1,9 +1,9 @@
+-using Cloudreve.Sync;
++using Cloudreve.Sync.Diagnostics;
+ using Serilog;
+ using Serilog.Core;
+ using Serilog.Events;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal static class DesktopLog
+ {
+diff --git a/src/Cloudreve.Desktop/DesktopLogin.cs b/src/Cloudreve.Desktop/Sync/DesktopLogin.cs
+similarity index 99%
+rename from src/Cloudreve.Desktop/DesktopLogin.cs
+rename to src/Cloudreve.Desktop/Sync/DesktopLogin.cs
+index 92ff00a..988f605 100644
+--- a/src/Cloudreve.Desktop/DesktopLogin.cs
++++ b/src/Cloudreve.Desktop/Sync/DesktopLogin.cs
+@@ -4,7 +4,7 @@ using System.Text;
+ using System.Text.Json;
+ using System.Web;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal sealed class DesktopLogin
+ {
+@@ -170,4 +170,4 @@ internal sealed record DriveSession(
+     {
+         return $"{Name} ({Site})";
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/src/Cloudreve.Desktop/DownloadPartial.cs b/src/Cloudreve.Desktop/Sync/DownloadPartial.cs
+similarity index 97%
+rename from src/Cloudreve.Desktop/DownloadPartial.cs
+rename to src/Cloudreve.Desktop/Sync/DownloadPartial.cs
+index 17230e1..4a4ed3e 100644
+--- a/src/Cloudreve.Desktop/DownloadPartial.cs
++++ b/src/Cloudreve.Desktop/Sync/DownloadPartial.cs
+@@ -1,8 +1,8 @@
+ using System.Buffers;
+ using System.Security.Cryptography;
+-using Cloudreve.Sync;
++using Cloudreve.Sync.FileSystem;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ // Flush the bytes before publishing their length and SHA-256. A crash can leave an uncommitted tail.
+ internal sealed class DownloadPartial : IDisposable
+diff --git a/src/Cloudreve.Desktop/DriveClient.cs b/src/Cloudreve.Desktop/Sync/DriveClient.cs
+similarity index 99%
+rename from src/Cloudreve.Desktop/DriveClient.cs
+rename to src/Cloudreve.Desktop/Sync/DriveClient.cs
+index 4b4442b..dabe6b5 100644
+--- a/src/Cloudreve.Desktop/DriveClient.cs
++++ b/src/Cloudreve.Desktop/Sync/DriveClient.cs
+@@ -8,7 +8,7 @@ using System.Text.Json;
+ using Serilog;
+ using Serilog.Events;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal sealed record DriveEntry(string Name, string Uri, bool IsFolder, long Size, string? Version = null, bool SkipSync = false, string? Id = null, string? UploadSessionId = null)
+ {
+diff --git a/src/Cloudreve.Desktop/DriveMutations.cs b/src/Cloudreve.Desktop/Sync/DriveMutations.cs
+similarity index 97%
+rename from src/Cloudreve.Desktop/DriveMutations.cs
+rename to src/Cloudreve.Desktop/Sync/DriveMutations.cs
+index fd9ed23..c912572 100644
+--- a/src/Cloudreve.Desktop/DriveMutations.cs
++++ b/src/Cloudreve.Desktop/Sync/DriveMutations.cs
+@@ -1,4 +1,4 @@
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal sealed partial class DriveClient
+ {
+@@ -38,4 +38,4 @@ internal sealed partial class DriveClient
+     {
+         await JsonAsync(HttpMethod.Delete, "file", new { uris = new[] { file.Uri }, skip_soft_delete = false }, cancel);
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/src/Cloudreve.Desktop/DriveProfiles.cs b/src/Cloudreve.Desktop/Sync/DriveProfiles.cs
+similarity index 96%
+rename from src/Cloudreve.Desktop/DriveProfiles.cs
+rename to src/Cloudreve.Desktop/Sync/DriveProfiles.cs
+index 06b3489..65e77fd 100644
+--- a/src/Cloudreve.Desktop/DriveProfiles.cs
++++ b/src/Cloudreve.Desktop/Sync/DriveProfiles.cs
+@@ -1,6 +1,6 @@
+-using Cloudreve.Sync;
++using Cloudreve.Sync.FileSystem;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal sealed class DriveProfiles(SessionFileStore primary)
+ {
+@@ -62,4 +62,4 @@ internal sealed class DriveProfiles(SessionFileStore primary)
+                left.StartsWith(right.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase) ||
+                right.StartsWith(left.TrimEnd('/') + "/", StringComparison.OrdinalIgnoreCase);
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/src/Cloudreve.Desktop/DriveUpload.cs b/src/Cloudreve.Desktop/Sync/DriveUpload.cs
+similarity index 99%
+rename from src/Cloudreve.Desktop/DriveUpload.cs
+rename to src/Cloudreve.Desktop/Sync/DriveUpload.cs
+index e3b574e..741bf53 100644
+--- a/src/Cloudreve.Desktop/DriveUpload.cs
++++ b/src/Cloudreve.Desktop/Sync/DriveUpload.cs
+@@ -6,7 +6,7 @@ using System.Xml.Linq;
+ using Serilog;
+ using Serilog.Events;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal sealed partial class DriveClient
+ {
+diff --git a/src/Cloudreve.Desktop/FileSliceContent.cs b/src/Cloudreve.Desktop/Sync/FileSliceContent.cs
+similarity index 98%
+rename from src/Cloudreve.Desktop/FileSliceContent.cs
+rename to src/Cloudreve.Desktop/Sync/FileSliceContent.cs
+index 3b8c880..0638b35 100644
+--- a/src/Cloudreve.Desktop/FileSliceContent.cs
++++ b/src/Cloudreve.Desktop/Sync/FileSliceContent.cs
+@@ -3,7 +3,7 @@ using System.Net;
+ using System.Net.Http.Headers;
+ using Microsoft.Win32.SafeHandles;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ // Read by offset so an authentication retry can send the same slice again.
+ internal sealed class FileSliceContent : HttpContent
+@@ -67,4 +67,4 @@ internal sealed class FileSliceContent : HttpContent
+             ArrayPool<byte>.Shared.Return(buffer, clearArray: true);
+         }
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/src/Cloudreve.Desktop/FolderPair.cs b/src/Cloudreve.Desktop/Sync/FolderPair.cs
+similarity index 95%
+rename from src/Cloudreve.Desktop/FolderPair.cs
+rename to src/Cloudreve.Desktop/Sync/FolderPair.cs
+index b8b8bf4..160cf2e 100644
+--- a/src/Cloudreve.Desktop/FolderPair.cs
++++ b/src/Cloudreve.Desktop/Sync/FolderPair.cs
+@@ -1,9 +1,10 @@
+ using System.Security.Cryptography;
+ using System.Text;
+ using System.Text.Json;
+-using Cloudreve.Sync;
++using Cloudreve.Desktop.Reconciliation;
++using Cloudreve.Sync.FileSystem;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal sealed record FolderPair(string Local, string Remote, Guid Marker, string RemoteId);
+ 
+@@ -42,8 +43,7 @@ internal sealed class FolderPairStore
+ 
+     internal FolderPair Create(string localDirectory, string remote, string remoteId)
+     {
+-        string local = MacFile.NormalizeSystemPath(localDirectory);
+-        CheckDirectory(local);
++        string local = CheckLocalDirectory(localDirectory);
+         if (IsWithin(settings, local) || IsWithin(local, settings))
+         {
+             throw new IOException(UiText.Get("同步目录不能包含应用的设置目录。"));
+@@ -221,6 +221,14 @@ internal sealed class FolderPairStore
+         return Path.Combine(directory, pair.Marker.ToString("N") + ".json");
+     }
+ 
++    // Resolve the system aliases (/var, /tmp, /etc) first so that only links inside the chosen folder are rejected.
++    internal static string CheckLocalDirectory(string localDirectory)
++    {
++        string local = MacFile.NormalizeSystemPath(localDirectory);
++        CheckDirectory(local);
++        return local;
++    }
++
+     internal static void CheckDirectory(string path)
+     {
+         for (var dir = new DirectoryInfo(path); dir != null; dir = dir.Parent)
+diff --git a/src/Cloudreve.Desktop/FolderPairSync.Directories.cs b/src/Cloudreve.Desktop/Sync/FolderPairSync.Directories.cs
+similarity index 96%
+rename from src/Cloudreve.Desktop/FolderPairSync.Directories.cs
+rename to src/Cloudreve.Desktop/Sync/FolderPairSync.Directories.cs
+index 00694bf..ba06a9d 100644
+--- a/src/Cloudreve.Desktop/FolderPairSync.Directories.cs
++++ b/src/Cloudreve.Desktop/Sync/FolderPairSync.Directories.cs
+@@ -1,6 +1,7 @@
+-using Cloudreve.Sync;
++using Cloudreve.Desktop.Reconciliation;
++using Cloudreve.Sync.FileSystem;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal sealed partial class FolderPairSync
+ {
+@@ -150,7 +151,7 @@ internal sealed partial class FolderPairSync
+                         continue;
+                     }
+ 
+-                    here = new PairNode(key, NodeKind.Directory, LocalId: MacFile.Identity(path));
++                    here = new PairNode(key, NodeKind.Directory, LocalId: MacFileIdentity.Identity(path));
+                     local.Nodes.Add(key, here);
+                 }
+ 
+@@ -198,7 +199,7 @@ internal sealed partial class FolderPairSync
+             var kind = MacFile.Inspect(path);
+             if (local.Nodes.TryGetValue(relative, out var scanned))
+             {
+-                if (kind != NodeKind.Directory || MacFile.Identity(path) != scanned.LocalId)
++                if (kind != NodeKind.Directory || MacFileIdentity.Identity(path) != scanned.LocalId)
+                 {
+                     return relative;
+                 }
+@@ -278,7 +279,7 @@ internal sealed partial class FolderPairSync
+         FolderPairStore.CheckDirectory(Path.GetDirectoryName(path)!);
+         string? parent = Path.GetDirectoryName(directory.Key);
+         if (!string.IsNullOrEmpty(parent) && (!baseline.TryGetValue(parent, out var knownParent) || knownParent.LocalId == null ||
+-                                              MacFile.Identity(Path.Combine(pair.Local, parent)) != knownParent.LocalId))
++                                              MacFileIdentity.Identity(Path.Combine(pair.Local, parent)) != knownParent.LocalId))
+         {
+             return false;
+         }
+diff --git a/src/Cloudreve.Desktop/FolderPairSync.Moves.cs b/src/Cloudreve.Desktop/Sync/FolderPairSync.Moves.cs
+similarity index 95%
+rename from src/Cloudreve.Desktop/FolderPairSync.Moves.cs
+rename to src/Cloudreve.Desktop/Sync/FolderPairSync.Moves.cs
+index 72a7811..df03f9f 100644
+--- a/src/Cloudreve.Desktop/FolderPairSync.Moves.cs
++++ b/src/Cloudreve.Desktop/Sync/FolderPairSync.Moves.cs
+@@ -1,6 +1,7 @@
+-using Cloudreve.Sync;
++using Cloudreve.Desktop.Reconciliation;
++using Cloudreve.Sync.FileSystem;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal sealed partial class FolderPairSync
+ {
+@@ -62,7 +63,7 @@ internal sealed partial class FolderPairSync
+             await VerifyRemoteRootAsync(cancel);
+             await ResolveRemoteAsync(there.Key, there.Remote, false, cancel);
+             await RequireLocalAsync(here.Key, here.Hash, cancel);
+-            if (MacFile.Identity(Path.Combine(pair.Local, here.Key)) != previous.LocalId)
++            if (MacFileIdentity.Identity(Path.Combine(pair.Local, here.Key)) != previous.LocalId)
+             {
+                 throw new IOException(UiText.Get("移动期间本地文件已被替换。"));
+             }
+@@ -108,7 +109,7 @@ internal sealed partial class FolderPairSync
+                 EnsureLocalDirectory(parent);
+                 await RequireLocalAsync(target, null, cancel);
+                 await RequireLocalAsync(oldKey, here.Hash, cancel);
+-                if (MacFile.Identity(Path.Combine(pair.Local, oldKey)) != previous.LocalId)
++                if (MacFileIdentity.Identity(Path.Combine(pair.Local, oldKey)) != previous.LocalId)
+                 {
+                     throw new IOException(UiText.Get("移动期间本地文件已被替换。"));
+                 }
+@@ -140,4 +141,4 @@ internal sealed partial class FolderPairSync
+ 
+         return true;
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/src/Cloudreve.Desktop/FolderPairSync.Transfers.cs b/src/Cloudreve.Desktop/Sync/FolderPairSync.Transfers.cs
+similarity index 98%
+rename from src/Cloudreve.Desktop/FolderPairSync.Transfers.cs
+rename to src/Cloudreve.Desktop/Sync/FolderPairSync.Transfers.cs
+index 0fba901..252fb18 100644
+--- a/src/Cloudreve.Desktop/FolderPairSync.Transfers.cs
++++ b/src/Cloudreve.Desktop/Sync/FolderPairSync.Transfers.cs
+@@ -1,4 +1,6 @@
+-namespace Cloudreve.Desktop;
++using Cloudreve.Desktop.Reconciliation;
++
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal sealed partial class FolderPairSync
+ {
+diff --git a/src/Cloudreve.Desktop/FolderPairSync.cs b/src/Cloudreve.Desktop/Sync/FolderPairSync.cs
+similarity index 98%
+rename from src/Cloudreve.Desktop/FolderPairSync.cs
+rename to src/Cloudreve.Desktop/Sync/FolderPairSync.cs
+index df2bad2..0313f0b 100644
+--- a/src/Cloudreve.Desktop/FolderPairSync.cs
++++ b/src/Cloudreve.Desktop/Sync/FolderPairSync.cs
+@@ -1,7 +1,9 @@
+ using System.Diagnostics;
+-using Cloudreve.Sync;
++using Cloudreve.Desktop.Concurrency;
++using Cloudreve.Desktop.Reconciliation;
++using Cloudreve.Sync.FileSystem;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal sealed record FileConflict(Guid PairId, string Key, string? LocalHash, DriveEntry? Remote);
+ 
+@@ -353,7 +355,7 @@ internal sealed partial class FolderPairSync(FolderPairStore store, FolderPair p
+                     throw new IOException(UiText.Get("上传回读与本地内容不一致，未记录为已解决。"));
+                 }
+ 
+-                baseline[key] = new FileBaseline(hash, file.Version!, MacFile.Identity(path), file.Id);
++                baseline[key] = new FileBaseline(hash, file.Version!, MacFileIdentity.Identity(path), file.Id);
+             }
+             else if (choice == ConflictChoice.KeepLocal && file != null)
+             {
+@@ -574,7 +576,7 @@ internal sealed partial class FolderPairSync(FolderPairStore store, FolderPair p
+                 File.Move(temp, path, false);
+             }
+ 
+-            string? installedId = MacFile.Identity(path);
++            string? installedId = MacFileIdentity.Identity(path);
+             return installedId == received.LocalId ? received : received with { LocalId = installedId, LocalGeneration = 0 };
+         }
+         finally
+diff --git a/src/Cloudreve.Desktop/LegacyVolumeIds.cs b/src/Cloudreve.Desktop/Sync/LegacyVolumeIds.cs
+similarity index 97%
+rename from src/Cloudreve.Desktop/LegacyVolumeIds.cs
+rename to src/Cloudreve.Desktop/Sync/LegacyVolumeIds.cs
+index 96ec632..b5a7080 100644
+--- a/src/Cloudreve.Desktop/LegacyVolumeIds.cs
++++ b/src/Cloudreve.Desktop/Sync/LegacyVolumeIds.cs
+@@ -1,6 +1,7 @@
+-using Cloudreve.Sync;
++using Cloudreve.Desktop.Reconciliation;
++using Cloudreve.Sync.FileSystem;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal static class LegacyVolumeIds
+ {
+diff --git a/src/Cloudreve.Desktop/Sync/MacFileIdentity.cs b/src/Cloudreve.Desktop/Sync/MacFileIdentity.cs
+new file mode 100644
+index 0000000..e14a792
+--- /dev/null
++++ b/src/Cloudreve.Desktop/Sync/MacFileIdentity.cs
+@@ -0,0 +1,115 @@
++using System.Runtime.CompilerServices;
++using System.Runtime.InteropServices;
++using Cloudreve.Sync.FileSystem;
++
++namespace Cloudreve.Desktop.Sync;
++
++// Object identities and content generations that let folder-pair sync recognise moves and unchanged files.
++internal static partial class MacFileIdentity
++{
++    // Darwin packs getattrlist result attributes on four-byte boundaries, including timespec and file ID.
++    [StructLayout(LayoutKind.Sequential, Pack = 4)]
++    private struct IdentityBuffer
++    {
++        public uint Length, VolumeLow, VolumeHigh;
++        public long CreatedSeconds, CreatedNanoseconds;
++        public ulong FileId;
++    }
++
++    internal readonly record struct VolumeIdentity(ulong MountId, Guid Uuid);
++
++    [InlineArray(16)]
++    private struct UuidBytes
++    {
++        private byte first;
++    }
++
++    [StructLayout(LayoutKind.Sequential, Pack = 4)]
++    private struct VolumeBuffer
++    {
++        public uint Length, ReturnedCommon, ReturnedVolume, ReturnedDirectory, ReturnedFile, ReturnedFork;
++        public uint VolumeLow, VolumeHigh;
++        public UuidBytes Uuid;
++    }
++
++    [LibraryImport("libSystem.B.dylib", EntryPoint = "getattrlist", StringMarshalling = StringMarshalling.Utf8)]
++    private static partial int ReadVolume(string path, ref MacFile.AttributeList attributes, out VolumeBuffer result, nuint size, nuint options);
++
++    internal static VolumeIdentity? ReadVolumeIdentity(string path)
++    {
++        const uint common = 0x80000000 | 0x00000004; // RETURNED_ATTRS | FSID
++        const uint uuid = 0x00040000; // ATTR_VOL_UUID (cannot be requested together with ATTR_CMN_FILEID)
++        var attributes = new MacFile.AttributeList { Count = 5, Common = common, Volume = 0x80000000 | uuid };
++        nuint size = (nuint)Marshal.SizeOf<VolumeBuffer>();
++        if (ReadVolume(path, ref attributes, out var result, size, 1) != 0 || result.Length != size ||
++            result.ReturnedCommon != common || (result.ReturnedVolume & uuid) == 0)
++        {
++            return null;
++        }
++
++        var volumeId = new Guid(result.Uuid, bigEndian: true);
++        ulong mountId = ((ulong)result.VolumeHigh << 32) | result.VolumeLow;
++        return volumeId == Guid.Empty ? null : new VolumeIdentity(mountId, volumeId);
++    }
++
++    internal readonly record struct ContentVersion(string LocalId, uint Generation);
++
++    [StructLayout(LayoutKind.Sequential, Pack = 4)]
++    private struct ContentVersionBuffer
++    {
++        public uint Length, ReturnedCommon, ReturnedVolume, ReturnedDirectory, ReturnedFile, ReturnedFork;
++        public uint VolumeLow, VolumeHigh;
++        public long CreatedSeconds, CreatedNanoseconds;
++        public uint Generation;
++        public ulong FileId;
++    }
++
++    [LibraryImport("libSystem.B.dylib", EntryPoint = "getattrlist", StringMarshalling = StringMarshalling.Utf8)]
++    private static partial int ReadContentVersion(string path, ref MacFile.AttributeList attributes, out ContentVersionBuffer result, nuint size, nuint options);
++
++    internal static ContentVersion? GetContentVersion(string path)
++    {
++        // Request FSID, CRTIME, GEN_COUNT and FILEID together; a generation is meaningful only for the same object.
++        const uint common = 0x80000000 | 0x00000004 | 0x00000200 | 0x00080000 | 0x02000000;
++        const uint options = 0x01 | 0x20; // FSOPT_NOFOLLOW | FSOPT_ATTR_CMN_EXTENDED
++        var attributes = new MacFile.AttributeList { Count = 5, Common = common };
++        nuint size = (nuint)Marshal.SizeOf<ContentVersionBuffer>();
++        if (ReadContentVersion(path, ref attributes, out var result, size, options) != 0 || result.Length != size ||
++            result.ReturnedCommon != common || result.FileId == 0 || result.Generation == 0)
++        {
++            return null;
++        }
++
++        string? id = FormatIdentity(path, result.VolumeHigh, result.VolumeLow, result.FileId, result.CreatedSeconds, result.CreatedNanoseconds);
++        return id == null ? null : new ContentVersion(id, result.Generation);
++    }
++
++    private static string? FormatIdentity(string path, uint volumeHigh, uint volumeLow, ulong fileId, long createdSeconds, long createdNanoseconds)
++    {
++        ulong mountId = ((ulong)volumeHigh << 32) | volumeLow;
++        var volume = ReadVolumeIdentity(path);
++        if (volume.HasValue && volume.Value.MountId != mountId)
++        {
++            return null;
++        }
++
++        // FSID identifies a mount, not a disk. Only fall back to it on volumes without a UUID.
++        string volumeId = volume?.Uuid.ToString("N") ?? mountId.ToString("X16");
++        return $"{volumeId}:{fileId:X16}:{createdSeconds:X16}:{createdNanoseconds:X8}";
++    }
++
++    [LibraryImport("libSystem.B.dylib", EntryPoint = "getattrlist", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
++    private static partial int ReadIdentity(string path, ref MacFile.AttributeList attributes, out IdentityBuffer result, nuint size, nuint options);
++
++    internal static string? Identity(string path)
++    {
++        var attributes = new MacFile.AttributeList { Count = 5, Common = 0x00000004 | 0x00000200 | 0x02000000 };
++        nuint size = (nuint)Marshal.SizeOf<IdentityBuffer>();
++        if (ReadIdentity(path, ref attributes, out var result, size, 1) != 0 || result.Length != size || result.FileId == 0)
++        {
++            return null;
++        }
++
++        return FormatIdentity(path, result.VolumeHigh, result.VolumeLow, result.FileId, result.CreatedSeconds, result.CreatedNanoseconds);
++    }
++}
+diff --git a/src/Cloudreve.Desktop/PairIgnoreRules.cs b/src/Cloudreve.Desktop/Sync/PairIgnoreRules.cs
+similarity index 98%
+rename from src/Cloudreve.Desktop/PairIgnoreRules.cs
+rename to src/Cloudreve.Desktop/Sync/PairIgnoreRules.cs
+index 0259df1..c78df45 100644
+--- a/src/Cloudreve.Desktop/PairIgnoreRules.cs
++++ b/src/Cloudreve.Desktop/Sync/PairIgnoreRules.cs
+@@ -1,6 +1,6 @@
+ using System.IO.Enumeration;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal sealed class PairIgnoreRules
+ {
+@@ -102,4 +102,4 @@ internal sealed class PairIgnoreRules
+ 
+         return positions[length];
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/src/Cloudreve.Desktop/PairInventory.cs b/src/Cloudreve.Desktop/Sync/PairInventory.cs
+similarity index 95%
+rename from src/Cloudreve.Desktop/PairInventory.cs
+rename to src/Cloudreve.Desktop/Sync/PairInventory.cs
+index 4933288..87a9c85 100644
+--- a/src/Cloudreve.Desktop/PairInventory.cs
++++ b/src/Cloudreve.Desktop/Sync/PairInventory.cs
+@@ -1,7 +1,9 @@
+ using System.Security.Cryptography;
+-using Cloudreve.Sync;
++using Cloudreve.Desktop.Concurrency;
++using Cloudreve.Desktop.Reconciliation;
++using Cloudreve.Sync.FileSystem;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal sealed record PairNode(string Key, NodeKind Kind, string? Hash = null, DriveEntry? Remote = null, string? LocalId = null, uint LocalGeneration = 0);
+ 
+@@ -64,7 +66,7 @@ internal sealed class PairInventory
+ 
+     internal static async Task<PairNode> ReadLocalFileAsync(string key, string path, FileBaseline? previous, CancellationToken cancel)
+     {
+-        var version = MacFile.GetContentVersion(path);
++        var version = MacFileIdentity.GetContentVersion(path);
+         if (version is { } current && previous is { IsDirectory: false, LocalHash.Length: 64 } &&
+             previous.LocalId == current.LocalId && previous.LocalGeneration == current.Generation)
+         {
+@@ -73,12 +75,12 @@ internal sealed class PairInventory
+ 
+         string hash = await HashAsync(path, cancel);
+         // Never checkpoint a digest against metadata sampled only after the read.
+-        if (version != null && MacFile.GetContentVersion(path) != version)
++        if (version != null && MacFileIdentity.GetContentVersion(path) != version)
+         {
+             throw new IOException(UiText.Get("文件在同步期间已变化。"));
+         }
+ 
+-        return new PairNode(key, NodeKind.File, hash, LocalId: version?.LocalId ?? MacFile.Identity(path), LocalGeneration: version?.Generation ?? 0);
++        return new PairNode(key, NodeKind.File, hash, LocalId: version?.LocalId ?? MacFileIdentity.Identity(path), LocalGeneration: version?.Generation ?? 0);
+     }
+ 
+     private sealed record LocalScanEntry(string Key, PairNode? Node, List<string>? Children = null);
+@@ -139,7 +141,7 @@ internal sealed class PairInventory
+ 
+             if (kind == NodeKind.Directory)
+             {
+-                var directory = new PairNode(key, kind, LocalId: MacFile.Identity(path));
++                var directory = new PairNode(key, kind, LocalId: MacFileIdentity.Identity(path));
+                 return new LocalScanEntry(key, directory, LocalChildren(path, token).ToList());
+             }
+ 
+diff --git a/src/Cloudreve.Desktop/SessionFileStore.cs b/src/Cloudreve.Desktop/Sync/SessionFileStore.cs
+similarity index 98%
+rename from src/Cloudreve.Desktop/SessionFileStore.cs
+rename to src/Cloudreve.Desktop/Sync/SessionFileStore.cs
+index 6c7f60f..891905a 100644
+--- a/src/Cloudreve.Desktop/SessionFileStore.cs
++++ b/src/Cloudreve.Desktop/Sync/SessionFileStore.cs
+@@ -1,7 +1,7 @@
+ using System.Text.Json;
+-using Cloudreve.Sync;
++using Cloudreve.Sync.FileSystem;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal sealed class SessionFileStore
+ {
+diff --git a/src/Cloudreve.Desktop/SyncActivity.cs b/src/Cloudreve.Desktop/Sync/SyncActivity.cs
+similarity index 98%
+rename from src/Cloudreve.Desktop/SyncActivity.cs
+rename to src/Cloudreve.Desktop/Sync/SyncActivity.cs
+index a07451e..a816427 100644
+--- a/src/Cloudreve.Desktop/SyncActivity.cs
++++ b/src/Cloudreve.Desktop/Sync/SyncActivity.cs
+@@ -1,7 +1,8 @@
++using Cloudreve.Desktop.Reconciliation;
+ using Serilog;
+ using Serilog.Events;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal sealed record ActivityEntry(DateTime Time, string Operation, string Key, string Status);
+ 
+diff --git a/src/Cloudreve.Desktop/TransferQueue.cs b/src/Cloudreve.Desktop/Sync/TransferQueue.cs
+similarity index 99%
+rename from src/Cloudreve.Desktop/TransferQueue.cs
+rename to src/Cloudreve.Desktop/Sync/TransferQueue.cs
+index 14fdb92..7f9a6e3 100644
+--- a/src/Cloudreve.Desktop/TransferQueue.cs
++++ b/src/Cloudreve.Desktop/Sync/TransferQueue.cs
+@@ -1,9 +1,10 @@
+ using System.Text.Json;
+-using Cloudreve.Sync;
++using Cloudreve.Desktop.Reconciliation;
++using Cloudreve.Sync.FileSystem;
+ using Serilog;
+ using Serilog.Events;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal sealed record FileTransfer(string Key, SyncAction Action, PairNode? Local, DriveEntry? Remote, FileBaseline? Previous);
+ internal sealed record QueuedFile(Guid Id, FileTransfer File);
+diff --git a/src/Cloudreve.Desktop/UiText.cs b/src/Cloudreve.Desktop/Sync/UiText.cs
+similarity index 86%
+rename from src/Cloudreve.Desktop/UiText.cs
+rename to src/Cloudreve.Desktop/Sync/UiText.cs
+index 7bb41a1..8bc9acc 100644
+--- a/src/Cloudreve.Desktop/UiText.cs
++++ b/src/Cloudreve.Desktop/Sync/UiText.cs
+@@ -1,8 +1,7 @@
+ using System.Globalization;
+ using System.Text.Json;
+-using Avalonia.Markup.Xaml;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal enum UiLanguage
+ {
+@@ -55,11 +54,3 @@ internal static class UiText
+         return string.Format(CultureInfo.CurrentCulture, Get(template.Format), template.GetArguments());
+     }
+ }
+-
+-internal sealed class TrExtension(string text) : MarkupExtension
+-{
+-    public override object ProvideValue(IServiceProvider serviceProvider)
+-    {
+-        return UiText.Get(text);
+-    }
+-}
+\ No newline at end of file
+diff --git a/src/Cloudreve.Desktop/UploadCipher.cs b/src/Cloudreve.Desktop/Sync/UploadCipher.cs
+similarity index 98%
+rename from src/Cloudreve.Desktop/UploadCipher.cs
+rename to src/Cloudreve.Desktop/Sync/UploadCipher.cs
+index b85eef0..ff881b5 100644
+--- a/src/Cloudreve.Desktop/UploadCipher.cs
++++ b/src/Cloudreve.Desktop/Sync/UploadCipher.cs
+@@ -3,7 +3,7 @@ using System.Buffers.Binary;
+ using System.Security.Cryptography;
+ using System.Text.Json;
+ 
+-namespace Cloudreve.Desktop;
++namespace Cloudreve.Desktop.Sync;
+ 
+ internal sealed class UploadCipher : IDisposable
+ {
+@@ -89,4 +89,4 @@ internal sealed class UploadCipher : IDisposable
+     {
+         aes.Dispose();
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/src/Cloudreve.Desktop/TrExtension.cs b/src/Cloudreve.Desktop/TrExtension.cs
+new file mode 100644
+index 0000000..0732527
+--- /dev/null
++++ b/src/Cloudreve.Desktop/TrExtension.cs
+@@ -0,0 +1,12 @@
++using Avalonia.Markup.Xaml;
++using Cloudreve.Desktop.Sync;
++
++namespace Cloudreve.Desktop;
++
++internal sealed class TrExtension(string text) : MarkupExtension
++{
++    public override object ProvideValue(IServiceProvider serviceProvider)
++    {
++        return UiText.Get(text);
++    }
++}
+diff --git a/src/Cloudreve.Desktop/WorkspaceHost.cs b/src/Cloudreve.Desktop/WorkspaceHost.cs
+index c766ef8..b57e274 100644
+--- a/src/Cloudreve.Desktop/WorkspaceHost.cs
++++ b/src/Cloudreve.Desktop/WorkspaceHost.cs
+@@ -1,5 +1,6 @@
+ using Avalonia.Controls;
+ using Avalonia.Controls.Notifications;
++using Cloudreve.Desktop.Sync;
+ using Serilog;
+ using Serilog.Events;
+ 
+@@ -202,7 +203,7 @@ internal sealed class WorkspaceHost(DriveProfiles profiles, WindowIcon? icon = n
+             throw new IOException(UiText.Get("请选择本机文件夹。"));
+         }
+ 
+-        FolderPairStore.CheckDirectory(Cloudreve.Sync.MacFile.NormalizeSystemPath(local));
++        FolderPairStore.CheckLocalDirectory(local);
+         if (Directory.EnumerateFileSystemEntries(local).Any())
+         {
+             throw new IOException(DesktopText.Get("addDrive.folderNotEmpty"));
+diff --git a/src/Cloudreve.Sync/FailureLog.cs b/src/Cloudreve.Sync/Diagnostics/FailureLog.cs
+similarity index 98%
+rename from src/Cloudreve.Sync/FailureLog.cs
+rename to src/Cloudreve.Sync/Diagnostics/FailureLog.cs
+index 35e1443..d93d842 100644
+--- a/src/Cloudreve.Sync/FailureLog.cs
++++ b/src/Cloudreve.Sync/Diagnostics/FailureLog.cs
+@@ -2,7 +2,7 @@ using System.Net.Sockets;
+ using System.Text.Json;
+ using Serilog;
+ 
+-namespace Cloudreve.Sync;
++namespace Cloudreve.Sync.Diagnostics;
+ 
+ internal static class FailureLog
+ {
+diff --git a/src/Cloudreve.Sync/FileSystem/MacFile.cs b/src/Cloudreve.Sync/FileSystem/MacFile.cs
+new file mode 100644
+index 0000000..05e4585
+--- /dev/null
++++ b/src/Cloudreve.Sync/FileSystem/MacFile.cs
+@@ -0,0 +1,123 @@
++using System.Runtime.InteropServices;
++using Microsoft.Win32.SafeHandles;
++
++namespace Cloudreve.Sync.FileSystem;
++
++internal enum NodeKind
++{
++    File,
++    Directory,
++    Unsupported
++}
++
++internal enum DirectoryChangeResult
++{
++    Applied,
++    PathChanged,
++    NotEmpty
++}
++
++internal static partial class MacFile
++{
++    [LibraryImport("libSystem.B.dylib", EntryPoint = "open", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
++    private static partial SafeFileHandle OpenDirectory(string path, int flags);
++
++    [LibraryImport("libSystem.B.dylib", EntryPoint = "mkdirat", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
++    private static partial int MakeChildDirectory(SafeFileHandle parent, string name, ushort mode);
++
++    [LibraryImport("libSystem.B.dylib", EntryPoint = "unlinkat", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
++    private static partial int RemoveChildDirectory(SafeFileHandle parent, string name, int flags);
++
++    internal static DirectoryChangeResult ChangeDirectoryEntry(string path, bool create)
++    {
++        // Pin the parent without traversing symlinks. mkdirat never recreates missing parents
++        // or adopts an existing leaf; unlinkat with AT_REMOVEDIR only removes an empty directory.
++        const int openFlags = 0x00100000 | 0x01000000 | 0x20000000; // O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW_ANY
++        const int removeDirectory = 0x0080; // AT_REMOVEDIR
++        using (var parent = OpenDirectory(Path.GetDirectoryName(path)!, openFlags))
++        {
++            int result = -1;
++            if (!parent.IsInvalid)
++            {
++                string name = Path.GetFileName(path);
++                result = create ? MakeChildDirectory(parent, name, 0x1FF) : RemoveChildDirectory(parent, name, removeDirectory);
++            }
++
++            if (result == 0)
++            {
++                return DirectoryChangeResult.Applied;
++            }
++
++            int error = Marshal.GetLastPInvokeError();
++            if (error is 2 or 20 or 62 || create && error == 17) // ENOENT, ENOTDIR, ELOOP, EEXIST
++            {
++                return DirectoryChangeResult.PathChanged;
++            }
++
++            if (!create && error == 66) // ENOTEMPTY
++            {
++                return DirectoryChangeResult.NotEmpty;
++            }
++
++            throw new IOException(Marshal.GetPInvokeErrorMessage(error), error);
++        }
++    }
++
++    internal static string NormalizeSystemPath(string path)
++    {
++        string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
++        foreach (string alias in new[] { "/var", "/tmp", "/etc" })
++        {
++            if (full == alias || full.StartsWith(alias + "/", StringComparison.Ordinal))
++            {
++                string expected = "/private" + alias;
++                if (Directory.ResolveLinkTarget(alias, true)?.FullName == expected)
++                {
++                    return expected + full[alias.Length..];
++                }
++            }
++        }
++
++        return full;
++    }
++
++    // Darwin's getattrlist returns the vnode type without opening a FIFO or following a link.
++    // Also used by the desktop's file identity reads, which request other attributes with the same list.
++    [StructLayout(LayoutKind.Sequential)]
++    internal struct AttributeList
++    {
++        public ushort Count, Reserved;
++        public uint Common, Volume, Directory, File, Fork;
++    }
++
++    [StructLayout(LayoutKind.Sequential)]
++    private struct TypeBuffer
++    {
++        public uint Length, ObjectType;
++    }
++
++    [LibraryImport("libSystem.B.dylib", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
++    private static partial int getattrlist(string path, ref AttributeList attributes, out TypeBuffer result, nuint size, nuint options);
++
++    internal static NodeKind? Inspect(string path)
++    {
++        var attributes = new AttributeList { Count = 5, Common = 0x00000008 }; // ATTR_CMN_OBJTYPE
++        if (getattrlist(path, ref attributes, out var result, 8, 1) != 0) // FSOPT_NOFOLLOW
++        {
++            int error = Marshal.GetLastPInvokeError();
++            if (error == 2)
++            {
++                return null;
++            }
++
++            throw new IOException($"无法读取 {path} (errno {error})");
++        }
++
++        switch (result.ObjectType)
++        {
++            case 1: return NodeKind.File;
++            case 2: return NodeKind.Directory;
++            default: return NodeKind.Unsupported;
++        }
++    }
++}
+diff --git a/src/Cloudreve.Sync/MacFile.cs b/src/Cloudreve.Sync/MacFile.cs
+deleted file mode 100644
+index 64ebc74..0000000
+--- a/src/Cloudreve.Sync/MacFile.cs
++++ /dev/null
+@@ -1,229 +0,0 @@
+-using System.Runtime.CompilerServices;
+-using System.Runtime.InteropServices;
+-using Microsoft.Win32.SafeHandles;
+-
+-namespace Cloudreve.Sync;
+-
+-internal enum NodeKind
+-{
+-    File,
+-    Directory,
+-    Unsupported
+-}
+-
+-internal enum DirectoryChangeResult
+-{
+-    Applied,
+-    PathChanged,
+-    NotEmpty
+-}
+-
+-internal static partial class MacFile
+-{
+-    [LibraryImport("libSystem.B.dylib", EntryPoint = "open", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
+-    private static partial SafeFileHandle OpenDirectory(string path, int flags);
+-
+-    [LibraryImport("libSystem.B.dylib", EntryPoint = "mkdirat", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
+-    private static partial int MakeChildDirectory(SafeFileHandle parent, string name, ushort mode);
+-
+-    [LibraryImport("libSystem.B.dylib", EntryPoint = "unlinkat", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
+-    private static partial int RemoveChildDirectory(SafeFileHandle parent, string name, int flags);
+-
+-    internal static DirectoryChangeResult ChangeDirectoryEntry(string path, bool create)
+-    {
+-        // Pin the parent without traversing symlinks. mkdirat never recreates missing parents
+-        // or adopts an existing leaf; unlinkat with AT_REMOVEDIR only removes an empty directory.
+-        const int openFlags = 0x00100000 | 0x01000000 | 0x20000000; // O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW_ANY
+-        const int removeDirectory = 0x0080; // AT_REMOVEDIR
+-        using (var parent = OpenDirectory(Path.GetDirectoryName(path)!, openFlags))
+-        {
+-            int result = -1;
+-            if (!parent.IsInvalid)
+-            {
+-                string name = Path.GetFileName(path);
+-                result = create ? MakeChildDirectory(parent, name, 0x1FF) : RemoveChildDirectory(parent, name, removeDirectory);
+-            }
+-
+-            if (result == 0)
+-            {
+-                return DirectoryChangeResult.Applied;
+-            }
+-
+-            int error = Marshal.GetLastPInvokeError();
+-            if (error is 2 or 20 or 62 || create && error == 17) // ENOENT, ENOTDIR, ELOOP, EEXIST
+-            {
+-                return DirectoryChangeResult.PathChanged;
+-            }
+-
+-            if (!create && error == 66) // ENOTEMPTY
+-            {
+-                return DirectoryChangeResult.NotEmpty;
+-            }
+-
+-            throw new IOException(Marshal.GetPInvokeErrorMessage(error), error);
+-        }
+-    }
+-
+-    internal static string NormalizeSystemPath(string path)
+-    {
+-        string full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+-        foreach (string alias in new[] { "/var", "/tmp", "/etc" })
+-        {
+-            if (full == alias || full.StartsWith(alias + "/", StringComparison.Ordinal))
+-            {
+-                string expected = "/private" + alias;
+-                if (Directory.ResolveLinkTarget(alias, true)?.FullName == expected)
+-                {
+-                    return expected + full[alias.Length..];
+-                }
+-            }
+-        }
+-
+-        return full;
+-    }
+-
+-    // Darwin's getattrlist returns the vnode type without opening a FIFO or following a link.
+-    [StructLayout(LayoutKind.Sequential)]
+-    private struct AttributeList
+-    {
+-        public ushort Count, Reserved;
+-        public uint Common, Volume, Directory, File, Fork;
+-    }
+-
+-    [StructLayout(LayoutKind.Sequential)]
+-    private struct TypeBuffer
+-    {
+-        public uint Length, ObjectType;
+-    }
+-
+-    // Darwin packs getattrlist result attributes on four-byte boundaries, including timespec and file ID.
+-    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+-    private struct IdentityBuffer
+-    {
+-        public uint Length, VolumeLow, VolumeHigh;
+-        public long CreatedSeconds, CreatedNanoseconds;
+-        public ulong FileId;
+-    }
+-
+-    internal readonly record struct VolumeIdentity(ulong MountId, Guid Uuid);
+-
+-    [InlineArray(16)]
+-    private struct UuidBytes
+-    {
+-        private byte first;
+-    }
+-
+-    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+-    private struct VolumeBuffer
+-    {
+-        public uint Length, ReturnedCommon, ReturnedVolume, ReturnedDirectory, ReturnedFile, ReturnedFork;
+-        public uint VolumeLow, VolumeHigh;
+-        public UuidBytes Uuid;
+-    }
+-
+-    [LibraryImport("libSystem.B.dylib", EntryPoint = "getattrlist", StringMarshalling = StringMarshalling.Utf8)]
+-    private static partial int ReadVolume(string path, ref AttributeList attributes, out VolumeBuffer result, nuint size, nuint options);
+-
+-    internal static VolumeIdentity? ReadVolumeIdentity(string path)
+-    {
+-        const uint common = 0x80000000 | 0x00000004; // RETURNED_ATTRS | FSID
+-        const uint uuid = 0x00040000; // ATTR_VOL_UUID (cannot be requested together with ATTR_CMN_FILEID)
+-        var attributes = new AttributeList { Count = 5, Common = common, Volume = 0x80000000 | uuid };
+-        nuint size = (nuint)Marshal.SizeOf<VolumeBuffer>();
+-        if (ReadVolume(path, ref attributes, out var result, size, 1) != 0 || result.Length != size ||
+-            result.ReturnedCommon != common || (result.ReturnedVolume & uuid) == 0)
+-        {
+-            return null;
+-        }
+-
+-        var volumeId = new Guid(result.Uuid, bigEndian: true);
+-        ulong mountId = ((ulong)result.VolumeHigh << 32) | result.VolumeLow;
+-        return volumeId == Guid.Empty ? null : new VolumeIdentity(mountId, volumeId);
+-    }
+-
+-    internal readonly record struct ContentVersion(string LocalId, uint Generation);
+-
+-    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+-    private struct ContentVersionBuffer
+-    {
+-        public uint Length, ReturnedCommon, ReturnedVolume, ReturnedDirectory, ReturnedFile, ReturnedFork;
+-        public uint VolumeLow, VolumeHigh;
+-        public long CreatedSeconds, CreatedNanoseconds;
+-        public uint Generation;
+-        public ulong FileId;
+-    }
+-
+-    [LibraryImport("libSystem.B.dylib", EntryPoint = "getattrlist", StringMarshalling = StringMarshalling.Utf8)]
+-    private static partial int ReadContentVersion(string path, ref AttributeList attributes, out ContentVersionBuffer result, nuint size, nuint options);
+-
+-    internal static ContentVersion? GetContentVersion(string path)
+-    {
+-        // Request FSID, CRTIME, GEN_COUNT and FILEID together; a generation is meaningful only for the same object.
+-        const uint common = 0x80000000 | 0x00000004 | 0x00000200 | 0x00080000 | 0x02000000;
+-        const uint options = 0x01 | 0x20; // FSOPT_NOFOLLOW | FSOPT_ATTR_CMN_EXTENDED
+-        var attributes = new AttributeList { Count = 5, Common = common };
+-        nuint size = (nuint)Marshal.SizeOf<ContentVersionBuffer>();
+-        if (ReadContentVersion(path, ref attributes, out var result, size, options) != 0 || result.Length != size ||
+-            result.ReturnedCommon != common || result.FileId == 0 || result.Generation == 0)
+-        {
+-            return null;
+-        }
+-
+-        string? id = FormatIdentity(path, result.VolumeHigh, result.VolumeLow, result.FileId, result.CreatedSeconds, result.CreatedNanoseconds);
+-        return id == null ? null : new ContentVersion(id, result.Generation);
+-    }
+-
+-    private static string? FormatIdentity(string path, uint volumeHigh, uint volumeLow, ulong fileId, long createdSeconds, long createdNanoseconds)
+-    {
+-        ulong mountId = ((ulong)volumeHigh << 32) | volumeLow;
+-        var volume = ReadVolumeIdentity(path);
+-        if (volume.HasValue && volume.Value.MountId != mountId)
+-        {
+-            return null;
+-        }
+-
+-        // FSID identifies a mount, not a disk. Only fall back to it on volumes without a UUID.
+-        string volumeId = volume?.Uuid.ToString("N") ?? mountId.ToString("X16");
+-        return $"{volumeId}:{fileId:X16}:{createdSeconds:X16}:{createdNanoseconds:X8}";
+-    }
+-
+-    [LibraryImport("libSystem.B.dylib", EntryPoint = "getattrlist", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
+-    private static partial int ReadIdentity(string path, ref AttributeList attributes, out IdentityBuffer result, nuint size, nuint options);
+-
+-    internal static string? Identity(string path)
+-    {
+-        var attributes = new AttributeList { Count = 5, Common = 0x00000004 | 0x00000200 | 0x02000000 };
+-        nuint size = (nuint)Marshal.SizeOf<IdentityBuffer>();
+-        if (ReadIdentity(path, ref attributes, out var result, size, 1) != 0 || result.Length != size || result.FileId == 0)
+-        {
+-            return null;
+-        }
+-
+-        return FormatIdentity(path, result.VolumeHigh, result.VolumeLow, result.FileId, result.CreatedSeconds, result.CreatedNanoseconds);
+-    }
+-
+-    [LibraryImport("libSystem.B.dylib", StringMarshalling = StringMarshalling.Utf8, SetLastError = true)]
+-    private static partial int getattrlist(string path, ref AttributeList attributes, out TypeBuffer result, nuint size, nuint options);
+-
+-    internal static NodeKind? Inspect(string path)
+-    {
+-        var attributes = new AttributeList { Count = 5, Common = 0x00000008 }; // ATTR_CMN_OBJTYPE
+-        if (getattrlist(path, ref attributes, out var result, 8, 1) != 0) // FSOPT_NOFOLLOW
+-        {
+-            int error = Marshal.GetLastPInvokeError();
+-            if (error == 2)
+-            {
+-                return null;
+-            }
+-
+-            throw new IOException($"无法读取 {path} (errno {error})");
+-        }
+-
+-        switch (result.ObjectType)
+-        {
+-            case 1: return NodeKind.File;
+-            case 2: return NodeKind.Directory;
+-            default: return NodeKind.Unsupported;
+-        }
+-    }
+-}
+diff --git a/src/Cloudreve.Sync/Program.cs b/src/Cloudreve.Sync/Program.cs
+index 3618e66..e515962 100644
+--- a/src/Cloudreve.Sync/Program.cs
++++ b/src/Cloudreve.Sync/Program.cs
+@@ -1,6 +1,7 @@
+ using System.Diagnostics;
+ using System.Text.Json;
+ using System.Text.Json.Serialization;
++using Cloudreve.Sync.Diagnostics;
+ using Serilog;
+ using Serilog.Events;
+ 
+diff --git a/src/Cloudreve.Sync/SyncEngine.cs b/src/Cloudreve.Sync/SyncEngine.cs
+index 2e746c7..062a143 100644
+--- a/src/Cloudreve.Sync/SyncEngine.cs
++++ b/src/Cloudreve.Sync/SyncEngine.cs
+@@ -1,6 +1,7 @@
+ using System.Security.Cryptography;
+ using System.Text;
+ using System.Text.Json;
++using Cloudreve.Sync.FileSystem;
+ 
+ namespace Cloudreve.Sync;
+ 
+diff --git a/tests/Cloudreve.Sync.Tests/AdaptiveTransfersTests.cs b/tests/Cloudreve.Sync.Tests/AdaptiveTransfersTests.cs
+index 281ab2f..1a30513 100644
+--- a/tests/Cloudreve.Sync.Tests/AdaptiveTransfersTests.cs
++++ b/tests/Cloudreve.Sync.Tests/AdaptiveTransfersTests.cs
+@@ -1,8 +1,8 @@
+ using System.Net;
+-using Cloudreve.Desktop;
++using Cloudreve.Desktop.Concurrency;
+ using Xunit;
+ 
+-namespace Cloudreve.Sync.Tests;
++namespace Cloudreve.Sync.Tests.Concurrency;
+ 
+ public sealed class AdaptiveTransfersTests
+ {
+diff --git a/tests/Cloudreve.Sync.Tests/DesktopLanguageCollection.cs b/tests/Cloudreve.Sync.Tests/DesktopLanguageCollection.cs
+new file mode 100644
+index 0000000..ba49d56
+--- /dev/null
++++ b/tests/Cloudreve.Sync.Tests/DesktopLanguageCollection.cs
+@@ -0,0 +1,8 @@
++using Xunit;
++
++namespace Cloudreve.Sync.Tests;
++
++[CollectionDefinition("Desktop language", DisableParallelization = true)]
++public sealed class DesktopLanguageCollection
++{
++}
+diff --git a/tests/Cloudreve.Sync.Tests/DesktopLogTests.cs b/tests/Cloudreve.Sync.Tests/DesktopLogTests.cs
+index b1422d3..36f9e7e 100644
+--- a/tests/Cloudreve.Sync.Tests/DesktopLogTests.cs
++++ b/tests/Cloudreve.Sync.Tests/DesktopLogTests.cs
+@@ -2,11 +2,12 @@ using System.Net;
+ using System.Net.Sockets;
+ using System.Text.Json;
+ using Cloudreve.Desktop;
++using Cloudreve.Desktop.Sync;
+ using Serilog;
+ using Serilog.Events;
+ using Xunit;
+ 
+-namespace Cloudreve.Sync.Tests;
++namespace Cloudreve.Sync.Tests.App;
+ 
+ public sealed class DesktopLogTests
+ {
+@@ -16,7 +17,7 @@ public sealed class DesktopLogTests
+         var root = Directory.CreateTempSubdirectory();
+         try
+         {
+-            string directory = Cloudreve.Sync.MacFile.NormalizeSystemPath(root.FullName);
++            string directory = Cloudreve.Sync.FileSystem.MacFile.NormalizeSystemPath(root.FullName);
+             var settings = new DesktopPreferences(directory);
+             using (var logger = DesktopLog.CreateLogger(directory, settings.LogLevel))
+             {
+diff --git a/tests/Cloudreve.Sync.Tests/DriveProfilesTests.cs b/tests/Cloudreve.Sync.Tests/DriveProfilesTests.cs
+index 5569d52..6009ffa 100644
+--- a/tests/Cloudreve.Sync.Tests/DriveProfilesTests.cs
++++ b/tests/Cloudreve.Sync.Tests/DriveProfilesTests.cs
+@@ -1,7 +1,7 @@
+-using Cloudreve.Desktop;
++using Cloudreve.Desktop.Sync;
+ using Xunit;
+ 
+-namespace Cloudreve.Sync.Tests;
++namespace Cloudreve.Sync.Tests.Drives;
+ 
+ public sealed class DriveProfilesTests : IDisposable
+ {
+diff --git a/tests/Cloudreve.Sync.Tests/DriveProtocolTests.cs b/tests/Cloudreve.Sync.Tests/DriveProtocolTests.cs
+index 86d1dea..5fbc500 100644
+--- a/tests/Cloudreve.Sync.Tests/DriveProtocolTests.cs
++++ b/tests/Cloudreve.Sync.Tests/DriveProtocolTests.cs
+@@ -5,9 +5,10 @@ using System.Text;
+ using System.Text.Json;
+ using System.Web;
+ using Cloudreve.Desktop;
++using Cloudreve.Desktop.Sync;
+ using Xunit;
+ 
+-namespace Cloudreve.Sync.Tests;
++namespace Cloudreve.Sync.Tests.Drives;
+ 
+ public sealed class DriveProtocolTests
+ {
+diff --git a/tests/Cloudreve.Sync.Tests/FolderPairSyncTests.cs b/tests/Cloudreve.Sync.Tests/FolderPairSyncTests.cs
+index efb9afc..953144b 100644
+--- a/tests/Cloudreve.Sync.Tests/FolderPairSyncTests.cs
++++ b/tests/Cloudreve.Sync.Tests/FolderPairSyncTests.cs
+@@ -6,10 +6,13 @@ using System.Security.Cryptography;
+ using System.Text;
+ using System.Text.Json;
+ using System.Web;
+-using Cloudreve.Desktop;
++using Cloudreve.Desktop.Concurrency;
++using Cloudreve.Desktop.Reconciliation;
++using Cloudreve.Desktop.Sync;
++using Cloudreve.Sync.FileSystem;
+ using Xunit;
+ 
+-namespace Cloudreve.Sync.Tests;
++namespace Cloudreve.Sync.Tests.FolderPairs;
+ 
+ public sealed class FolderPairSyncTests : IDisposable
+ {
+@@ -99,7 +102,7 @@ public sealed class FolderPairSyncTests : IDisposable
+         Assert.Empty(site.TrashRequests);
+ 
+         var baseline = store.ReadBaseline(pair);
+-        Assert.All(baseline, entry => Assert.Equal(MacFile.Identity(Path.Combine(pair.Local, entry.Key)), entry.Value.LocalId));
++        Assert.All(baseline, entry => Assert.Equal(MacFileIdentity.Identity(Path.Combine(pair.Local, entry.Key)), entry.Value.LocalId));
+         int transfers = site.Transfers;
+         Assert.Empty((await RunAsync()).Conflicts);
+         Assert.Equal(transfers, site.Transfers);
+@@ -146,7 +149,7 @@ public sealed class FolderPairSyncTests : IDisposable
+         string folder = Directory.CreateDirectory(Path.Combine(pair.Local, "notes")).FullName;
+         File.WriteAllText(Path.Combine(folder, "keep"), "original");
+         await RunAsync();
+-        var volume = MacFile.ReadVolumeIdentity(folder);
++        var volume = MacFileIdentity.ReadVolumeIdentity(folder);
+         Assert.SkipWhen(volume == null, "Volume has no persistent UUID.");
+         Assert.StartsWith(volume.Value.Uuid.ToString("N") + ":", store.ReadBaseline(pair)["notes"].LocalId);
+         SetBaselineVolume(Guid.NewGuid().ToString("N"));
+@@ -508,7 +511,7 @@ public sealed class FolderPairSyncTests : IDisposable
+         await RunAsync();
+         string path = Path.Combine(pair.Local, "doc");
+         var baseline = store.ReadBaseline(pair)["doc"];
+-        Assert.SkipWhen(MacFile.GetContentVersion(path) == null, "Volume does not provide a content generation.");
++        Assert.SkipWhen(MacFileIdentity.GetContentVersion(path) == null, "Volume does not provide a content generation.");
+         Assert.NotEqual(0u, baseline.LocalGeneration);
+         Assert.Equal(Convert.ToHexString(SHA256.HashData("original"u8)), baseline.LocalHash);
+         int transfers = site.Transfers;
+diff --git a/tests/Cloudreve.Sync.Tests/PairWakeTests.cs b/tests/Cloudreve.Sync.Tests/PairWakeTests.cs
+index 7bbdd74..994681f 100644
+--- a/tests/Cloudreve.Sync.Tests/PairWakeTests.cs
++++ b/tests/Cloudreve.Sync.Tests/PairWakeTests.cs
+@@ -1,7 +1,7 @@
+ using Cloudreve.Desktop;
+ using Xunit;
+ 
+-namespace Cloudreve.Sync.Tests;
++namespace Cloudreve.Sync.Tests.App;
+ 
+ public sealed class PairWakeTests
+ {
+diff --git a/tests/Cloudreve.Sync.Tests/SessionFileStoreTests.cs b/tests/Cloudreve.Sync.Tests/SessionFileStoreTests.cs
+index dd430a6..e1d2a71 100644
+--- a/tests/Cloudreve.Sync.Tests/SessionFileStoreTests.cs
++++ b/tests/Cloudreve.Sync.Tests/SessionFileStoreTests.cs
+@@ -1,8 +1,8 @@
+ using System.Runtime.Versioning;
+-using Cloudreve.Desktop;
++using Cloudreve.Desktop.Sync;
+ using Xunit;
+ 
+-namespace Cloudreve.Sync.Tests;
++namespace Cloudreve.Sync.Tests.Drives;
+ 
+ public sealed class SessionFileStoreTests : IDisposable
+ {
+diff --git a/tests/Cloudreve.Sync.Tests/SyncActivityTests.cs b/tests/Cloudreve.Sync.Tests/SyncActivityTests.cs
+index 5e2e898..4b12aac 100644
+--- a/tests/Cloudreve.Sync.Tests/SyncActivityTests.cs
++++ b/tests/Cloudreve.Sync.Tests/SyncActivityTests.cs
+@@ -1,7 +1,8 @@
+-using Cloudreve.Desktop;
++using Cloudreve.Desktop.Reconciliation;
++using Cloudreve.Desktop.Sync;
+ using Xunit;
+ 
+-namespace Cloudreve.Sync.Tests;
++namespace Cloudreve.Sync.Tests.FolderPairs;
+ 
+ public sealed class SyncActivityTests
+ {
+diff --git a/tests/Cloudreve.Sync.Tests/SyncDecisionTests.cs b/tests/Cloudreve.Sync.Tests/SyncDecisionTests.cs
+index 1204ae6..2109acb 100644
+--- a/tests/Cloudreve.Sync.Tests/SyncDecisionTests.cs
++++ b/tests/Cloudreve.Sync.Tests/SyncDecisionTests.cs
+@@ -1,7 +1,7 @@
+-using Cloudreve.Desktop;
++using Cloudreve.Desktop.Reconciliation;
+ using Xunit;
+ 
+-namespace Cloudreve.Sync.Tests;
++namespace Cloudreve.Sync.Tests.Reconciliation;
+ 
+ public class SyncDecisionTests
+ {
+diff --git a/tests/Cloudreve.Sync.Tests/SyncTests.cs b/tests/Cloudreve.Sync.Tests/SyncTests.cs
+index 247242f..557bb5a 100644
+--- a/tests/Cloudreve.Sync.Tests/SyncTests.cs
++++ b/tests/Cloudreve.Sync.Tests/SyncTests.cs
+@@ -1,7 +1,7 @@
+-using Cloudreve.Desktop;
++using Cloudreve.Desktop.Sync;
+ using Xunit;
+ 
+-namespace Cloudreve.Sync.Tests;
++namespace Cloudreve.Sync.Tests.Engine;
+ 
+ public sealed class SyncTests : IDisposable
+ {
+diff --git a/tests/Cloudreve.Sync.Tests/UiLanguageTests.cs b/tests/Cloudreve.Sync.Tests/UiLanguageTests.cs
+index d32e67d..c2e287b 100644
+--- a/tests/Cloudreve.Sync.Tests/UiLanguageTests.cs
++++ b/tests/Cloudreve.Sync.Tests/UiLanguageTests.cs
+@@ -1,15 +1,10 @@
+ using System.Net;
+ using System.Net.Http.Json;
+ using Avalonia.Headless;
+-using Cloudreve.Desktop;
++using Cloudreve.Desktop.Sync;
+ using Xunit;
+ 
+-namespace Cloudreve.Sync.Tests;
+-
+-[CollectionDefinition("Desktop language", DisableParallelization = true)]
+-public sealed class DesktopLanguageCollection
+-{
+-}
++namespace Cloudreve.Desktop;
+ 
+ [Collection("Desktop language")]
+ public sealed class UiLanguageTests
+@@ -55,4 +50,4 @@ public sealed class UiLanguageTests
+             temp.Delete(true);
+         }
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/tests/Cloudreve.Sync.Tests/UploadCipherTests.cs b/tests/Cloudreve.Sync.Tests/UploadCipherTests.cs
+index 53b6659..aac1cb2 100644
+--- a/tests/Cloudreve.Sync.Tests/UploadCipherTests.cs
++++ b/tests/Cloudreve.Sync.Tests/UploadCipherTests.cs
+@@ -1,8 +1,8 @@
+ using System.Text.Json;
+-using Cloudreve.Desktop;
++using Cloudreve.Desktop.Sync;
+ using Xunit;
+ 
+-namespace Cloudreve.Sync.Tests;
++namespace Cloudreve.Sync.Tests.Drives;
+ 
+ public sealed class UploadCipherTests
+ {
+diff --git a/tests/Cloudreve.Sync.Tests/WindowTests.cs b/tests/Cloudreve.Sync.Tests/WindowTests.cs
+index b8624b4..e93f2d3 100644
+--- a/tests/Cloudreve.Sync.Tests/WindowTests.cs
++++ b/tests/Cloudreve.Sync.Tests/WindowTests.cs
+@@ -9,10 +9,11 @@ using Avalonia.Interactivity;
+ using Avalonia.Styling;
+ using Avalonia.Themes.Fluent;
+ using Avalonia.VisualTree;
+-using Cloudreve.Desktop;
++using Cloudreve.Desktop.Reconciliation;
++using Cloudreve.Desktop.Sync;
+ using Xunit;
+ 
+-namespace Cloudreve.Sync.Tests;
++namespace Cloudreve.Desktop;
+ 
+ public sealed class TestApplication : Application
+ {

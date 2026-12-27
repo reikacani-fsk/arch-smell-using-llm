@@ -1,5 +1,6 @@
 """Draws how well the LLM detects architectural smells compared with Designite (RQ1), from the scores of compare.py,
-and how often Designite confirms the commits in which the LLM says they emerged (RQ2), from the results of verify.py.
+how often Designite confirms the commits in which the LLM says they emerged (RQ2), from the results of verify.py, and
+which smells its refactorings remove (RQ3), from the results of refactor.py.
 All figures sum all repos except the testbed.
   f1, f1_general F1 per smell type, for all smells together and as macro F1, one bar per variant (0shot, 1shot, ...,
                  history), with the exact definitions (f1) or the general ones (f1_general). Designite is the reference,
@@ -13,12 +14,17 @@ All figures sum all repos except the testbed.
                  (on D what the LLM missed, on L what only the LLM reported). An LLM close to Designite has two bars
                  of the same height, almost all solid. All variants share the y-axis.
   verdicts       RQ2, only if there are results: per smell type one bar, split by the verdict of verify.py
+  refactoring    RQ3, only if there are results: per smell type the smells before (B) and after (A) the refactoring,
+                 split by the verdict of refactor.py. Both bars start with the smells that are not fixed (renamed ones
+                 included); on top are the fixed ones (B) and the new ones (A). "Refactoring failed" is only shown if
+                 it occurs.
 Needs:   output/comparison/scores.csv (python scripts/compare.py) and pip install -r requirements.txt;
-         for verdicts output/verification/<owner>_<repo>/verification.csv (python scripts/verify.py)
+         for verdicts output/verification/<owner>_<repo>/verification.csv (python scripts/verify.py);
+         for refactoring output/refactoring/<owner>_<repo>/refactoring.csv (python scripts/refactor.py)
 Usage:   python scripts/plot.py                  counts for every variant in scores.csv
          python scripts/plot.py --variant 1shot  counts only for the given variant
 Output:  output/comparison/f1.png, f1_general.png, prompts.png and counts_<variant>.png (one per variant)
-         output/verification/verdicts.png
+         output/verification/verdicts.png and output/refactoring/refactoring.png
 """
 import argparse
 import textwrap
@@ -32,6 +38,7 @@ from matplotlib.patches import Patch
 from compare import ALL, MACRO, OUT, ROOT, SMELLS, TESTBED, read, variant_name, variant_parts
 
 VERIFICATION = ROOT / "output" / "verification"
+REFACTORING = ROOT / "output" / "refactoring"
 
 # colours: the first categorical slots of a colour-blind-safe palette, and recessive greys for text and axes
 VARIANT_COLOURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#6a4ce2"]
@@ -42,6 +49,12 @@ VERDICTS = {   # verdict of verify.py: label and bar style; all other verdicts c
     "too_early": ("Too early", {"facecolor": DIFFERENT, "edgecolor": "white"}),
     "too_late": ("Too late", {"facecolor": "white", "edgecolor": DIFFERENT, "hatch": "///"}),
     "other": ("No commit or not checkable", {"facecolor": AXIS, "edgecolor": "white"}),
+}
+OUTCOMES = {   # the same for refactor.py; a renamed smell is still there, so it counts as not fixed
+    "not_fixed": ("Not fixed", {"facecolor": DIFFERENT, "edgecolor": "white"}),
+    "other": ("Refactoring failed", {"facecolor": AXIS, "edgecolor": "white"}),
+    "fixed": ("Fixed", {"facecolor": SAME, "edgecolor": "white"}),
+    "new_smell": ("New smell", {"facecolor": "white", "edgecolor": SECONDARY, "hatch": "xxx"}),
 }
 
 
@@ -154,27 +167,39 @@ def counts_chart(rows, variant, ymax):
     save(fig, f"counts_{variant}")
 
 
-def verdicts_chart(rows):
-    """Per smell type one bar: its smells, split by Designite's verdict on the commit the LLM names (VERDICTS)."""
-    counts = Counter((r["smell"], r["verdict"] if r["verdict"] in VERDICTS else "other") for r in rows)
+def verdicts_chart(folder, name, title, verdicts, bars, optional=()):
+    """Per smell type the smells in `folder`/<repo>/*.csv, split by verdict (styles in `verdicts`), summed over all
+    repos except the testbed. `bars` are the bars of a smell type: {letter below it: the verdicts it leaves out}.
+    `optional` verdicts are only in the legend if they occur."""
+    rows = [r for file in folder.glob("*/*.csv") if file.parent.name != TESTBED.replace("/", "_") for r in read(file)]
+    if not rows:
+        return
+    shown = {"renamed": "not_fixed", **{v: v for v in verdicts}}
+    counts = Counter((r["smell"], shown.get(r["verdict"], "other")) for r in rows)
+    totals = Counter(shown.get(r["verdict"], "other") for r in rows)
+    width = 0.5 if len(bars) == 1 else 0.38
     fig, ax = plt.subplots(figsize=(1.3 * len(SMELLS) + 1.5, 4.2))
     for i, smell in enumerate(SMELLS):
-        total = 0
-        for verdict, (_, bar) in VERDICTS.items():
-            if n := counts[smell, verdict]:
-                ax.bar(i, n, 0.5, bottom=total, linewidth=1.5, **bar)
-                total += n
-        ax.text(i, total + 0.08, str(total), ha="center", va="bottom", fontsize=8, color=INK)
+        for k, (letter, left_out) in enumerate(bars.items()):
+            x, total = i + (k - (len(bars) - 1) / 2) * 0.4, 0
+            for verdict, (_, bar) in verdicts.items():
+                if verdict not in left_out and (n := counts[smell, verdict]):
+                    ax.bar(x, n, width, bottom=total, linewidth=1.5, **bar)
+                    total += n
+            ax.text(x, total + 0.08, str(total), ha="center", va="bottom", fontsize=8, color=INK)
+            ax.annotate(letter, (x, 0), (0, -3), xycoords=("data", "axes fraction"), textcoords="offset points",
+                        ha="center", va="top", fontsize=8, color=SECONDARY)
     ax.set_xticks(range(len(SMELLS)), [label(s) for s in SMELLS], fontsize=8)
+    if len(bars) > 1:   # room for the letters
+        ax.tick_params(axis="x", pad=14)
     ax.set_xlim(-0.5, len(SMELLS) - 0.5)   # also without a bar for the last smell type
     ax.yaxis.get_major_locator().set_params(integer=True)
     style(ax, "Smell instances")
-    ax.legend(handles=[Patch(label=f"{name} ({sum(counts[s, verdict] for s in SMELLS)})", **bar)
-                       for verdict, (name, bar) in VERDICTS.items()],
-              frameon=False, fontsize=8, ncol=len(VERDICTS), loc="lower left", bbox_to_anchor=(0, 1.0))
-    ax.set_title("Emergence commits named by the LLM, checked with Designite", color=INK, fontsize=11, pad=28,
-                 loc="left")
-    save(fig, "verdicts", VERIFICATION)
+    ax.legend(handles=[Patch(label=f"{text} ({totals[verdict]})", **bar) for verdict, (text, bar) in verdicts.items()
+                       if totals[verdict] or verdict not in optional],
+              frameon=False, fontsize=8, ncol=len(verdicts), loc="lower left", bbox_to_anchor=(0, 1.0))
+    ax.set_title(title, color=INK, fontsize=11, pad=28, loc="left")
+    save(fig, name, folder)
 
 
 def main(variant):
@@ -194,10 +219,10 @@ def main(variant):
         prompts_chart(rows, contexts, prompts)
     for v in [variant] if variant else variants:
         counts_chart(rows, v, ymax)
-    verified = [r for file in VERIFICATION.glob("*/verification.csv")
-                if file.parent.name != TESTBED.replace("/", "_") for r in read(file)]
-    if verified:
-        verdicts_chart(verified)
+    verdicts_chart(VERIFICATION, "verdicts", "Emergence commits named by the LLM, checked with Designite", VERDICTS,
+                   {"": []})
+    verdicts_chart(REFACTORING, "refactoring", "Smells before (B) and after (A) the LLM's refactoring, checked with "
+                   "Designite", OUTCOMES, {"B": ["new_smell"], "A": ["fixed"]}, optional=["other"])
 
 
 if __name__ == "__main__":
