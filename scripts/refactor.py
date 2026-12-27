@@ -1,5 +1,5 @@
 """Asks an LLM agent to refactor all architectural smells Designite found in a repo, and checks the result (RQ3).
-One session per repo, for all its smells at once, in a git worktree at the analyzed commit. The given repos run in
+One session per repo, for all its smells at once, in a git worktree at the analyzed commit. The repos run in
 parallel; only Designite runs one at a time.
   1. Designite, dotnet build and dotnet test run on the unchanged code (the baseline).
   2. The agent gets every smell and Designite's namespace dependency graph; the system prompt
@@ -11,7 +11,8 @@ parallel; only Designite runs one at a time.
      A smell found only after the refactoring, and not an old one renamed, is a new_smell.
 Needs:   Windows (Designite), the .NET SDK, tools/designite/DesigniteConsole.dll, repos and Designite results from
          scripts/analyze.sh, and ANTHROPIC_API_KEY in .env
-Usage:   python scripts/refactor.py owner/repo [...]
+Usage:   python scripts/refactor.py                     all repos with Designite results
+         python scripts/refactor.py owner/repo [...]    only the given repos
 Output:  output/refactoring/<owner>_<repo>/
            refactoring.csv      one row per smell, and one per new smell (without id), see COLUMNS
            refactorings.json    the smells with the LLM's answers and verdicts, and the session (steps, token usage)
@@ -408,7 +409,7 @@ def main(selected):
     client = anthropic.Anthropic()
 
     jobs = []
-    for repo in dict.fromkeys(selected):
+    for repo in dict.fromkeys(selected) or [r for r in subjects if (DESIGNITE / r.replace("/", "_")).is_dir()]:
         name = repo.replace("/", "_")
         repo_dir, out = ROOT / "repos" / name, OUT / name
         sln = solution(repo_dir) if repo in subjects and (DESIGNITE / name).is_dir() and repo_dir.is_dir() else None
@@ -434,5 +435,6 @@ def main(selected):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("repos", nargs="+", help="owner/repo as in data/subjects.csv")
+    parser.add_argument("repos", nargs="*",
+                        help="owner/repo as in data/subjects.csv (default: all with Designite results)")
     main(parser.parse_args().repos)
