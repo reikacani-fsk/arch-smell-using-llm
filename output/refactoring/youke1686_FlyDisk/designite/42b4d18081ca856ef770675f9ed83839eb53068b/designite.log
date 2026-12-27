@@ -6,12 +6,12 @@ Exporting results in CSV files...
 Exporting results in CSV files - Done.
 --------Analysis summary--------
 Solution path: C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\youke1686_FlyDisk.refactor\FlyDisk\FlyDisk.sln
-Total namespaces: 9	Total classes: 136
-Total methods: 824	Total lines of code: 23174
-Total architecture smells: 18
-Total design smells: 137
+Total namespaces: 8	Total classes: 135
+Total methods: 824	Total lines of code: 23098
+Total architecture smells: 8
+Total design smells: 138
 Total implementation smells: 1060
-Total testability smells: 44
+Total testability smells: 45
 Total test smells: 0
 Total duplication: 1,45%
 --------------------------------

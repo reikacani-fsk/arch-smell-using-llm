@@ -17,14 +17,14 @@ All figures sum all repos except the testbed.
   refactoring    RQ3, only if there are results: per smell type the smells before (B) and after (A) the refactoring,
                  split by the verdict of refactor.py. Both bars start with the smells that are not fixed (renamed ones
                  included); on top are the fixed ones (B) and the new ones (A). "Refactoring failed" is only shown if
-                 it occurs.
+                 it occurs. One figure for the results without and one for those with feedback.
 Needs:   output/comparison/scores.csv (python scripts/compare.py) and pip install -r requirements.txt;
          for verdicts output/verification/<owner>_<repo>/verification.csv (python scripts/verify.py);
-         for refactoring output/refactoring/<owner>_<repo>/refactoring.csv (python scripts/refactor.py)
+         for refactoring output/refactoring[_feedback]/<owner>_<repo>/refactoring.csv (python scripts/refactor.py)
 Usage:   python scripts/plot.py                  counts for every variant in scores.csv
          python scripts/plot.py --variant 1shot  counts only for the given variant
 Output:  output/comparison/f1.png, f1_general.png, prompts.png and counts_<variant>.png (one per variant)
-         output/verification/verdicts.png and output/refactoring/refactoring.png
+         output/verification/verdicts.png and output/refactoring[_feedback]/refactoring.png
 """
 import argparse
 import textwrap
@@ -38,7 +38,7 @@ from matplotlib.patches import Patch
 from compare import ALL, MACRO, OUT, ROOT, SMELLS, TESTBED, read, variant_name, variant_parts
 
 VERIFICATION = ROOT / "output" / "verification"
-REFACTORING = ROOT / "output" / "refactoring"
+REFACTORINGS = {"refactoring": "refactoring", "refactoring_feedback": "refactoring with feedback"}   # folder: in title
 
 # colours: the first categorical slots of a colour-blind-safe palette, and recessive greys for text and axes
 VARIANT_COLOURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#6a4ce2"]
@@ -221,8 +221,9 @@ def main(variant):
         counts_chart(rows, v, ymax)
     verdicts_chart(VERIFICATION, "verdicts", "Emergence commits named by the LLM, checked with Designite", VERDICTS,
                    {"": []})
-    verdicts_chart(REFACTORING, "refactoring", "Smells before (B) and after (A) the LLM's refactoring, checked with "
-                   "Designite", OUTCOMES, {"B": ["new_smell"], "A": ["fixed"]}, optional=["other"])
+    for folder, name in REFACTORINGS.items():
+        verdicts_chart(ROOT / "output" / folder, "refactoring", f"Smells before (B) and after (A) the LLM's {name}, "
+                       "checked with Designite", OUTCOMES, {"B": ["new_smell"], "A": ["fixed"]}, optional=["other"])
 
 
 if __name__ == "__main__":
