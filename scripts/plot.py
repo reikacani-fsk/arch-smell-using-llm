@@ -17,7 +17,7 @@ All figures sum all repos except the testbed.
   refactoring    RQ3, only if there are results: per smell type the smells before (B) and after (A) the refactoring,
                  split by the verdict of refactor.py. Both bars start with the smells that are not fixed (renamed ones
                  included); on top are the fixed ones (B) and the new ones (A). "Refactoring failed" is only shown if
-                 it occurs. A second figure shows the refactorings with feedback from Designite (--feedback).
+                 it occurs. One figure for the results without and one for those with feedback.
 Needs:   output/comparison/scores.csv (python scripts/compare.py) and pip install -r requirements.txt;
          for verdicts output/verification/<owner>_<repo>/verification.csv (python scripts/verify.py);
          for refactoring output/refactoring[_feedback]/<owner>_<repo>/refactoring.csv (python scripts/refactor.py)
@@ -38,7 +38,7 @@ from matplotlib.patches import Patch
 from compare import ALL, MACRO, OUT, ROOT, SMELLS, TESTBED, read, variant_name, variant_parts
 
 VERIFICATION = ROOT / "output" / "verification"
-REFACTORINGS = {"refactoring": "refactoring", "refactoring_feedback": "refactoring with feedback"}   # folder: title
+REFACTORINGS = {"refactoring": "refactoring", "refactoring_feedback": "refactoring with feedback"}   # folder: in title
 
 # colours: the first categorical slots of a colour-blind-safe palette, and recessive greys for text and axes
 VARIANT_COLOURS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#6a4ce2"]

@@ -24,7 +24,7 @@ TRUTH = json.loads((HERE / "ground_truth.json").read_text(encoding="utf-8"))
 NAME = TRUTH["repo"].replace("/", "_")
 EXPLANATIONS = ROOT / "output" / "explanations" / NAME / "explanations.json"
 REFACTORINGS = {f"{folder}_score.csv": ROOT / "output" / folder / NAME / "refactorings.json"
-                for folder in ("refactoring", "refactoring_feedback")}   # the second with --feedback
+                for folder in ("refactoring", "refactoring_feedback")}   # without and with feedback
 OUT = ROOT / "output" / "testbed"
 COMMITS = {c["step"]: c["commit"] for c in TRUTH["commits"]}
 

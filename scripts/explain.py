@@ -237,10 +237,11 @@ def next_message(client, system, tools, messages):
             time.sleep(wait)
 
 
-def explore(client, text, system, tools, run, submit, nudge, max_steps=MAX_STEPS, on_step=None):
+def explore(client, text, system, tools, run, submit, nudge, max_steps=MAX_STEPS, on_step=None, on_submit=None):
     """Runs one agent session: `run(name, input)` executes a tool call and returns its result. It ends when the model
     calls the tool `submit`; `nudge` asks for that if the model stops without it. `on_step(number, step)` is called
-    after each step, e.g. to show progress.
+    after each step, e.g. to show progress. `on_submit(input, steps, usage, context)` can continue the session after a
+    `submit` call: it returns the answer to the call, or None to end the session.
     Returns (the input of the `submit` call, the steps taken, the summed token usage, the context record: from which
     step the API cleared tool results and the most it cleared in one request, and from which step the model was asked
     to submit because the context or the steps were nearly used up; None/0 if that never happened)."""
@@ -272,7 +273,11 @@ def explore(client, text, system, tools, run, submit, nudge, max_steps=MAX_STEPS
         for call in calls:
             if call.name == submit:
                 step["calls"].append({"tool": call.name})
-                return call.input, steps, dict(usage), context
+                reply = on_submit(call.input, steps, dict(usage), context) if on_submit else None
+                if reply is None or ending:
+                    return call.input, steps, dict(usage), context
+                results.append({"type": "tool_result", "tool_use_id": call.id, "content": reply})
+                continue
             try:
                 result, error = run(call.name, call.input), False
             except (ValueError, OSError) as e:

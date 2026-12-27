@@ -15,7 +15,7 @@ scripts/
   explain.py         RQ2: explain how each smell emerged         -> output/explanations/
   verify.py          RQ2: check the emergence commits            -> output/verification/
   refactor.py        RQ3: refactor each smell and check it       -> output/refactoring/
-prompts/             system prompts: smell definitions (arch_smells.md, arch_smells_general.md), RQ2 (explain_smell.md), RQ3 (refactor_smell.md)
+prompts/             system prompts: smell definitions (arch_smells.md, arch_smells_general.md), RQ2 (explain_smell.md), RQ3 (refactor_smell.md, refactor_feedback.md)
 data/                screening results and data/subjects.csv (repo, url, tag, commit)
 repos/               cloned repos (not committed; re-create with step 2)
 tools/               third-party tools, e.g. tools/designite/ (not committed)
@@ -339,7 +339,6 @@ testbed.
 ```bash
 python scripts/refactor.py                      # all repos with Designite results (on Windows, like analyze.sh)
 python scripts/refactor.py youke1686/FlyDisk    # only the given repos
-python scripts/refactor.py --feedback           # the agent can run Designite on its changes and improve them
 ```
 
 `refactor.py` lets an LLM agent remove all smells of a repo in one session and
@@ -357,11 +356,24 @@ repos run in parallel, only Designite runs one at a time:
    refactorings and rules; Designite's detection rules are inserted from
    `prompts/arch_smells.md`. The agent can list, read, search, edit, create and
    delete files, `build`, and `run_tests` if there is a test project. It cannot
-   run Designite, except with `--feedback` (below). It ends with a summary and,
-   per smell, the refactorings applied, the steps and a rationale. The limits of
-   RQ2 apply (200 steps, three context layers, retries).
+   run Designite. It submits a summary and, per smell, the refactorings applied,
+   the steps and a rationale. The limits of RQ2 apply (200 steps, three context
+   layers, retries).
 3. **Checks.** The changes are committed in the worktree, saved as a patch and
-   checked with `dotnet build`, `dotnet test` and Designite.
+   checked with `dotnet build`, `dotnet test` and Designite. This is the result
+   **without feedback**.
+4. **Feedback.** Only now does the agent learn what the checks found: all smells
+   Designite finds in its code, each with the id of the smell it was before, or
+   `new` (or why the build or the tests fail). It is asked to improve its code
+   (`prompts/refactor_feedback.md`) and submits again, which is checked as in step 3.
+   This ends when no smell is left, when the agent changes nothing more, or after 5
+   rounds (`ROUNDS`). Its best version, the one with the fewest smells that builds and
+   passes the tests, is the result **with feedback**.
+
+Both results come from the same session, so they differ only by the feedback. The
+agent does not know about it in step 2. The result with feedback cannot have more
+smells, since the best version counts, and the agent is judged by the tool that gives
+the feedback: fewer smells do not have to mean a better design.
 
 | column          | values                                                                                   |
 |-----------------|------------------------------------------------------------------------------------------|
@@ -381,21 +393,13 @@ removed one's. Each smell is paired at most once, the best matches first, so the
 numbers add up to Designite's: before = `fixed` + `renamed` + `not_fixed`, after =
 `not_fixed` + `renamed` + `new_smell`. `found_as` is the namespace it is in now.
 
-Results go to `output/refactoring/<owner>_<repo>/`: `refactoring.csv` (one row per
+Results go to `output/refactoring/<owner>_<repo>/` (without feedback) and
+`output/refactoring_feedback/<owner>_<repo>/` (with): `refactoring.csv` (one row per
 smell and per new smell), `refactorings.json` (the LLM's answers, the verdicts and
 the session with every step and token usage), `refactorings.md` (readable),
-`refactoring.patch`, `prompt.md` (the first message) and `designite/<commit>/`
-(Designite's results before and after).
-
-**Feedback from Designite.** With `--feedback` the agent has one more tool,
-`run_designite`. It builds the solution and lists all smells Designite finds in the
-changed code, each with the id of the smell it was before, or `new`. The agent
-improves its refactoring with it until it finds no sound change that leaves fewer
-smells (last section of `prompts/refactor_smell.md`, which is only sent in this
-mode). `designite_runs` in `refactorings.json` lists the number of smells at each
-run. Only this tool and this section differ between the two modes. The agent then
-works with the tool that also judges it: fewer smells do not have to mean a better
-design. These results go to `output/refactoring_feedback/`.
+`refactoring.patch`, and only without feedback `prompt.md` (the first message) and
+`designite/<commit>/` (Designite's results before and for each version). `versions` in
+`refactorings.json` has the number of smells of each version.
 
 `python scripts/plot.py` then also draws `refactoring.png` in both folders: per
 smell type the smells before (B) and after (A) the refactoring, summed over all
@@ -407,4 +411,4 @@ verdict) is only shown if it occurs.
 For the testbed, `testbed/ground_truth.json` records for each smell the
 refactorings that remove it and the intended fix. `testbed/score.py` compares
 them with the LLM's refactorings in `output/testbed/refactoring_score.csv`
-(`refactoring_feedback_score.csv` with `--feedback`).
+(with feedback `refactoring_feedback_score.csv`).
