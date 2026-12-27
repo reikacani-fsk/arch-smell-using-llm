@@ -1,0 +1,894 @@
+diff --git a/FlyDisk/Dialogs.cs b/FlyDisk/Dialogs.cs
+index 636d7c3..fd5183c 100644
+--- a/FlyDisk/Dialogs.cs
++++ b/FlyDisk/Dialogs.cs
+@@ -18,7 +18,7 @@
+ using System;
+ using System.Drawing;
+ using System.Windows.Forms;
+-using FlyDisk.Localization;
++using FlyDisk.Models;
+ using FlyDisk.Theming;
+ 
+ namespace FlyDisk
+@@ -199,7 +199,7 @@ namespace FlyDisk
+ 
+         /// <summary>
+         /// 明细行：<c>磁盘 0（脱机，型号，111.8 GiB）：原因</c>。
+-        /// 盘名由 <see cref="DiskText"/> 统一生成，本方法只负责拼分隔符与原因。
++        /// 盘名由 <c>DiskText</c> 统一生成，本方法只负责拼分隔符与原因。
+         /// </summary>
+         public static string DiskLine(string disk, string reason) =>
+             Locale.T("dialog.diskLine", disk, reason);
+diff --git a/FlyDisk/Engine/CacheService.cs b/FlyDisk/Engine/CacheService.cs
+index 8d7df8e..3f9a7d1 100644
+--- a/FlyDisk/Engine/CacheService.cs
++++ b/FlyDisk/Engine/CacheService.cs
+@@ -20,7 +20,8 @@ using System.Collections.Concurrent;
+ using System.Collections.Generic;
+ using System.Runtime.InteropServices;
+ using System.Threading;
+-using FlyDisk.Localization;
++using FlyDisk.Engine.Disks;
++using FlyDisk.Engine.L2;
+ using FlyDisk.Models;
+ // 本项目是 WinForms，隐式 using 会把 System.Windows.Forms.Timer 也拉进来 ⇒ 必须消歧（引擎层要的是线程池版）
+ using Timer = System.Threading.Timer;
+@@ -338,14 +339,8 @@ namespace FlyDisk.Engine
+                 if (timer.Dispose(done)) done.WaitOne();
+             }
+ 
+-            try
+-            {
+-                _ssd?.CommitLedger(kind, sourceState);
+-            }
+-            catch (Exception ex)
+-            {
+-                LogService.DebugFile($"提交 L2 账本时出错：{ex.Message}");
+-            }
++            // 失败处理只在 L2 一处：SsdCacheService.CommitLedger 自己兜住刷盘异常并落诊断日志，不会抛出
++            _ssd?.CommitLedger(kind, sourceState);
+         }
+ 
+         /// <summary>本次装载时账本里记的源盘写入基线（没有 L2 时为 default）</summary>
+@@ -357,11 +352,8 @@ namespace FlyDisk.Engine
+         /// </summary>
+         public void Release()
+         {
+-            try { _ssd?.Release(); }
+-            catch (Exception ex)
+-            {
+-                LogService.DebugFile($"释放 L2 容器时出错：{ex.Message}");
+-            }
++            // 失败处理只在 L2 一处：SsdCacheService.Release 自己兜住关容器 / 关目录锁的异常并落诊断日志，不会抛出
++            _ssd?.Release();
+ 
+             lock (_wheelLock)
+             {
+diff --git a/FlyDisk/Models/CacheStats.cs b/FlyDisk/Engine/CacheStats.cs
+similarity index 99%
+rename from FlyDisk/Models/CacheStats.cs
+rename to FlyDisk/Engine/CacheStats.cs
+index e82f6b9..c630e85 100644
+--- a/FlyDisk/Models/CacheStats.cs
++++ b/FlyDisk/Engine/CacheStats.cs
+@@ -17,7 +17,7 @@
+ 
+ using System;
+ 
+-namespace FlyDisk.Models
++namespace FlyDisk.Engine
+ {
+     /// <summary>
+     /// 缓存与设备统计快照：由窗体定时器直接调用引擎的 <c>CreateSnapshot()</c> 取得（单进程，不再走 IPC）。
+diff --git a/FlyDisk/Engine/CachedPhysicalDisk.cs b/FlyDisk/Engine/CachedPhysicalDisk.cs
+index 4b12f31..90bfd62 100644
+--- a/FlyDisk/Engine/CachedPhysicalDisk.cs
++++ b/FlyDisk/Engine/CachedPhysicalDisk.cs
+@@ -19,7 +19,7 @@ using System;
+ using System.IO;
+ using System.Threading;
+ using DiskAccessLibrary;
+-using FlyDisk.Localization;
++using FlyDisk.Engine.Disks;
+ using FlyDisk.Models;
+ 
+ namespace FlyDisk.Engine
+diff --git a/FlyDisk/DiskText.cs b/FlyDisk/Engine/Disks/DiskText.cs
+similarity index 98%
+rename from FlyDisk/DiskText.cs
+rename to FlyDisk/Engine/Disks/DiskText.cs
+index 288b002..30ab020 100644
+--- a/FlyDisk/DiskText.cs
++++ b/FlyDisk/Engine/Disks/DiskText.cs
+@@ -17,10 +17,9 @@
+ 
+ using System;
+ using System.Collections.Generic;
+-using FlyDisk.Engine;
+-using FlyDisk.Localization;
++using FlyDisk.Models;
+ 
+-namespace FlyDisk
++namespace FlyDisk.Engine.Disks
+ {
+     /// <summary>
+     /// 全程序统一的硬盘描述。**只在这一处拼盘名**，任何界面都不许再自己写
+diff --git a/FlyDisk/Engine/IBlockSource.cs b/FlyDisk/Engine/Disks/IBlockSource.cs
+similarity index 99%
+rename from FlyDisk/Engine/IBlockSource.cs
+rename to FlyDisk/Engine/Disks/IBlockSource.cs
+index 2dea7f3..27f7381 100644
+--- a/FlyDisk/Engine/IBlockSource.cs
++++ b/FlyDisk/Engine/Disks/IBlockSource.cs
+@@ -17,7 +17,7 @@
+ 
+ using System;
+ 
+-namespace FlyDisk.Engine
++namespace FlyDisk.Engine.Disks
+ {
+     /// <summary>
+     /// 块读取源：**缓存层与 LUN 后端只认这个接口**，不认底层是本地物理盘还是远端盘。
+diff --git a/FlyDisk/Engine/VolumeOccupancy.cs b/FlyDisk/Engine/HandleScan/VolumeOccupancy.cs
+similarity index 99%
+rename from FlyDisk/Engine/VolumeOccupancy.cs
+rename to FlyDisk/Engine/HandleScan/VolumeOccupancy.cs
+index 34e1bb2..cfd7cc3 100644
+--- a/FlyDisk/Engine/VolumeOccupancy.cs
++++ b/FlyDisk/Engine/HandleScan/VolumeOccupancy.cs
+@@ -20,11 +20,10 @@ using System.Collections.Generic;
+ using System.Runtime.InteropServices;
+ using System.Text;
+ using System.Threading;
+-using FlyDisk.Engine.HandleScan;
+-using FlyDisk.Localization;
++using FlyDisk.Models;
+ using Microsoft.Win32.SafeHandles;
+ 
+-namespace FlyDisk.Engine
++namespace FlyDisk.Engine.HandleScan
+ {
+     /// <summary>
+     /// 「占用查询」的引擎入口：**盘号 → 该盘各卷的设备路径前缀 → 全系统句柄扫描**。
+diff --git a/FlyDisk/Engine/IscsiInitiator.cs b/FlyDisk/Engine/IscsiInitiator.cs
+index f761b29..ff11a5d 100644
+--- a/FlyDisk/Engine/IscsiInitiator.cs
++++ b/FlyDisk/Engine/IscsiInitiator.cs
+@@ -20,6 +20,7 @@ using System.Collections.Generic;
+ using System.Runtime.InteropServices;
+ using System.ServiceProcess;
+ using System.Threading;
++using FlyDisk.Models;
+ 
+ namespace FlyDisk.Engine
+ {
+diff --git a/FlyDisk/Engine/LedgerCommit.cs b/FlyDisk/Engine/L2/LedgerCommit.cs
+similarity index 98%
+rename from FlyDisk/Engine/LedgerCommit.cs
+rename to FlyDisk/Engine/L2/LedgerCommit.cs
+index 64f24ed..96ed56d 100644
+--- a/FlyDisk/Engine/LedgerCommit.cs
++++ b/FlyDisk/Engine/L2/LedgerCommit.cs
+@@ -15,7 +15,7 @@
+ // You should have received a copy of the GNU General Public License
+ // along with FlyDisk.  If not, see <https://www.gnu.org/licenses/>.
+ 
+-namespace FlyDisk.Engine
++namespace FlyDisk.Engine.L2
+ {
+     /// <summary>
+     /// 本次停止时 L2 账本的提交方式。
+diff --git a/FlyDisk/Engine/L2LedgerFormat.cs b/FlyDisk/Engine/L2LedgerFormat.cs
+index 58d65b3..6cbc32f 100644
+--- a/FlyDisk/Engine/L2LedgerFormat.cs
++++ b/FlyDisk/Engine/L2LedgerFormat.cs
+@@ -19,7 +19,7 @@ using System;
+ using System.IO;
+ using System.Text;
+ 
+-namespace FlyDisk.Engine
++namespace FlyDisk.Engine.L2
+ {
+     /// <summary>账本状态：干净 / 脏（停机没等到静止）/ 已失效（本次不用 L2 时主动标记）。</summary>
+     public enum L2LedgerState
+diff --git a/FlyDisk/Engine/PhysicalDiskHandle.cs b/FlyDisk/Engine/PhysicalDiskHandle.cs
+index a8746f2..67808e7 100644
+--- a/FlyDisk/Engine/PhysicalDiskHandle.cs
++++ b/FlyDisk/Engine/PhysicalDiskHandle.cs
+@@ -23,11 +23,11 @@ using System.Runtime.InteropServices;
+ using System.Text;
+ using System.Threading;
+ using DiskAccessLibrary.Win32;
+-using FlyDisk.Localization;
++using FlyDisk.Models;
+ using Microsoft.Win32;
+ using Microsoft.Win32.SafeHandles;
+ 
+-namespace FlyDisk.Engine
++namespace FlyDisk.Engine.Disks
+ {
+     /// <summary>
+     /// 物理盘信息快照（在**脱机之前**采集一次）。
+@@ -847,7 +847,7 @@ namespace FlyDisk.Engine
+         /// 而本程序对目标盘做的是整盘脱机，指错盘的后果不可接受。现在无稳定身份的盘
+         /// 根本不允许作为加速目标（选盘框 / 引擎校验 / 远程授权前都会拒绝）。
+         ///
+-        /// **与容器归属散列是两套表示**（见 <see cref="SsdCacheService"/> 的 ComputeDeviceIdentity）：
++        /// **与容器归属散列是两套表示**（见 L2 层 <c>SsdCacheService</c> 的 ComputeDeviceIdentity）：
+         /// 那个散列额外混入了容量与扇区，用于容器头与 L2 目录名，**刻意不动**。
+         /// 以后改 <see cref="PhysicalDiskInfo.Model"/> 的构造或序列号取值时，两处都要检查。
+         /// </summary>
+diff --git a/FlyDisk/Engine/RemotePeer.cs b/FlyDisk/Engine/RemotePeer.cs
+index d81051b..1f50b09 100644
+--- a/FlyDisk/Engine/RemotePeer.cs
++++ b/FlyDisk/Engine/RemotePeer.cs
+@@ -23,10 +23,10 @@ using System.Net;
+ using System.Net.Sockets;
+ using System.Text;
+ using System.Threading;
+-using FlyDisk.Localization;
++using FlyDisk.Models;
+ using Timer = System.Threading.Timer;
+ 
+-namespace FlyDisk.Engine
++namespace FlyDisk.Engine.Disks
+ {
+     /// <summary>对端列出的一块磁盘</summary>
+     public sealed class RemoteDiskInfo
+diff --git a/FlyDisk/Engine/RemoteProtocol.cs b/FlyDisk/Engine/RemoteProtocol.cs
+index afdc019..84414e5 100644
+--- a/FlyDisk/Engine/RemoteProtocol.cs
++++ b/FlyDisk/Engine/RemoteProtocol.cs
+@@ -20,7 +20,7 @@ using System.Buffers.Binary;
+ using System.IO;
+ using System.Net.Sockets;
+ 
+-namespace FlyDisk.Engine
++namespace FlyDisk.Engine.Disks
+ {
+     /// <summary>
+     /// 远程协议的常量与帧格式。**完整设计与逐条理由见 后续待办.md 第一节的「协议设计」。**
+diff --git a/FlyDisk/Engine/SmartCounters.cs b/FlyDisk/Engine/SmartCounters.cs
+index a03986c..1da5159 100644
+--- a/FlyDisk/Engine/SmartCounters.cs
++++ b/FlyDisk/Engine/SmartCounters.cs
+@@ -17,9 +17,10 @@
+ 
+ using System;
+ using System.Runtime.InteropServices;
++using FlyDisk.Models;
+ using Microsoft.Win32.SafeHandles;
+ 
+-namespace FlyDisk.Engine
++namespace FlyDisk.Engine.Disks
+ {
+     /// <summary>
+     /// 一次 SMART 读取的结果。**只认 0xF1（累计写入 LBA）**：读不到就是 <see cref="Valid"/>=false，
+diff --git a/FlyDisk/Engine/SsdCacheService.cs b/FlyDisk/Engine/SsdCacheService.cs
+index c15ba56..7e6b3d1 100644
+--- a/FlyDisk/Engine/SsdCacheService.cs
++++ b/FlyDisk/Engine/SsdCacheService.cs
+@@ -22,11 +22,11 @@ using System.Runtime.InteropServices;
+ using System.Text;
+ using System.Threading;
+ using DiskAccessLibrary;
+-using FlyDisk.Localization;
++using FlyDisk.Engine.Disks;
+ using FlyDisk.Models;
+ using Microsoft.Win32.SafeHandles;
+ 
+-namespace FlyDisk.Engine
++namespace FlyDisk.Engine.L2
+ {
+     /// <summary>
+     /// SSD 二级缓存（L2）——跨重启存活的块缓存。**淘汰结构 = 单条 M 环（FIFO-reinsertion）+ ghost**
+@@ -2058,7 +2058,7 @@ namespace FlyDisk.Engine
+ 
+     /// <summary>
+     /// "**L2 账本存在但不可用**"——在 <see cref="SsdCacheService"/> 构造时抛出（构造函数没法返回结果），
+-    /// 由 <see cref="TargetService"/> 转成"启动失败"报给 UI。
++    /// 由引擎层的 <c>TargetService</c> 转成"启动失败"报给 UI。
+     ///
+     /// 四种情形：**不完整**（只有容器或只有索引）、**不属于这块盘**、**盘原本联机**（上次运行之后可能被写过）、
+     /// **身份戳不符**（上次没正常关服）。
+diff --git a/FlyDisk/Engine/TargetService.cs b/FlyDisk/Engine/TargetService.cs
+index 1220106..2fda6ec 100644
+--- a/FlyDisk/Engine/TargetService.cs
++++ b/FlyDisk/Engine/TargetService.cs
+@@ -24,7 +24,8 @@ using System.Threading;
+ using DiskAccessLibrary;
+ using ISCSI.Logging;
+ using ISCSI.Server;
+-using FlyDisk.Localization;
++using FlyDisk.Engine.Disks;
++using FlyDisk.Engine.L2;
+ using FlyDisk.Models;
+ using SCSI;
+ 
+diff --git a/FlyDisk/Form1.cs b/FlyDisk/Form1.cs
+index ce249a7..dff3398 100644
+--- a/FlyDisk/Form1.cs
++++ b/FlyDisk/Form1.cs
+@@ -26,7 +26,9 @@ using System.Threading;
+ using System.Threading.Tasks;
+ using System.Windows.Forms;
+ using FlyDisk.Engine;
+-using FlyDisk.Localization;
++using FlyDisk.Engine.Disks;
++using FlyDisk.Engine.L2;
++using FlyDisk.Inspection;
+ using FlyDisk.Models;
+ using FlyDisk.Theming;
+ using Timer = System.Windows.Forms.Timer;
+@@ -2833,58 +2835,4 @@ namespace FlyDisk
+             base.OnFormClosed(e);
+         }
+     }
+-
+-    /// <summary>
+-    /// 嵌进 exe 的像素字体（Fusion Pixel 12px Proportional）。
+-    ///
+-    /// **为什么嵌**：Designer 里原先按**名字**构造字体（`new Font("Fusion Pixel 12px Proportional ", …)`），
+-    /// 那要求机器上装过它——换台机器就静默退回默认字体，标题的观感随环境而变。改成
+-    /// `EmbeddedResource` + <see cref="PrivateFontCollection"/> 在运行期装载，就没有这个依赖。
+-    ///
+-    /// **只给标题与副标题用**（见 <see cref="Form1"/> 的 ApplyTitleFont）：它是 12px 点阵字体，
+-    /// 正文用反而更难读。
+-    /// </summary>
+-    internal static class EmbeddedFont
+-    {
+-        /// <summary>资源名由 csproj 的 &lt;LogicalName&gt; 钉死，与文件所在目录无关</summary>
+-        private const string ResourceName = "FlyDisk.fusion-pixel-12px-proportional-zh_hans.ttf";
+-
+-        private static readonly PrivateFontCollection Collection = new();
+-        private static FontFamily? _family;
+-
+-        /// <summary>
+-        /// 嵌入字体的字族；装载失败时退回系统默认族。
+-        /// **绝不因为少了个字体就让窗口起不来**——标题难看是小节，起不来不是。
+-        /// </summary>
+-        public static FontFamily Family
+-        {
+-            get
+-            {
+-                if (_family != null) return _family;
+-
+-                try
+-                {
+-                    using Stream? stream = typeof(EmbeddedFont).Assembly.GetManifestResourceStream(ResourceName);
+-                    if (stream == null) throw new InvalidOperationException($"嵌入资源缺失：{ResourceName}");
+-
+-                    byte[] bytes = new byte[stream.Length];
+-                    stream.ReadExactly(bytes);
+-
+-                    // GDI+ **不复制**这段内存，字体集合活着它就一直在 ⇒ 分配后不释放（一份，进程生存期）
+-                    IntPtr buffer = Marshal.AllocCoTaskMem(bytes.Length);
+-                    Marshal.Copy(bytes, 0, buffer, bytes.Length);
+-                    Collection.AddMemoryFont(buffer, bytes.Length);
+-
+-                    _family = Collection.Families.Length > 0 ? Collection.Families[0] : FontFamily.GenericSansSerif;
+-                }
+-                catch (Exception ex)
+-                {
+-                    LogService.DebugFile($"嵌入字体装载失败，标题/副标题改用系统默认字体：{ex.Message}");
+-                    _family = FontFamily.GenericSansSerif;
+-                }
+-
+-                return _family;
+-            }
+-        }
+-    }
+ }
+diff --git a/FlyDisk/HelpDocument.cs b/FlyDisk/HelpDocument.cs
+index a52c8c0..539201d 100644
+--- a/FlyDisk/HelpDocument.cs
++++ b/FlyDisk/HelpDocument.cs
+@@ -20,7 +20,6 @@ using System.Diagnostics;
+ using System.IO;
+ using System.Reflection;
+ using Microsoft.Win32;
+-using FlyDisk.Engine;
+ using FlyDisk.Models;
+ 
+ namespace FlyDisk
+diff --git a/FlyDisk/Inspector.Designer.cs b/FlyDisk/Inspector.Designer.cs
+index af6343e..dfff211 100644
+--- a/FlyDisk/Inspector.Designer.cs
++++ b/FlyDisk/Inspector.Designer.cs
+@@ -15,7 +15,7 @@
+ // You should have received a copy of the GNU General Public License
+ // along with FlyDisk.  If not, see <https://www.gnu.org/licenses/>.
+ 
+-namespace FlyDisk
++namespace FlyDisk.Inspection
+ {
+     partial class Inspector
+     {
+diff --git a/FlyDisk/Inspector.cs b/FlyDisk/Inspector.cs
+index 482e5d5..6a73493 100644
+--- a/FlyDisk/Inspector.cs
++++ b/FlyDisk/Inspector.cs
+@@ -23,12 +23,12 @@ using System.Linq;
+ using System.Text;
+ using System.Windows.Forms;
+ using FlyDisk.Engine;
+-using FlyDisk.Localization;
++using FlyDisk.Engine.Disks;
+ using FlyDisk.Models;
+ using FlyDisk.Theming;
+ using Timer = System.Windows.Forms.Timer;
+ 
+-namespace FlyDisk
++namespace FlyDisk.Inspection
+ {
+     /// <summary>
+     /// 缓存检查器（见 后续待办.md 第七节）。单进程后**直接**每秒读一次引擎快照
+diff --git a/FlyDisk/L2Manage.cs b/FlyDisk/L2Manage.cs
+index 5116f34..344b11f 100644
+--- a/FlyDisk/L2Manage.cs
++++ b/FlyDisk/L2Manage.cs
+@@ -24,7 +24,8 @@ using System.IO;
+ using System.Linq;
+ using System.Windows.Forms;
+ using FlyDisk.Engine;
+-using FlyDisk.Localization;
++using FlyDisk.Engine.Disks;
++using FlyDisk.Engine.L2;
+ using FlyDisk.Models;
+ using FlyDisk.Theming;
+ 
+diff --git a/FlyDisk/L2Verify.cs b/FlyDisk/L2Verify.cs
+index de21841..32f3fb7 100644
+--- a/FlyDisk/L2Verify.cs
++++ b/FlyDisk/L2Verify.cs
+@@ -23,11 +23,12 @@ using System.Text;
+ using System.Threading;
+ using System.Threading.Tasks;
+ using System.Windows.Forms;
+-using FlyDisk.Localization;
++using FlyDisk.Engine.Disks;
++using FlyDisk.Engine.L2;
+ using FlyDisk.Models;
+ using FlyDisk.Theming;
+ 
+-namespace FlyDisk.Engine
++namespace FlyDisk.Engine.L2
+ {
+     /// <summary>
+     /// 校验/修复的阶段。**语言无关**：引擎只报枚举，具体文字由 UI 按当前语言取词
+@@ -956,11 +957,11 @@ namespace FlyDisk
+         private readonly Label _lblCount = new();
+         private readonly Button _btnPrimary = new();
+         private readonly Button _btnClose = new();
+-        private readonly Action<Engine.L2VerifyProgress> _onProgress;
++        private readonly Action<L2VerifyProgress> _onProgress;
+ 
+-        private Engine.L2Verifier? _verifier;
++        private L2Verifier? _verifier;
+         private CancellationTokenSource? _cts;
+-        private Engine.L2VerifyResult? _verify;
++        private L2VerifyResult? _verify;
+         private bool _busy;
+         private bool _closeWhenDone;
+         private bool _repairedCleanly;
+@@ -983,7 +984,7 @@ namespace FlyDisk
+         private readonly int _diskNumber;
+ 
+         /// <summary>目标盘信息（含盘符），说明行用；只探测一次，失败后不再重试</summary>
+-        private Engine.PhysicalDiskInfo? _diskInfo;
++        private PhysicalDiskInfo? _diskInfo;
+         private bool _diskInfoLoaded;
+ 
+         /// <summary>控件登记表（见 <see cref="ILocalizable"/>）：静态文本键 → 控件</summary>
+@@ -1082,17 +1083,17 @@ namespace FlyDisk
+         }
+ 
+         /// <summary>
+-        /// 目标盘信息（只探测一次）。**必须补盘符**：<see cref="Engine.PhysicalDiskHandle.Probe"/> 只读磁盘属性，
++        /// 目标盘信息（只探测一次）。**必须补盘符**：<see cref="PhysicalDiskHandle.Probe"/> 只读磁盘属性，
+         /// 不扫卷；而盘名要带盘符，脱机之后卷就消失了，那时再补就来不及。
+         /// </summary>
+-        private Engine.PhysicalDiskInfo? TryGetDiskInfo()
++        private PhysicalDiskInfo? TryGetDiskInfo()
+         {
+             if (_diskInfoLoaded) return _diskInfo;
+             _diskInfoLoaded = true;
+             try
+             {
+-                Engine.PhysicalDiskInfo info = Engine.PhysicalDiskHandle.Probe(_diskNumber);
+-                Engine.PhysicalDiskHandle.FillDriveLetters(new[] { info });
++                PhysicalDiskInfo info = PhysicalDiskHandle.Probe(_diskNumber);
++                PhysicalDiskHandle.FillDriveLetters(new[] { info });
+                 _diskInfo = info;
+             }
+             catch
+@@ -1123,14 +1124,14 @@ namespace FlyDisk
+ 
+             CancellationTokenSource cts = new();
+             _cts = cts;
+-            Engine.L2Verifier verifier = _verifier ??= new Engine.L2Verifier(_config, _diskNumber);
++            L2Verifier verifier = _verifier ??= new L2Verifier(_config, _diskNumber);
+ 
+             Task.Run(() =>
+             {
+                 try
+                 {
+                     verifier.Open();
+-                    Engine.L2VerifyResult result = verifier.Verify(_onProgress, cts.Token);
++                    L2VerifyResult result = verifier.Verify(_onProgress, cts.Token);
+                     Post(() => OnVerified(result));
+                 }
+                 catch (Exception ex)
+@@ -1153,13 +1154,13 @@ namespace FlyDisk
+ 
+             CancellationTokenSource cts = new();
+             _cts = cts;
+-            Engine.L2Verifier verifier = _verifier;
++            L2Verifier verifier = _verifier;
+ 
+             Task.Run(() =>
+             {
+                 try
+                 {
+-                    Engine.L2RepairResult result = verifier.Repair(_onProgress, cts.Token);
++                    L2RepairResult result = verifier.Repair(_onProgress, cts.Token);
+                     Post(() => OnRepaired(result));
+                 }
+                 catch (Exception ex)
+@@ -1173,7 +1174,7 @@ namespace FlyDisk
+ 
+         #region 结果落地
+ 
+-        private void OnVerified(Engine.L2VerifyResult result)
++        private void OnVerified(L2VerifyResult result)
+         {
+             _busy = false;
+             _verify = result;
+@@ -1186,13 +1187,13 @@ namespace FlyDisk
+             _lblCount.Text = text;
+ 
+             string summary = $"L2 校验：{text}";
+-            Engine.LogService.DebugFile(summary);
++            LogService.DebugFile(summary);
+ 
+             UpdateButtons();
+             if (_closeWhenDone) Close();
+         }
+ 
+-        private void OnRepaired(Engine.L2RepairResult result)
++        private void OnRepaired(L2RepairResult result)
+         {
+             _busy = false;
+             _repairedCleanly = !result.Cancelled && result.WriteFailedBlocks == 0 && result.ReadFailedBlocks == 0;
+@@ -1207,7 +1208,7 @@ namespace FlyDisk
+ 
+             string summary = $"L2 修复：已回写 {result.RepairedBlocks:N0} 块（读失败 {result.ReadFailedBlocks:N0} / " +
+                              $"写入失败 {result.WriteFailedBlocks:N0}）· 用时 {FormatDuration(result.ElapsedMs)}";
+-            Engine.LogService.DebugFile(summary);
++            LogService.DebugFile(summary);
+ 
+             UpdateButtons();
+             if (_closeWhenDone) Close();
+@@ -1222,7 +1223,7 @@ namespace FlyDisk
+             _bar.Value = 0;
+             _lblCount.Text = Locale.T("l2v.failed", message);
+ 
+-            Engine.LogService.DebugFile($"L2校验/修复失败：{message}");
++            LogService.DebugFile($"L2校验/修复失败：{message}");
+ 
+             // 打开/扫描失败：把会话收干净（释放锁与句柄，盘保持脱机）
+             _verifier?.Dispose();
+@@ -1253,18 +1254,18 @@ namespace FlyDisk
+         #region 进度与按钮
+ 
+         /// <summary>进度回调来自后台线程：一律切回 UI 线程再碰控件</summary>
+-        private void OnProgress(Engine.L2VerifyProgress progress)
++        private void OnProgress(L2VerifyProgress progress)
+         {
+             if (IsDisposed || !IsHandleCreated) return;
+             try
+             {
+-                BeginInvoke(new Action<Engine.L2VerifyProgress>(RenderProgress), progress);
++                BeginInvoke(new Action<L2VerifyProgress>(RenderProgress), progress);
+             }
+             catch (ObjectDisposedException) { }
+             catch (InvalidOperationException) { }
+         }
+ 
+-        private void RenderProgress(Engine.L2VerifyProgress progress)
++        private void RenderProgress(L2VerifyProgress progress)
+         {
+             if (IsDisposed) return;
+             if (progress.Total <= 0) return;
+@@ -1276,7 +1277,7 @@ namespace FlyDisk
+             }
+             _bar.Value = (int)Math.Clamp(progress.Processed * 1000 / progress.Total, 0, 1000);
+ 
+-            string phase = Locale.T(progress.Phase == Engine.L2VerifyPhase.Writeback
++            string phase = Locale.T(progress.Phase == L2VerifyPhase.Writeback
+                 ? "l2v.phase.writeback"
+                 : "l2v.phase.compare");
+             string text = Locale.T("l2v.progress", phase,
+@@ -1312,7 +1313,7 @@ namespace FlyDisk
+ 
+         #region 文案
+ 
+-        private static string DescribeVerify(Engine.L2VerifyResult r)
++        private static string DescribeVerify(L2VerifyResult r)
+         {
+             string duration = FormatDuration(r.ElapsedMs);
+             string speed = r.ScannedBlocks > 0
+@@ -1384,7 +1385,7 @@ namespace FlyDisk
+                 }
+                 catch (Exception ex)
+                 {
+-                    Engine.LogService.DebugFile($"L2 校验：写回账本身份戳失败（下次启动会再次要求校验）：{ex.Message}");
++                    LogService.DebugFile($"L2 校验：写回账本身份戳失败（下次启动会再次要求校验）：{ex.Message}");
+                 }
+             }
+ 
+diff --git a/FlyDisk/Localization/ILocalizable.cs b/FlyDisk/Localization/ILocalizable.cs
+index a426c37..9dfbeac 100644
+--- a/FlyDisk/Localization/ILocalizable.cs
++++ b/FlyDisk/Localization/ILocalizable.cs
+@@ -18,7 +18,7 @@
+ using System.Collections.Generic;
+ using System.Windows.Forms;
+ 
+-namespace FlyDisk.Localization
++namespace FlyDisk.Models
+ {
+     /// <summary>
+     /// 可本地化的窗体（见 后续待办.md 第八节）：**半自动**——窗体显式登记自己那些"静态文本"控件，
+diff --git a/FlyDisk/Localization/Locale.cs b/FlyDisk/Localization/Locale.cs
+index e6af4eb..c9ad44c 100644
+--- a/FlyDisk/Localization/Locale.cs
++++ b/FlyDisk/Localization/Locale.cs
+@@ -21,9 +21,8 @@ using System.Globalization;
+ using System.IO;
+ using System.Text;
+ using System.Text.Json;
+-using FlyDisk.Engine;
+ 
+-namespace FlyDisk.Localization
++namespace FlyDisk.Models
+ {
+     /// <summary>
+     /// 多语言文本层（见 后续待办.md 第八节「多语言支持」）。
+diff --git a/FlyDisk/Localization/LocalizationManager.cs b/FlyDisk/Localization/LocalizationManager.cs
+index cb6a99c..585b382 100644
+--- a/FlyDisk/Localization/LocalizationManager.cs
++++ b/FlyDisk/Localization/LocalizationManager.cs
+@@ -18,7 +18,7 @@
+ using System.Collections.Generic;
+ using System.Windows.Forms;
+ 
+-namespace FlyDisk.Localization
++namespace FlyDisk.Models
+ {
+     /// <summary>
+     /// 中央语言管理器（见 后续待办.md 第八节）：语言切换后**即时生效**的唯一入口。
+diff --git a/FlyDisk/Engine/LogService.cs b/FlyDisk/Models/LogService.cs
+similarity index 99%
+rename from FlyDisk/Engine/LogService.cs
+rename to FlyDisk/Models/LogService.cs
+index 8e528c5..6160350 100644
+--- a/FlyDisk/Engine/LogService.cs
++++ b/FlyDisk/Models/LogService.cs
+@@ -17,9 +17,8 @@
+ 
+ using System;
+ using System.IO;
+-using FlyDisk.Models;
+ 
+-namespace FlyDisk.Engine
++namespace FlyDisk.Models
+ {
+     /// <summary>
+     /// 诊断日志：**只落盘**（`%ProgramData%\FlyDisk\debug-security.log`）。
+diff --git a/FlyDisk/Occupancy.cs b/FlyDisk/Occupancy.cs
+index 6ac655e..84ec70b 100644
+--- a/FlyDisk/Occupancy.cs
++++ b/FlyDisk/Occupancy.cs
+@@ -22,9 +22,9 @@ using System.Text;
+ using System.Threading;
+ using System.Threading.Tasks;
+ using System.Windows.Forms;
+-using FlyDisk.Engine;
++using FlyDisk.Engine.Disks;
+ using FlyDisk.Engine.HandleScan;
+-using FlyDisk.Localization;
++using FlyDisk.Models;
+ using FlyDisk.Theming;
+ 
+ namespace FlyDisk
+diff --git a/FlyDisk/PickerForm.cs b/FlyDisk/PickerForm.cs
+index 8dc2613..55d6880 100644
+--- a/FlyDisk/PickerForm.cs
++++ b/FlyDisk/PickerForm.cs
+@@ -20,8 +20,8 @@ using System.Collections.Generic;
+ using System.Drawing;
+ using System.Runtime.InteropServices;
+ using System.Windows.Forms;
+-using FlyDisk.Engine;
+-using FlyDisk.Localization;
++using FlyDisk.Engine.Disks;
++using FlyDisk.Models;
+ using FlyDisk.Theming;
+ 
+ namespace FlyDisk
+diff --git a/FlyDisk/Program.cs b/FlyDisk/Program.cs
+index 4ac1904..cd7bd54 100644
+--- a/FlyDisk/Program.cs
++++ b/FlyDisk/Program.cs
+@@ -20,7 +20,6 @@ using System.IO;
+ using System.Runtime.InteropServices;
+ using System.Windows.Forms;
+ using FlyDisk.Engine;
+-using FlyDisk.Localization;
+ using FlyDisk.Models;
+ using FlyDisk.Theming;
+ 
+diff --git a/FlyDisk/RemoteForm.cs b/FlyDisk/RemoteForm.cs
+index 8aca11f..7d9e49a 100644
+--- a/FlyDisk/RemoteForm.cs
++++ b/FlyDisk/RemoteForm.cs
+@@ -19,7 +19,6 @@ using System;
+ using System.Collections.Generic;
+ using System.Drawing;
+ using System.Windows.Forms;
+-using FlyDisk.Localization;
+ using FlyDisk.Models;
+ using FlyDisk.Theming;
+ using Timer = System.Windows.Forms.Timer;
+diff --git a/FlyDisk/RiskBypassForm.cs b/FlyDisk/RiskBypassForm.cs
+index f342060..335ecc0 100644
+--- a/FlyDisk/RiskBypassForm.cs
++++ b/FlyDisk/RiskBypassForm.cs
+@@ -17,7 +17,7 @@
+ 
+ using System.Drawing;
+ using System.Windows.Forms;
+-using FlyDisk.Localization;
++using FlyDisk.Models;
+ using FlyDisk.Theming;
+ 
+ namespace FlyDisk
+diff --git a/FlyDisk/Settings.cs b/FlyDisk/Settings.cs
+index ff663e6..f016b2a 100644
+--- a/FlyDisk/Settings.cs
++++ b/FlyDisk/Settings.cs
+@@ -20,7 +20,7 @@ using System.Collections.Generic;
+ using System.Linq;
+ using System.Windows.Forms;
+ using FlyDisk.Engine;
+-using FlyDisk.Localization;
++using FlyDisk.Engine.L2;
+ using FlyDisk.Models;
+ using FlyDisk.Theming;
+ 
+diff --git a/FlyDisk/Theming/EmbeddedFont.cs b/FlyDisk/Theming/EmbeddedFont.cs
+new file mode 100644
+index 0000000..dcadbe6
+--- /dev/null
++++ b/FlyDisk/Theming/EmbeddedFont.cs
+@@ -0,0 +1,80 @@
++// Copyright (C) 2026 youke1686 (https://github.com/youke1686)
++//
++// This file is part of FlyDisk.
++//
++// FlyDisk is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
++// the Free Software Foundation, either version 3 of the License, or
++// (at your option) any later version.
++//
++// FlyDisk is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU General Public License for more details.
++//
++// You should have received a copy of the GNU General Public License
++// along with FlyDisk.  If not, see <https://www.gnu.org/licenses/>.
++
++using System;
++using System.Drawing;
++using System.Drawing.Text;
++using System.IO;
++using System.Runtime.InteropServices;
++using FlyDisk.Models;
++
++namespace FlyDisk.Theming
++{
++    /// <summary>
++    /// 嵌进 exe 的像素字体（Fusion Pixel 12px Proportional）。
++    ///
++    /// **为什么嵌**：Designer 里原先按**名字**构造字体（`new Font("Fusion Pixel 12px Proportional ", …)`），
++    /// 那要求机器上装过它——换台机器就静默退回默认字体，标题的观感随环境而变。改成
++    /// `EmbeddedResource` + <see cref="PrivateFontCollection"/> 在运行期装载，就没有这个依赖。
++    ///
++    /// **只给标题与副标题用**（见主窗体 <c>Form1</c> 的 ApplyTitleFont）：它是 12px 点阵字体，
++    /// 正文用反而更难读。
++    /// </summary>
++    internal static class EmbeddedFont
++    {
++        /// <summary>资源名由 csproj 的 &lt;LogicalName&gt; 钉死，与文件所在目录无关</summary>
++        private const string ResourceName = "FlyDisk.fusion-pixel-12px-proportional-zh_hans.ttf";
++
++        private static readonly PrivateFontCollection Collection = new();
++        private static FontFamily? _family;
++
++        /// <summary>
++        /// 嵌入字体的字族；装载失败时退回系统默认族。
++        /// **绝不因为少了个字体就让窗口起不来**——标题难看是小节，起不来不是。
++        /// </summary>
++        public static FontFamily Family
++        {
++            get
++            {
++                if (_family != null) return _family;
++
++                try
++                {
++                    using Stream? stream = typeof(EmbeddedFont).Assembly.GetManifestResourceStream(ResourceName);
++                    if (stream == null) throw new InvalidOperationException($"嵌入资源缺失：{ResourceName}");
++
++                    byte[] bytes = new byte[stream.Length];
++                    stream.ReadExactly(bytes);
++
++                    // GDI+ **不复制**这段内存，字体集合活着它就一直在 ⇒ 分配后不释放（一份，进程生存期）
++                    IntPtr buffer = Marshal.AllocCoTaskMem(bytes.Length);
++                    Marshal.Copy(bytes, 0, buffer, bytes.Length);
++                    Collection.AddMemoryFont(buffer, bytes.Length);
++
++                    _family = Collection.Families.Length > 0 ? Collection.Families[0] : FontFamily.GenericSansSerif;
++                }
++                catch (Exception ex)
++                {
++                    LogService.DebugFile($"嵌入字体装载失败，标题/副标题改用系统默认字体：{ex.Message}");
++                    _family = FontFamily.GenericSansSerif;
++                }
++
++                return _family;
++            }
++        }
++    }
++}
+diff --git a/FlyDisk/Theming/ShortcutIcon.cs b/FlyDisk/Theming/ShortcutIcon.cs
+index 291d0a3..36d6099 100644
+--- a/FlyDisk/Theming/ShortcutIcon.cs
++++ b/FlyDisk/Theming/ShortcutIcon.cs
+@@ -19,7 +19,6 @@ using System;
+ using System.IO;
+ using System.Runtime.InteropServices;
+ using System.Text;
+-using FlyDisk.Engine;
+ using FlyDisk.Models;
+ 
+ namespace FlyDisk.Theming
+diff --git a/FlyDisk/UpdateService.cs b/FlyDisk/UpdateService.cs
+index 9512897..2ece303 100644
+--- a/FlyDisk/UpdateService.cs
++++ b/FlyDisk/UpdateService.cs
+@@ -20,7 +20,7 @@ using System.Net.Http;
+ using System.Text.RegularExpressions;
+ using System.Threading.Tasks;
+ using System.Windows.Forms;
+-using FlyDisk.Engine;
++using FlyDisk.Models;
+ 
+ namespace FlyDisk
+ {
+diff --git a/FlyDisk/WarningForm.cs b/FlyDisk/WarningForm.cs
+index 2054272..c6755fa 100644
+--- a/FlyDisk/WarningForm.cs
++++ b/FlyDisk/WarningForm.cs
+@@ -17,7 +17,7 @@
+ 
+ using System.Drawing;
+ using System.Windows.Forms;
+-using FlyDisk.Localization;
++using FlyDisk.Models;
+ using FlyDisk.Theming;
+ 
+ namespace FlyDisk

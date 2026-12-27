@@ -6,11 +6,11 @@ Exporting results in CSV files...
 Exporting results in CSV files - Done.
 --------Analysis summary--------
 Solution path: C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\799953468_cloudreve-client.refactor\CloudreveMac.sln
-Total namespaces: 19	Total classes: 90
-Total methods: 437	Total lines of code: 9674
+Total namespaces: 14	Total classes: 90
+Total methods: 436	Total lines of code: 9639
 Total architecture smells: 1
 Total design smells: 69
-Total implementation smells: 570
+Total implementation smells: 571
 Total testability smells: 52
 Total test smells: 0
 Total duplication: 0%
