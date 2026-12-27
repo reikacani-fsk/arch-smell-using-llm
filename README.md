@@ -339,6 +339,7 @@ testbed.
 ```bash
 python scripts/refactor.py                      # all repos with Designite results (on Windows, like analyze.sh)
 python scripts/refactor.py youke1686/FlyDisk    # only the given repos
+python scripts/refactor.py --feedback           # the agent can run Designite on its changes and improve them
 ```
 
 `refactor.py` lets an LLM agent remove all smells of a repo in one session and
@@ -356,9 +357,9 @@ repos run in parallel, only Designite runs one at a time:
    refactorings and rules; Designite's detection rules are inserted from
    `prompts/arch_smells.md`. The agent can list, read, search, edit, create and
    delete files, `build`, and `run_tests` if there is a test project. It cannot
-   run Designite. It ends with a summary and, per smell, the refactorings applied,
-   the steps and a rationale. The limits of RQ2 apply (200 steps, three context
-   layers, retries).
+   run Designite, except with `--feedback` (below). It ends with a summary and,
+   per smell, the refactorings applied, the steps and a rationale. The limits of
+   RQ2 apply (200 steps, three context layers, retries).
 3. **Checks.** The changes are committed in the worktree, saved as a patch and
    checked with `dotnet build`, `dotnet test` and Designite.
 
@@ -386,7 +387,17 @@ the session with every step and token usage), `refactorings.md` (readable),
 `refactoring.patch`, `prompt.md` (the first message) and `designite/<commit>/`
 (Designite's results before and after).
 
-`python scripts/plot.py` then also draws `output/refactoring/refactoring.png`: per
+**Feedback from Designite.** With `--feedback` the agent has one more tool,
+`run_designite`. It builds the solution and lists all smells Designite finds in the
+changed code, each with the id of the smell it was before, or `new`. The agent
+improves its refactoring with it until it finds no sound change that leaves fewer
+smells (last section of `prompts/refactor_smell.md`, which is only sent in this
+mode). `designite_runs` in `refactorings.json` lists the number of smells at each
+run. Only this tool and this section differ between the two modes. The agent then
+works with the tool that also judges it: fewer smells do not have to mean a better
+design. These results go to `output/refactoring_feedback/`.
+
+`python scripts/plot.py` then also draws `refactoring.png` in both folders: per
 smell type the smells before (B) and after (A) the refactoring, summed over all
 repos except the testbed. Both bars start with the smells that are not fixed; on
 top are the fixed ones (B) and the new ones (A). `renamed` smells count as not
@@ -395,4 +406,5 @@ verdict) is only shown if it occurs.
 
 For the testbed, `testbed/ground_truth.json` records for each smell the
 refactorings that remove it and the intended fix. `testbed/score.py` compares
-them with the LLM's refactorings in `output/testbed/refactoring_score.csv`.
+them with the LLM's refactorings in `output/testbed/refactoring_score.csv`
+(`refactoring_feedback_score.csv` with `--feedback`).

@@ -3,16 +3,16 @@ emerged (RQ2, scripts/explain.py) and its refactorings (RQ3, scripts/refactor.py
 Designite found is matched to the ground-truth smell with the same smell type and namespace (for Cyclic Dependency and
 Scattered Functionality also the same components).
 Needs:   output/explanations/<owner>_<repo>/explanations.json (python scripts/explain.py <owner>/<repo>) and/or
-         output/refactoring/<owner>_<repo>/refactorings.json (python scripts/refactor.py <owner>/<repo>)
+         output/refactoring[_feedback]/<owner>_<repo>/refactorings.json (python scripts/refactor.py <owner>/<repo>)
 Usage:   python testbed/score.py
 Output:  output/testbed/score.csv   one row per smell: smell, expected_commit, llm_commit, verdict, llm_explanation
                                     (how and timeline), ground_truth_explanation
          verdict: correct, too_early, too_late, first_emergence (the LLM names the earlier episode of a smell that was
          removed and came back), no_answer, not_in_ground_truth, or not_found_by_designite
-         output/testbed/refactoring_score.csv   one row per smell: smell, expected_types, llm_types, type_match
-                                    (yes if the LLM applied one of the expected refactorings), verdict (refactor.py's
-                                    checks, or not_in_ground_truth / not_found_by_designite), llm_refactoring,
-                                    ground_truth_refactoring
+         output/testbed/refactoring[_feedback]_score.csv   one row per smell: smell, expected_types, llm_types,
+                                    type_match (yes if the LLM applied one of the expected refactorings), verdict
+                                    (refactor.py's checks, or not_in_ground_truth / not_found_by_designite),
+                                    llm_refactoring, ground_truth_refactoring
 """
 import csv
 import json
@@ -23,7 +23,8 @@ ROOT = HERE.parent
 TRUTH = json.loads((HERE / "ground_truth.json").read_text(encoding="utf-8"))
 NAME = TRUTH["repo"].replace("/", "_")
 EXPLANATIONS = ROOT / "output" / "explanations" / NAME / "explanations.json"
-REFACTORINGS = ROOT / "output" / "refactoring" / NAME / "refactorings.json"
+REFACTORINGS = {f"{folder}_score.csv": ROOT / "output" / folder / NAME / "refactorings.json"
+                for folder in ("refactoring", "refactoring_feedback")}   # the second with --feedback
 OUT = ROOT / "output" / "testbed"
 COMMITS = {c["step"]: c["commit"] for c in TRUTH["commits"]}
 
@@ -112,9 +113,9 @@ def refactoring(answer):
     return "Steps:\n" + "\n".join(f"- {step}" for step in answer["steps"]) + f"\nRationale: {answer['rationale']}"
 
 
-def score_refactorings():
+def score_refactorings(file, score):
     rows, seen = [], set()
-    for s in json.loads(REFACTORINGS.read_text(encoding="utf-8"))["smells"]:
+    for s in json.loads(file.read_text(encoding="utf-8"))["smells"]:
         d, answer = s["designite"], s.get("answer") or {}
         llm_types = answer.get("refactorings", [])
         expected = next((e for e in TRUTH["smells"] if matches(e, d)), None)
@@ -135,24 +136,25 @@ def score_refactorings():
               "ground_truth_refactoring": e["refactoring"]["fix"]}
              for e in TRUTH["smells"] if e["id"] not in seen]
 
-    write("refactoring_score.csv", rows)
+    write(score, rows)
     width = max(len(r["smell"]) for r in rows)
     print(f"{'smell':{width}}  type match  verdict")
     for r in rows:
         print(f"{r['smell']:{width}}  {r['type_match']:10}  {r['verdict']}")
     print(f"{sum(r['verdict'] == 'fixed' for r in rows)}/{len(rows)} fixed, "
           f"{sum(r['type_match'] == 'yes' for r in rows)}/{len(rows)} expected refactoring "
-          "-> output/testbed/refactoring_score.csv")
+          f"-> output/testbed/{score}")
 
 
 def main():
-    if not EXPLANATIONS.is_file() and not REFACTORINGS.is_file():
+    refactorings = {score: file for score, file in REFACTORINGS.items() if file.is_file()}
+    if not EXPLANATIONS.is_file() and not refactorings:
         raise SystemExit(f"No results for {TRUTH['repo']} - run python scripts/explain.py {TRUTH['repo']} "
                          f"and/or python scripts/refactor.py {TRUTH['repo']}")
     if EXPLANATIONS.is_file():
         score_explanations()
-    if REFACTORINGS.is_file():
-        score_refactorings()
+    for score, file in refactorings.items():
+        score_refactorings(file, score)
 
 
 if __name__ == "__main__":

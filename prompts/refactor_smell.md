@@ -62,3 +62,14 @@ In a long session the oldest tool results are removed from the conversation. Kee
   - `refactorings`: the refactorings you applied for it, from the catalog; empty if you left it unchanged.
   - `steps`: the concrete changes for it, one per item, e.g. "Moved `Shop.Billing.PaymentService.MarkPaid` to the new class `Shop.Orders.OrderPayments`". A change that fixes several smells is listed for each of them.
   - `rationale`: why this removes the cause of the smell and not only its symptom, which dependencies between components changed, and how the behaviour is kept; or why you left it unchanged.
+
+# Feedback from Designite
+
+In this session you can also run Designite itself: `run_designite` lists all smells it finds in your working copy now, each with the id of the smell it was before, or `new`. Your refactoring is judged by the same result. Your goal is as few smells as possible in total, old and new ones together, within all rules above.
+
+1. Refactor as described above. When the solution builds, call `run_designite`.
+2. For every smell it lists, find the types or methods that cause it, and look for a better design: e.g. split a component into fewer parts or along other lines, keep types that are used together in one component, move a combination of calls that several methods repeat into one method, or take back a change that creates more smells than it removes.
+3. Change the code, and call `run_designite` again. Repeat this until it lists no smells, or until you find no sound change that lowers the number any further. A smell that looks acceptable to you still counts: leave it only if every way to remove it breaks a rule or creates at least as many new smells.
+4. Submit your best version: if an earlier one had fewer smells, restore it first. In the rationales, explain the smells that remain, and name in the summary the new ones and their cause.
+
+Improve the design, not only the number: do not choose names with `Util` or `Helper` so that Designite ignores a type, and do not add classes that only pass calls on.
