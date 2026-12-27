@@ -92,6 +92,8 @@ TOOLS = [
          path=FILE, old_text=TEXT, new_text=TEXT),
     tool("write_file", "Create a file, or replace a file's whole content. Directories are created as needed.",
          path=FILE, content=TEXT),
+    tool("move_file", "Move or rename a file without changing its content. Directories are created as needed; new_path "
+                      "must not exist yet.", path=FILE, new_path=FILE),
     tool("delete_file", "Delete a file, e.g. after its type moved to another file.", path=FILE),
     tool("build", "Build the solution with dotnet build. Shows the compiler errors, or that the build succeeded."),
     tool("run_tests", "Run the solution's tests with dotnet test. Shows the output if a test fails, or that all "
@@ -152,6 +154,11 @@ def errors(output):
     return "\n".join(dict.fromkeys(l.strip() for l in output.splitlines() if re.search(r"\berror\b", l))) or output
 
 
+def track(worktree, p):
+    """Adds a new file to Git, so that it is committed even if .gitignore matches its folder, e.g. build/."""
+    git(worktree, "add", "--force", "--", p.relative_to(worktree).as_posix())
+
+
 def run_tool(worktree, sln, name, args):
     """The result of tool `name` on the working copy; ValueError, OSError or CalledProcessError on failure."""
     if name == "list_files":
@@ -185,9 +192,18 @@ def run_tool(worktree, sln, name, args):
         return f"edited {path}"
     if name == "write_file":
         write(p, args["content"], *(read(p)[1:] if p.is_file() else ()))
-        # so that it is committed even if .gitignore matches its folder, e.g. build/
-        git(worktree, "add", "--force", "--", p.relative_to(worktree).as_posix())
+        track(worktree, p)
         return f"wrote {path}"
+    if name == "move_file":
+        new = resolve(worktree, args["new_path"])
+        if not p.is_file():
+            raise ValueError(f"{path} is not a file")
+        if new.exists():
+            raise ValueError(f"{args['new_path']} already exists")
+        new.parent.mkdir(parents=True, exist_ok=True)
+        p.rename(new)
+        track(worktree, new)
+        return f"moved {path} to {args['new_path']}"
     if name == "delete_file":
         p.unlink()
         return f"deleted {path}"

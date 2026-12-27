@@ -354,8 +354,8 @@ repos run in parallel, only Designite runs one at a time:
    namespace Ca, Ce and I, per dependency the types behind it). The system
    prompt, `prompts/refactor_smell.md`, has goals, method, a catalog of
    refactorings and rules; Designite's detection rules are inserted from
-   `prompts/arch_smells.md`. The agent can list, read, search, edit, create and
-   delete files, `build`, and `run_tests` if there is a test project. It cannot
+   `prompts/arch_smells.md`. The agent can list, read, search, edit, create,
+   move and delete files, `build`, and `run_tests` if there is a test project. It cannot
    run Designite. It submits a summary and, per smell, the refactorings applied,
    the steps and a rationale. The limits of RQ2 apply (200 steps, three context
    layers, retries).
