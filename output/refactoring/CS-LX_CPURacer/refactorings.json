@@ -22,16 +22,16 @@
       "answer": {
         "smell_id": 1,
         "refactorings": [
-          "Extract Class",
-          "Consolidate Duplicate Logic"
+          "Extract Class"
         ],
         "steps": [
-          "Created `CPURacer.App.OverlayHost` (internal, IDisposable). It creates and owns `OverlayWindow` and `NativeExternalOverlay`, holds the follow `Mode` and forwards both `HeightFieldUpdated` events through a single event of its own.",
-          "Moved the repeated by-mode overlay routing from `App` into `OverlayHost` methods: `SetCarPose`, `ShowRunningCar`, `ClearCarPoses`, `CurrentHeightField`, `SetCenterPrompt`, `ClearPlayerBanners`, `RenderNow`, `ShowDebugChrome`/`ShowFitPolyline` (each sets both surfaces).",
-          "Replaced the fields `App._overlay` and `App._nativeOverlay` with `App._overlays` (an `OverlayHost`). `OnRaceHostTick`, `ToggleRace`, `UpdateIdleBanners`, `StartRaceCore`, `RestartRace`, `TryHotkeyStartRace`, `SetDebugChrome` and `RenderExternalNow` now call `OverlayHost` instead of the Overlay types.",
-          "Moved the disposal of both overlays (unsubscribe, `Close`, `Dispose`) from `App.OnExit` to `OverlayHost.Dispose`. Removed `using CPURacer.Overlay` from App.xaml.cs."
+          "Created internal class `CPURacer.App.OverlayRouter` (src/CPURacer.App/OverlayRouter.cs). It owns `OverlayWindow` and `NativeExternalOverlay`, forwards their `HeightFieldUpdated` events and routes updates by `TrackFollowMode`.",
+          "Replaced the `_overlay`/`_nativeOverlay` fields of `App` with one `OverlayRouter? _overlays` field, created in `OnStartup` with the follow mode and the debug/fit flags.",
+          "In `App.OnRaceHostTick`, replaced the per-mode `SetCarPose`/`PlayerBanner` branches with `_overlays.SetCarPose(deadCar)` and `_overlays.ShowRacingCar(car)`, and `RenderExternalNow` with `_overlays.RenderExternalNow()`.",
+          "In `App.ToggleRace`, replaced the two `SetCarPose(null)` calls with `_overlays.ClearCarPoses()` and the per-mode height-field selection with `_overlays.CurrentHeightField`. Did the same in `TryHotkeyStartRace`, `StartRaceCore`, `RestartRace` and `UpdateIdleBanners`.",
+          "Moved prompts/banners, debug chrome, fit polyline, child capture status and disposal into router methods. Removed `using CPURacer.Overlay` from App.xaml.cs."
         ],
-        "rationale": "The cause was that App's race-control methods (`OnRaceHostTick`, `ToggleRace`) called RaceSim (Game) and also called overlay methods directly. The overlay part was the same choose-by-mode logic, copied in every method. That logic now lives once in `OverlayHost`, and each of its methods calls only Overlay. `OnRaceHostTick` and `ToggleRace` now call only Game (plus their own component), so no two App methods call the set {Game, Overlay} any more. I re-checked every App method: the remaining call sets with two or more components are {Game, Taskmgr} (StopTracking), {Localization, Game, Taskmgr} (OnStartup) and {Game, Capture, Taskmgr} (OnExit), and each occurs only once. No component dependency changed: App still depends on Overlay, now only through `OverlayHost`. The App component has 2 types, which is far below the God Component, Feature Concentration and Ambiguous Interface thresholds. Behaviour is kept: every `OverlayHost` method does the same operations in the same order on the surface that App used to pick by `_followMode`. `OverlayHost.Mode` is kept equal to `_followMode`: App passes it to the constructor and sets it again in `SetFollowMode`."
+        "rationale": "The smell came from App methods (`OnRaceHostTick`, `ToggleRace`) that each drove the race simulation (Game) and also routed car poses to one of two overlays (Overlay). The overlay-routing concern was spread over App methods that also do game work. Now it lives in one class, OverlayRouter, whose methods call only the Overlay component. Calls from App to the router stay inside the component and do not count, so `OnRaceHostTick` and `ToggleRace` now call only Game. No App method has the set {Game, Overlay} any more, and no other two methods share a set of two or more components (StopTracking {Game,Taskmgr}, OnStartup {Localization,Game,Taskmgr}, OnExit {Game,Capture,Taskmgr}). App already depended on Overlay, Game, Capture and Taskmgr, so no dependency between components was added or removed. Behaviour is kept: the router runs exactly the same overlay calls in the same order with the same mode checks."
       },
       "verdict": "fixed"
     },
@@ -54,23 +54,21 @@
       "answer": {
         "smell_id": 2,
         "refactorings": [
-          "Extract Class",
-          "Consolidate Duplicate Logic"
+          "Extract Class"
         ],
         "steps": [
-          "Added `OverlayHost.ApplyRoi` (applies the ROI to the overlay of the current mode) and `OverlayHost.SwitchToActive` (clears car pose and ROI on the inactive overlay, then applies the ROI to the active one).",
-          "`App.SetFollowMode` now sets `_overlays.Mode` and calls `_overlays.SwitchToActive(_watcher.CurrentRoi)` instead of calling the Overlay types directly.",
-          "`App.StartTracking` and `App.OnRoiChanged` call `_overlays.ApplyRoi`. `App.StopTracking` calls `_overlays.ClearCarPoses()` and `_overlays.ResetChart()`, which does SetHeightField(null) and ClearRoi on both surfaces.",
-          "Child-mode capture (`CaptureTickChild`) and the External frame feed (`TickExternalFrameSafe`) use `OverlayHost.SetChildHeightField`, `SetChildCaptureStatus` and `TickExternalFrame`. The manual placeholder (`ToggleOverlayManual`, tray text) uses `ManualPlaceholderVisible`, `ShowPlaceholder` and `HidePlaceholder`. The tray status uses `ExternalVisible` and `ExternalDiagnosticStatus`."
+          "Added `OverlayRouter.SwitchMode(mode, tracking, roi)`, which updates the router's mode and, while tracking, clears the inactive overlay (car pose and ROI) and applies the ROI to the active one. `App.SetFollowMode` now calls it in place of the inline per-mode branches.",
+          "Added `OverlayRouter.ApplyRoi(roi)`, which routes by mode. `App.StartTracking` and `App.OnRoiChanged` use it in place of the `_nativeOverlay.ApplyRoi`/`_overlay.ApplyRoi` branches.",
+          "`App.StopTracking` now uses `_overlays.ClearCarPoses()` and `_overlays.ResetTracking()` (child height field reset plus ClearRoi on both overlays). `UpdateTrayTip` uses the router's `ExternalVisible`/`ExternalDiagnosticStatus`. `ToggleOverlayManual` uses `ToggleManualOverlay`."
         ],
-        "rationale": "`SetFollowMode` and `StartTracking` each called the TaskmgrWatcher/TrackNativeApi (Taskmgr) and also both overlay types directly, to apply or clear the chart ROI by follow mode. That overlay part is now done once in `OverlayHost`, so these two methods call only Taskmgr (plus their own component), and the set {Taskmgr, Overlay} is no longer called by any App method. `OverlayHost`'s methods call only Overlay, a single component, so they cannot form a scattered set. No new combination appears twice: StopTracking is the only {Game, Taskmgr} method, because OnExit also calls Capture and OnStartup also calls Localization. Component dependencies are unchanged (still 16 edges, average degree 3.20), and no cycle or unstable dependency was added. Behaviour is kept: ROI application, switching follow mode and resetting on stop do the same calls in the same order, and the null guards in App now check `_overlays` instead of the two overlay fields."
+        "rationale": "`SetFollowMode` and `StartTracking` each called TaskmgrWatcher/TrackNativeApi (Taskmgr) and also routed ROI and car-pose calls to the overlays (Overlay). That spread the overlay-routing concern over the Taskmgr and Overlay components. That routing is now done by OverlayRouter in the App component, and its methods call only Overlay. So `SetFollowMode` and `StartTracking` call only Taskmgr, and no pair of App methods calls exactly {Taskmgr, Overlay}. The router reuses the dependencies App already had (Overlay, Game, Capture, Taskmgr; ChartRoi is a record and creates none), so no new dependency, cycle or density change appears. Behaviour is kept: same calls, same order, same follow-mode routing. The router's mode is set at creation and updated in SetFollowMode, together with App's `_followMode`."
       },
       "verdict": "fixed"
     }
   ],
   "session": {
-    "summary": "The App class managed two overlay surfaces itself: the WPF child `OverlayWindow` and `NativeExternalOverlay`. In many methods it picked one of them by follow mode, with the same `_followMode == External ? native : window` logic repeated each time. As a result, App methods that drive the race (Game) or the Taskmgr watcher also called overlay methods directly, and pairs of methods called exactly {Game, Overlay} or {Taskmgr, Overlay}. I moved this routing into a new class, `CPURacer.App.OverlayHost`, which owns both surfaces and has one method per overlay operation. App now calls these methods instead of the overlays. No component dependency was added or removed (App still uses Overlay, Game, Capture and Taskmgr). The build succeeds and all tests pass.",
-    "commit_after": "0d19978a27b5948a2575effd875b46070bd54761",
+    "summary": "The App class handled both overlays (OverlayWindow and NativeExternalOverlay) itself and chose one by follow mode in many places. So some of its methods called overlay methods alongside game (RaceSim) or Task Manager (TaskmgrWatcher/TrackNativeApi) methods. I extracted this overlay routing into a new class, CPURacer.App.OverlayRouter. It owns both overlays and does all routing by follow mode: car pose, ROI, prompts, debug/fit flags, the External frame step, rendering, child capture status, the manual placeholder and disposal. App now holds one OverlayRouter field and calls it in place of the overlays, and it no longer uses CPURacer.Overlay directly. No dependency between namespaces was added or removed, and build and tests pass.",
+    "commit_after": "275f4545458dd1914cd59cb59de5abde986b05c2",
     "steps": [
       {
         "text": "",
@@ -128,24 +126,19 @@
           {
             "tool": "grep",
             "input": {
-              "pattern": "public |^namespace|^using",
+              "pattern": "public |event |record |struct ChartRoi",
               "path": "src/CPURacer.Overlay"
             },
-            "result_chars": 5997,
+            "result_chars": 4588,
             "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
+          },
           {
             "tool": "grep",
             "input": {
-              "pattern": "ChartRoi|enum TrackFollowMode|^namespace",
+              "pattern": "ChartRoi|enum TrackFollowMode|public ",
               "path": "src/CPURacer.Taskmgr"
             },
-            "result_chars": 1244,
+            "result_chars": 4353,
             "error": false
           }
         ]
@@ -154,67 +147,39 @@
         "text": "",
         "calls": [
           {
-            "tool": "grep",
+            "tool": "read_file",
             "input": {
-              "pattern": "HasUpdateTiming|NextUpdateTime|RestartPressed|RollResetDown|ThrottleDown|BrakeDown|DebugToggleDown",
-              "path": "src"
+              "path": "src/CPURacer.App/CPURacer.App.csproj",
+              "start_line": 1
             },
-            "result_chars": 1360,
+            "result_chars": 2544,
             "error": false
           }
         ]
       },
       {
-        "text": "",
-        "calls": [
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "public static",
-              "path": "src/CPURacer.Localization/Locale.cs"
-            },
-            "result_chars": 763,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "grep",
-            "input": {
-              "pattern": "class TaskmgrWindowCapture|public void Dispose|public .*TryCapture|public .*Extract\\(",
-              "path": "src/CPURacer.Capture"
-            },
-            "result_chars": 565,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
+        "text": "Now create the router class.",
         "calls": [
           {
             "tool": "write_file",
             "input": {
-              "path": "src/CPURacer.App/OverlayHost.cs",
-              "content": "using CPURacer.Capture;\nusing CPURacer.Game;\nusing CPURacer.Overlay;\nusing CPURacer.Taskmgr;\n\nnamespace CPURacer.App;\n\n/// <summary>\n/// Owns the two overlay surfaces (WPF child <see cref=\"OverlayWindow\"/> and the\n/// native External overlay) and routes every overlay operation to the surface\n/// that belongs to the current follow mode.\n/// </summary>\ninternal sealed class OverlayHost : IDisposable\n{\n    private readonly OverlayWindow _window;\n    private readonly NativeExternalOverlay _native;\n\n    public OverlayHost(TrackFollowMode mode, bool showDebugChrome, bool showFitPolyline)\n    {\n        Mode = mode;\n        _window = new OverlayWindow\n        {\n            ShowDebugChrome = showDebugChrome,\n            ShowFitPolyline = showFitPolyline,\n        };\n        _native = new NativeExternalOverlay\n        {\n            ShowDebugChrome = showDebugChrome,\n            ShowFitPolyline = showFitPolyline,\n        };\n        _window.HeightFieldUpdated += OnHeightFieldUpdated;\n        _native.HeightFieldUpdated += OnHeightFieldUpdated;\n    }\n\n    /// <summary>Terrain egress of either overlay surface.</summary>\n    public event Action<HeightField>? HeightFieldUpdated;\n\n    /// <summary>Follow mode that selects the active overlay surface.</summary>\n    public TrackFollowMode Mode { get; set; }\n\n    private bool IsExternal => Mode == TrackFollowMode.External;\n\n    /// <summary>Terrain of the active overlay surface.</summary>\n    public HeightField? CurrentHeightField => IsExternal\n        ? _native.CurrentHeightField\n        : _window.CurrentHeightField;\n\n    public bool ShowDebugChrome\n    {\n        get => _window.ShowDebugChrome;\n        set\n        {\n            _window.ShowDebugChrome = value;\n            _native.ShowDebugChrome = value;\n        }\n    }\n\n    public bool ShowFitPolyline\n    {\n        get => _window.ShowFitPolyline;\n        set\n        {\n            _window.ShowFitPolyline = value;\n            _native.ShowFitPolyline = value;\n        }\n    }\n\n    /// <summary>Whether the manual (debug) placeholder of the child overlay is shown.</summary>\n    public bool ManualPlaceholderVisible => _window.ForceVisible;\n\n    /// <summary>Visibility of the native External overlay.</summary>\n    public bool ExternalVisible => _native.IsVisible;\n\n    /// <summary>Diagnostic status of the native External overlay.</summary>\n    public string ExternalDiagnosticStatus => _native.DiagnosticStatus;\n\n    public void SetCenterPrompt(string? expanded)\n    {\n        _native.CenterPrompt = expanded;\n        _window.CenterPrompt = expanded;\n    }\n\n    public void ClearPlayerBanners()\n    {\n        _native.PlayerBanner = null;\n        _window.PlayerBanner = null;\n    }\n\n    /// <summary>Sets the car pose on the active overlay surface.</summary>\n    public void SetCarPose(CarState? pose)\n    {\n        if (IsExternal)\n        {\n            _native.SetCarPose(pose);\n        }\n        else\n        {\n            _window.SetCarPose(pose);\n        }\n    }\n\n    /// <summary>Clears the player banner and shows the running car on the active overlay surface.</summary>\n    public void ShowRunningCar(CarState pose)\n    {\n        if (IsExternal)\n        {\n            _native.PlayerBanner = null;\n            _native.SetCarPose(pose);\n        }\n        else\n        {\n            _window.PlayerBanner = null;\n            _window.SetCarPose(pose);\n        }\n    }\n\n    /// <summary>Removes the car from both overlay surfaces.</summary>\n    public void ClearCarPoses()\n    {\n        _window.SetCarPose(null);\n        _native.SetCarPose(null);\n    }\n\n    /// <summary>Applies the chart ROI to the active overlay surface.</summary>\n    public void ApplyRoi(ChartRoi? roi)\n    {\n        if (IsExternal)\n        {\n            _native.ApplyRoi(roi);\n        }\n        else\n        {\n            _window.ApplyRoi(roi);\n        }\n    }\n\n    /// <summary>\n    /// After a follow-mode switch: clears the inactive surface and applies the ROI\n    /// to the active one.\n    /// </summary>\n    public void SwitchToActive(ChartRoi? roi)\n    {\n        if (IsExternal)\n        {\n            _window.SetCarPose(null);\n            _window.ClearRoi();\n            _native.ApplyRoi(roi);\n        }\n        else\n        {\n            _native.SetCarPose(null);\n            _native.ClearRoi();\n            _window.ApplyRoi(roi);\n        }\n    }\n\n    /// <summary>Drops the terrain and ROI of both surfaces (tracking stopped).</summary>\n    public void ResetChart()\n    {\n        _window.SetHeightField(null);\n        _window.ClearRoi();\n        _native.ClearRoi();\n    }\n\n    /// <summary>External terrain feed: capture + extract + SetTerrain + placement.</summary>\n    public void TickExternalFrame(IFrameCapture capture, HeightFieldExtractor extractor)\n    {\n        _native.TickExternalFrame(capture, extractor);\n    }\n\n    /// <summary>External mode: redraw immediately with the latest terrain.</summary>\n    public void RenderNow()\n    {\n        if (IsExternal)\n        {\n            _native.RenderNow();\n        }\n    }\n\n    /// <summary>Child mode: sets the captured terrain of the child overlay.</summary>\n    public void SetChildHeightField(HeightField? field, string captureStatus)\n    {\n        _window.SetHeightField(field, captureStatus);\n    }\n\n    /// <summary>Child mode: updates the capture status of the child overlay.</summary>\n    public void SetChildCaptureStatus(string captureStatus)\n    {\n        _window.SetCaptureStatus(captureStatus);\n    }\n\n    public void ShowPlaceholder(bool showDebugChrome)\n    {\n        _window.ShowDebugChrome = showDebugChrome;\n        _window.ShowPlaceholder();\n    }\n\n    public void HidePlaceholder()\n    {\n        _window.HidePlaceholder();\n    }\n\n    private void OnHeightFieldUpdated(HeightField field)\n    {\n        HeightFieldUpdated?.Invoke(field);\n    }\n\n    public void Dispose()\n    {\n        _window.HeightFieldUpdated -= OnHeightFieldUpdated;\n        _window.Close();\n\n        _native.HeightFieldUpdated -= OnHeightFieldUpdated;\n        _native.Dispose();\n    }\n}\n"
+              "path": "src/CPURacer.App/OverlayRouter.cs",
+              "content": "using CPURacer.Capture;\nusing CPURacer.Game;\nusing CPURacer.Overlay;\nusing CPURacer.Taskmgr;\n\nnamespace CPURacer.App;\n\n/// <summary>\n/// Owns the two overlay presenters (WPF child window and native External window)\n/// and routes pose / ROI / prompt updates to the one that matches the follow mode.\n/// </summary>\ninternal sealed class OverlayRouter : IDisposable\n{\n    private readonly OverlayWindow _overlay;\n    private readonly NativeExternalOverlay _nativeOverlay;\n\n    public OverlayRouter(TrackFollowMode mode, bool showDebugChrome, bool showFitPolyline)\n    {\n        Mode = mode;\n        _overlay = new OverlayWindow\n        {\n            ShowDebugChrome = showDebugChrome,\n            ShowFitPolyline = showFitPolyline,\n        };\n        _nativeOverlay = new NativeExternalOverlay\n        {\n            ShowDebugChrome = showDebugChrome,\n            ShowFitPolyline = showFitPolyline,\n        };\n        _overlay.HeightFieldUpdated += OnHeightFieldUpdated;\n        _nativeOverlay.HeightFieldUpdated += OnHeightFieldUpdated;\n    }\n\n    /// <summary>Terrain egress of either overlay.</summary>\n    public event Action<HeightField>? HeightFieldUpdated;\n\n    public TrackFollowMode Mode { get; private set; }\n\n    private bool IsExternal => Mode == TrackFollowMode.External;\n\n    /// <summary>Terrain of the overlay of the current follow mode.</summary>\n    public HeightField? CurrentHeightField => IsExternal\n        ? _nativeOverlay.CurrentHeightField\n        : _overlay.CurrentHeightField;\n\n    /// <summary>Whether the manual (child) placeholder overlay is forced visible.</summary>\n    public bool ManualOverlayVisible => _overlay.ForceVisible;\n\n    public bool ExternalVisible => _nativeOverlay.IsVisible;\n\n    public string ExternalDiagnosticStatus => _nativeOverlay.DiagnosticStatus;\n\n    public void SetDebugChrome(bool on)\n    {\n        _overlay.ShowDebugChrome = on;\n        _nativeOverlay.ShowDebugChrome = on;\n    }\n\n    public void SetFitPolyline(bool on)\n    {\n        _overlay.ShowFitPolyline = on;\n        _nativeOverlay.ShowFitPolyline = on;\n    }\n\n    public void SetCenterPrompt(string? expanded)\n    {\n        _nativeOverlay.CenterPrompt = expanded;\n        _overlay.CenterPrompt = expanded;\n    }\n\n    public void ClearPlayerBanners()\n    {\n        _nativeOverlay.PlayerBanner = null;\n        _overlay.PlayerBanner = null;\n    }\n\n    /// <summary>Sets the car pose on the overlay of the current follow mode.</summary>\n    public void SetCarPose(CarState? car)\n    {\n        if (IsExternal)\n        {\n            _nativeOverlay.SetCarPose(car);\n        }\n        else\n        {\n            _overlay.SetCarPose(car);\n        }\n    }\n\n    /// <summary>Running race: clears the player banner and sets the pose on the active overlay.</summary>\n    public void ShowRacingCar(CarState car)\n    {\n        if (IsExternal)\n        {\n            _nativeOverlay.PlayerBanner = null;\n            _nativeOverlay.SetCarPose(car);\n        }\n        else\n        {\n            _overlay.PlayerBanner = null;\n            _overlay.SetCarPose(car);\n        }\n    }\n\n    /// <summary>Removes the car from both overlays.</summary>\n    public void ClearCarPoses()\n    {\n        _overlay.SetCarPose(null);\n        _nativeOverlay.SetCarPose(null);\n    }\n\n    public void ApplyRoi(ChartRoi? roi)\n    {\n        if (IsExternal)\n        {\n            _nativeOverlay.ApplyRoi(roi);\n        }\n        else\n        {\n            _overlay.ApplyRoi(roi);\n        }\n    }\n\n    /// <summary>\n    /// Switches the follow mode; while tracking, clears the inactive overlay and\n    /// hands the current ROI to the active one.\n    /// </summary>\n    public void SwitchMode(TrackFollowMode mode, bool tracking, ChartRoi? roi)\n    {\n        Mode = mode;\n        if (!tracking)\n        {\n            return;\n        }\n\n        if (IsExternal)\n        {\n            _overlay.SetCarPose(null);\n            _overlay.ClearRoi();\n            _nativeOverlay.ApplyRoi(roi);\n        }\n        else\n        {\n            _nativeOverlay.SetCarPose(null);\n            _nativeOverlay.ClearRoi();\n            _overlay.ApplyRoi(roi);\n        }\n    }\n\n    /// <summary>External terrain feed: capture + extract + SetTerrain + window placement.</summary>\n    public void TickExternalFrame(IFrameCapture capture, HeightFieldExtractor extractor)\n    {\n        _nativeOverlay.TickExternalFrame(capture, extractor);\n    }\n\n    /// <summary>External mode: redraw immediately with the latest terrain.</summary>\n    public void RenderExternalNow()\n    {\n        if (IsExternal)\n        {\n            _nativeOverlay.RenderNow();\n        }\n    }\n\n    public void SetChildHeightField(HeightField? field, string captureStatus = \"\")\n    {\n        _overlay.SetHeightField(field, captureStatus);\n    }\n\n    public void SetChildCaptureStatus(string captureStatus)\n    {\n        _overlay.SetCaptureStatus(captureStatus);\n    }\n\n    /// <summary>Tracking stopped: drops the child terrain and the ROI of both overlays.</summary>\n    public void ResetTracking()\n    {\n        _overlay.SetHeightField(null);\n        _overlay.ClearRoi();\n        _nativeOverlay.ClearRoi();\n    }\n\n    /// <summary>Toggles the manual child placeholder; returns whether it is now shown.</summary>\n    public bool ToggleManualOverlay(bool showDebugChrome)\n    {\n        if (_overlay.ForceVisible)\n        {\n            _overlay.HidePlaceholder();\n            return false;\n        }\n\n        _overlay.ShowDebugChrome = showDebugChrome;\n        _overlay.ShowPlaceholder();\n        return true;\n    }\n\n    public void Dispose()\n    {\n        _overlay.HeightFieldUpdated -= OnHeightFieldUpdated;\n        _overlay.Close();\n        _nativeOverlay.HeightFieldUpdated -= OnHeightFieldUpdated;\n        _nativeOverlay.Dispose();\n    }\n\n    private void OnHeightFieldUpdated(HeightField field) => HeightFieldUpdated?.Invoke(field);\n}\n"
             },
-            "result_chars": 37,
+            "result_chars": 39,
             "error": false
           }
         ]
       },
       {
-        "text": "",
+        "text": "Now update App.xaml.cs.",
         "calls": [
           {
             "tool": "edit_file",
             "input": {
               "path": "src/CPURacer.App/App.xaml.cs",
               "old_text": "    private OverlayWindow? _overlay;\n    private NativeExternalOverlay? _nativeOverlay;\n    private TaskmgrWatcher? _watcher;",
-              "new_text": "    private OverlayHost? _overlays;\n    private TaskmgrWatcher? _watcher;"
+              "new_text": "    private OverlayRouter? _overlays;\n    private TaskmgrWatcher? _watcher;"
             },
             "result_chars": 35,
             "error": false
@@ -224,7 +189,7 @@
             "input": {
               "path": "src/CPURacer.App/App.xaml.cs",
               "old_text": "        _overlay = new OverlayWindow\n        {\n            ShowDebugChrome = _debugOverlay,\n            ShowFitPolyline = _showFitPolyline,\n        };\n        _nativeOverlay = new NativeExternalOverlay\n        {\n            ShowDebugChrome = _debugOverlay,\n            ShowFitPolyline = _showFitPolyline,\n        };\n        // Terrain egress only \u2014 never run physics inside TickExternalFrame.\n        _overlay.HeightFieldUpdated += OnHeightFieldUpdated;\n        _nativeOverlay.HeightFieldUpdated += OnHeightFieldUpdated;",
-              "new_text": "        _overlays = new OverlayHost(_followMode, _debugOverlay, _showFitPolyline);\n        // Terrain egress only \u2014 never run physics inside TickExternalFrame.\n        _overlays.HeightFieldUpdated += OnHeightFieldUpdated;"
+              "new_text": "        _overlays = new OverlayRouter(_followMode, _debugOverlay, _showFitPolyline);\n        // Terrain egress only \u2014 never run physics inside TickExternalFrame.\n        _overlays.HeightFieldUpdated += OnHeightFieldUpdated;"
             },
             "result_chars": 35,
             "error": false
@@ -233,8 +198,8 @@
             "tool": "edit_file",
             "input": {
               "path": "src/CPURacer.App/App.xaml.cs",
-              "old_text": "            _showFitPolyline = _fitItem.Checked;\n            if (_overlay is not null)\n            {\n                _overlay.ShowFitPolyline = _showFitPolyline;\n            }\n\n            if (_nativeOverlay is not null)\n            {\n                _nativeOverlay.ShowFitPolyline = _showFitPolyline;\n            }",
-              "new_text": "            _showFitPolyline = _fitItem.Checked;\n            if (_overlays is not null)\n            {\n                _overlays.ShowFitPolyline = _showFitPolyline;\n            }"
+              "old_text": "            _showFitPolyline = _fitItem.Checked;\n            if (_overlay is not null)\n            {\n                _overlay.ShowFitPolyline = _showFitPolyline;\n            }\n\n            if (_nativeOverlay is not null)\n            {\n                _nativeOverlay.ShowFitPolyline = _showFitPolyline;\n            }\n        };",
+              "new_text": "            _showFitPolyline = _fitItem.Checked;\n            _overlays?.SetFitPolyline(_showFitPolyline);\n        };"
             },
             "result_chars": 35,
             "error": false
@@ -244,7 +209,7 @@
             "input": {
               "path": "src/CPURacer.App/App.xaml.cs",
               "old_text": "            _overlayItem.Text = _overlay?.ForceVisible == true",
-              "new_text": "            _overlayItem.Text = _overlays?.ManualPlaceholderVisible == true"
+              "new_text": "            _overlayItem.Text = _overlays?.ManualOverlayVisible == true"
             },
             "result_chars": 35,
             "error": false
@@ -258,18 +223,23 @@
             },
             "result_chars": 35,
             "error": false
-          }
-        ]
-      },
-      {
-        "text": "Now CaptureTickChild and TickExternalFrameSafe.",
-        "calls": [
+          },
           {
             "tool": "edit_file",
             "input": {
               "path": "src/CPURacer.App/App.xaml.cs",
-              "old_text": "        if (_overlay is null || _watcher is null || !_watcher.IsTracking)\n        {\n            return;\n        }\n\n        if (_followMode != TrackFollowMode.Child)\n        {\n            return;\n        }\n\n        var roi = _watcher.CurrentRoi;\n        if (roi is null || !roi.Value.ShouldShow)\n        {\n            _captureFailStreak = 0;\n            _capStatus = \"cap=sleep\";\n            _overlay.SetHeightField(null, _capStatus);",
-              "new_text": "        if (_overlays is null || _watcher is null || !_watcher.IsTracking)\n        {\n            return;\n        }\n\n        if (_followMode != TrackFollowMode.Child)\n        {\n            return;\n        }\n\n        var roi = _watcher.CurrentRoi;\n        if (roi is null || !roi.Value.ShouldShow)\n        {\n            _captureFailStreak = 0;\n            _capStatus = \"cap=sleep\";\n            _overlays.SetChildHeightField(null, _capStatus);"
+              "old_text": "        if (_overlay is null || _watcher is null || !_watcher.IsTracking)\n        {\n            return;\n        }\n\n        if (_followMode != TrackFollowMode.Child)",
+              "new_text": "        if (_overlays is null || _watcher is null || !_watcher.IsTracking)\n        {\n            return;\n        }\n\n        if (_followMode != TrackFollowMode.Child)"
+            },
+            "result_chars": 35,
+            "error": false
+          },
+          {
+            "tool": "edit_file",
+            "input": {
+              "path": "src/CPURacer.App/App.xaml.cs",
+              "old_text": "            _capStatus = \"cap=sleep\";\n            _overlay.SetHeightField(null, _capStatus);",
+              "new_text": "            _capStatus = \"cap=sleep\";\n            _overlays.SetChildHeightField(null, _capStatus);"
             },
             "result_chars": 35,
             "error": false
@@ -288,8 +258,8 @@
             "tool": "edit_file",
             "input": {
               "path": "src/CPURacer.App/App.xaml.cs",
-              "old_text": "            _capStatus = $\"cap={_screenCapture.Name}-ok extract=skip\";\n            _overlay.SetCaptureStatus(_capStatus);\n        }\n        else\n        {\n            _capStatus = $\"cap={_screenCapture.Name}-ok cols={field.PlotWidth}\";\n            _overlay.SetHeightField(field, _capStatus);\n        }",
-              "new_text": "            _capStatus = $\"cap={_screenCapture.Name}-ok extract=skip\";\n            _overlays.SetChildCaptureStatus(_capStatus);\n        }\n        else\n        {\n            _capStatus = $\"cap={_screenCapture.Name}-ok cols={field.PlotWidth}\";\n            _overlays.SetChildHeightField(field, _capStatus);\n        }"
+              "old_text": "            _capStatus = $\"cap={_screenCapture.Name}-ok extract=skip\";\n            _overlay.SetCaptureStatus(_capStatus);\n        }\n        else\n        {\n            _capStatus = $\"cap={_screenCapture.Name}-ok cols={field.PlotWidth}\";\n            _overlay.SetHeightField(field, _capStatus);",
+              "new_text": "            _capStatus = $\"cap={_screenCapture.Name}-ok extract=skip\";\n            _overlays.SetChildCaptureStatus(_capStatus);\n        }\n        else\n        {\n            _capStatus = $\"cap={_screenCapture.Name}-ok cols={field.PlotWidth}\";\n            _overlays.SetChildHeightField(field, _capStatus);"
             },
             "result_chars": 35,
             "error": false
@@ -303,12 +273,7 @@
             },
             "result_chars": 35,
             "error": false
-          }
-        ]
-      },
-      {
-        "text": "Now OnRaceHostTick and following.",
-        "calls": [
+          },
           {
             "tool": "edit_file",
             "input": {
@@ -324,7 +289,7 @@
             "input": {
               "path": "src/CPURacer.App/App.xaml.cs",
               "old_text": "        var car = _race.GetCarState();\n        if (_followMode == TrackFollowMode.External)\n        {\n            if (_nativeOverlay is not null)\n            {\n                _nativeOverlay.PlayerBanner = null;\n                _nativeOverlay.SetCarPose(car);\n            }\n        }\n        else if (_overlay is not null)\n        {\n            _overlay.PlayerBanner = null;\n            _overlay.SetCarPose(car);\n        }",
-              "new_text": "        var car = _race.GetCarState();\n        _overlays?.ShowRunningCar(car);"
+              "new_text": "        var car = _race.GetCarState();\n        _overlays?.ShowRacingCar(car);"
             },
             "result_chars": 35,
             "error": false
@@ -334,7 +299,7 @@
             "input": {
               "path": "src/CPURacer.App/App.xaml.cs",
               "old_text": "        if (_followMode == TrackFollowMode.External)\n        {\n            _nativeOverlay?.RenderNow();\n        }\n    }",
-              "new_text": "        _overlays?.RenderNow();\n    }"
+              "new_text": "        _overlays?.RenderExternalNow();\n    }"
             },
             "result_chars": 35,
             "error": false
@@ -343,12 +308,17 @@
             "tool": "edit_file",
             "input": {
               "path": "src/CPURacer.App/App.xaml.cs",
-              "old_text": "        _debugOverlay = on;\n        if (_overlay is not null)\n        {\n            _overlay.ShowDebugChrome = on;\n        }\n\n        if (_nativeOverlay is not null)\n        {\n            _nativeOverlay.ShowDebugChrome = on;\n        }",
-              "new_text": "        _debugOverlay = on;\n        if (_overlays is not null)\n        {\n            _overlays.ShowDebugChrome = on;\n        }"
+              "old_text": "        _debugOverlay = on;\n        if (_overlay is not null)\n        {\n            _overlay.ShowDebugChrome = on;\n        }\n\n        if (_nativeOverlay is not null)\n        {\n            _nativeOverlay.ShowDebugChrome = on;\n        }\n",
+              "new_text": "        _debugOverlay = on;\n        _overlays?.SetDebugChrome(on);\n"
             },
             "result_chars": 35,
             "error": false
-          },
+          }
+        ]
+      },
+      {
+        "text": "",
+        "calls": [
           {
             "tool": "edit_file",
             "input": {
@@ -368,26 +338,7 @@
             },
             "result_chars": 35,
             "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
-          {
-            "tool": "read_file",
-            "input": {
-              "path": "src/CPURacer.App/App.xaml.cs",
-              "start_line": 840
-            },
-            "result_chars": 14455,
-            "error": false
-          }
-        ]
-      },
-      {
-        "text": "Edits for the remaining sections.",
-        "calls": [
+          },
           {
             "tool": "edit_file",
             "input": {
@@ -432,8 +383,8 @@
             "tool": "edit_file",
             "input": {
               "path": "src/CPURacer.App/App.xaml.cs",
-              "old_text": "        var field = _followMode == TrackFollowMode.External\n            ? _nativeOverlay?.CurrentHeightField\n            : _overlay?.CurrentHeightField;\n        if (field is not null)\n        {\n            _race.SetTerrain(field);\n        }",
-              "new_text": "        var field = _overlays?.CurrentHeightField;\n        if (field is not null)\n        {\n            _race.SetTerrain(field);\n        }"
+              "old_text": "        var field = _followMode == TrackFollowMode.External\n            ? _nativeOverlay?.CurrentHeightField\n            : _overlay?.CurrentHeightField;\n        if (field is not null)\n        {\n            _race.SetTerrain(field);\n        }\n\n        _race.Restart();",
+              "new_text": "        var field = _overlays?.CurrentHeightField;\n        if (field is not null)\n        {\n            _race.SetTerrain(field);\n        }\n\n        _race.Restart();"
             },
             "result_chars": 35,
             "error": false
@@ -442,8 +393,8 @@
             "tool": "edit_file",
             "input": {
               "path": "src/CPURacer.App/App.xaml.cs",
-              "old_text": "        _followMode = mode;\n        _watcher?.SetFollowMode(mode);\n        if (_watcher?.IsTracking == true)\n        {\n            if (mode == TrackFollowMode.External)\n            {\n                _overlay?.SetCarPose(null);\n                _overlay?.ClearRoi();\n                _nativeOverlay?.ApplyRoi(_watcher.CurrentRoi);\n            }\n            else\n            {\n                _nativeOverlay?.SetCarPose(null);\n                _nativeOverlay?.ClearRoi();\n                _overlay?.ApplyRoi(_watcher.CurrentRoi);\n            }\n        }",
-              "new_text": "        _followMode = mode;\n        if (_overlays is not null)\n        {\n            _overlays.Mode = mode;\n        }\n\n        _watcher?.SetFollowMode(mode);\n        if (_watcher?.IsTracking == true)\n        {\n            _overlays?.SwitchToActive(_watcher.CurrentRoi);\n        }"
+              "old_text": "        _followMode = mode;\n        _watcher?.SetFollowMode(mode);\n        if (_watcher?.IsTracking == true)\n        {\n            if (mode == TrackFollowMode.External)\n            {\n                _overlay?.SetCarPose(null);\n                _overlay?.ClearRoi();\n                _nativeOverlay?.ApplyRoi(_watcher.CurrentRoi);\n            }\n            else\n            {\n                _nativeOverlay?.SetCarPose(null);\n                _nativeOverlay?.ClearRoi();\n                _overlay?.ApplyRoi(_watcher.CurrentRoi);\n            }\n        }\n",
+              "new_text": "        _followMode = mode;\n        _watcher?.SetFollowMode(mode);\n        _overlays?.SwitchMode(mode, _watcher?.IsTracking == true, _watcher?.CurrentRoi);\n"
             },
             "result_chars": 35,
             "error": false
@@ -452,8 +403,8 @@
             "tool": "edit_file",
             "input": {
               "path": "src/CPURacer.App/App.xaml.cs",
-              "old_text": "    {\n        if (_followMode == TrackFollowMode.External)\n        {\n            _nativeOverlay?.ApplyRoi(roi);\n        }\n        else\n        {\n            _overlay?.ApplyRoi(roi);\n        }\n\n        UpdateTrayTip(roi);",
-              "new_text": "    {\n        _overlays?.ApplyRoi(roi);\n\n        UpdateTrayTip(roi);"
+              "old_text": "    private void OnRoiChanged(ChartRoi? roi)\n    {\n        if (_followMode == TrackFollowMode.External)\n        {\n            _nativeOverlay?.ApplyRoi(roi);\n        }\n        else\n        {\n            _overlay?.ApplyRoi(roi);\n        }\n",
+              "new_text": "    private void OnRoiChanged(ChartRoi? roi)\n    {\n        _overlays?.ApplyRoi(roi);\n"
             },
             "result_chars": 35,
             "error": false
@@ -472,8 +423,8 @@
             "tool": "edit_file",
             "input": {
               "path": "src/CPURacer.App/App.xaml.cs",
-              "old_text": "            || _overlay is null\n            || _nativeOverlay is null\n            || _captureTimer is null\n            || _watcher.IsTracking)",
-              "new_text": "            || _overlays is null\n            || _captureTimer is null\n            || _watcher.IsTracking)"
+              "old_text": "            || _trackItem is null\n            || _overlay is null\n            || _nativeOverlay is null\n            || _captureTimer is null\n            || _watcher.IsTracking)",
+              "new_text": "            || _trackItem is null\n            || _overlays is null\n            || _captureTimer is null\n            || _watcher.IsTracking)"
             },
             "result_chars": 35,
             "error": false
@@ -482,8 +433,8 @@
             "tool": "edit_file",
             "input": {
               "path": "src/CPURacer.App/App.xaml.cs",
-              "old_text": "        _capStatus = \"cap=\u2026\";\n        if (_followMode == TrackFollowMode.External)\n        {\n            _nativeOverlay.ApplyRoi(_watcher.CurrentRoi);\n        }\n        else\n        {\n            _overlay.ApplyRoi(_watcher.CurrentRoi);\n        }",
-              "new_text": "        _capStatus = \"cap=\u2026\";\n        _overlays.ApplyRoi(_watcher.CurrentRoi);"
+              "old_text": "        _capStatus = \"cap=\u2026\";\n        if (_followMode == TrackFollowMode.External)\n        {\n            _nativeOverlay.ApplyRoi(_watcher.CurrentRoi);\n        }\n        else\n        {\n            _overlay.ApplyRoi(_watcher.CurrentRoi);\n        }\n",
+              "new_text": "        _capStatus = \"cap=\u2026\";\n        _overlays.ApplyRoi(_watcher.CurrentRoi);\n"
             },
             "result_chars": 35,
             "error": false
@@ -492,8 +443,8 @@
             "tool": "edit_file",
             "input": {
               "path": "src/CPURacer.App/App.xaml.cs",
-              "old_text": "            || _overlay is null\n            || _nativeOverlay is null\n            || _captureTimer is null\n            || !_watcher.IsTracking)",
-              "new_text": "            || _overlays is null\n            || _captureTimer is null\n            || !_watcher.IsTracking)"
+              "old_text": "            || _trackItem is null\n            || _overlay is null\n            || _nativeOverlay is null\n            || _captureTimer is null\n            || !_watcher.IsTracking)",
+              "new_text": "            || _trackItem is null\n            || _overlays is null\n            || _captureTimer is null\n            || !_watcher.IsTracking)"
             },
             "result_chars": 35,
             "error": false
@@ -513,7 +464,7 @@
             "input": {
               "path": "src/CPURacer.App/App.xaml.cs",
               "old_text": "        _overlay.SetHeightField(null);\n        _overlay.ClearRoi();\n        _nativeOverlay.ClearRoi();\n        ClearBanners();",
-              "new_text": "        _overlays.ResetChart();\n        ClearBanners();"
+              "new_text": "        _overlays.ResetTracking();\n        ClearBanners();"
             },
             "result_chars": 35,
             "error": false
@@ -522,8 +473,8 @@
             "tool": "edit_file",
             "input": {
               "path": "src/CPURacer.App/App.xaml.cs",
-              "old_text": "        if (_overlay is null || _overlayItem is null)\n        {\n            return;\n        }\n\n        if (_overlay.ForceVisible)\n        {\n            _overlay.HidePlaceholder();\n            _overlayItem.Checked = false;\n            _overlayItem.Text = Strings.TrayManualOverlay;\n        }\n        else\n        {\n            _overlay.ShowDebugChrome = _debugOverlay;\n            _overlay.ShowPlaceholder();",
-              "new_text": "        if (_overlays is null || _overlayItem is null)\n        {\n            return;\n        }\n\n        if (_overlays.ManualPlaceholderVisible)\n        {\n            _overlays.HidePlaceholder();\n            _overlayItem.Checked = false;\n            _overlayItem.Text = Strings.TrayManualOverlay;\n        }\n        else\n        {\n            _overlays.ShowPlaceholder(_debugOverlay);"
+              "old_text": "        if (_overlay is null || _overlayItem is null)\n        {\n            return;\n        }\n\n        if (_overlay.ForceVisible)\n        {\n            _overlay.HidePlaceholder();\n            _overlayItem.Checked = false;\n            _overlayItem.Text = Strings.TrayManualOverlay;\n        }\n        else\n        {\n            _overlay.ShowDebugChrome = _debugOverlay;\n            _overlay.ShowPlaceholder();\n            _overlayItem.Checked = true;\n            _overlayItem.Text = Strings.TrayManualOverlayCancel;\n        }",
+              "new_text": "        if (_overlays is null || _overlayItem is null)\n        {\n            return;\n        }\n\n        if (_overlays.ToggleManualOverlay(_debugOverlay))\n        {\n            _overlayItem.Checked = true;\n            _overlayItem.Text = Strings.TrayManualOverlayCancel;\n        }\n        else\n        {\n            _overlayItem.Checked = false;\n            _overlayItem.Text = Strings.TrayManualOverlay;\n        }"
             },
             "result_chars": 35,
             "error": false
@@ -537,19 +488,14 @@
             },
             "result_chars": 35,
             "error": false
-          }
-        ]
-      },
-      {
-        "text": "",
-        "calls": [
+          },
           {
             "tool": "grep",
             "input": {
-              "pattern": "_overlay\\b|_nativeOverlay|OverlayWindow|NativeExternalOverlay|using CPURacer.Overlay",
-              "path": "src/CPURacer.App"
+              "pattern": "_overlay\\b|_nativeOverlay|using CPURacer",
+              "path": "src/CPURacer.App/App.xaml.cs"
             },
-            "result_chars": 544,
+            "result_chars": 277,
             "error": false
           }
         ]
@@ -581,11 +527,11 @@
           {
             "tool": "edit_file",
             "input": {
-              "path": "src/CPURacer.App/OverlayHost.cs",
-              "old_text": "    public void ShowRunningCar(CarState pose)",
-              "new_text": "    public void ShowRunningCar(CarState? pose)"
+              "path": "src/CPURacer.App/OverlayRouter.cs",
+              "old_text": "    public void ShowRacingCar(CarState car)",
+              "new_text": "    public void ShowRacingCar(CarState? car)"
             },
-            "result_chars": 38,
+            "result_chars": 40,
             "error": false
           },
           {
@@ -608,7 +554,7 @@
         ]
       },
       {
-        "text": "",
+        "text": "I added an `OverlayRouter` class in `CPURacer.App`, and both Scattered Functionality smells should now be gone. The build succeeds and all tests pass. I haven't re-run Designite, so the \"smell gone\" part comes from checking the code by hand against its rules.\n\n**Cause:** `App` held both overlays (`OverlayWindow` and `NativeExternalOverlay`) and picked one by follow mode in many of its own methods. So some methods called overlay methods alongside game or Task Manager methods:\n- **Smell 1 (Game + Overlay):** `OnRaceHostTick` and `ToggleRace`.\n- **Smell 2 (Taskmgr + Overlay):** `SetFollowMode` and `StartTracking`.\n\n**What I changed:**\n- The new `OverlayRouter` (`src/CPURacer.App/OverlayRouter.cs`) owns both overlays. It does all the routing by follow mode: car pose, ROI, prompts, debug and fit-line flags, the External frame step, rendering, the child capture status, the manual placeholder and closing. Each of its methods calls only the Overlay component.\n- `App.xaml.cs` now keeps one `_overlays` field instead of the two overlay fields. I removed its `using CPURacer.Overlay;`, since `App` no longer uses that namespace directly. The repeated per-mode code (the five \"current height field\" checks, the car-pose branches, the switch logic in `SetFollowMode`) is now one call each to the router.\n\n**Why the smells are gone:** calls inside `App`'s own namespace don't count for this smell. I listed the other namespaces each `App` method now calls, and no two methods share the same set of two or more:\n- `OnRaceHostTick` and `ToggleRace` call only Game.\n- `SetFollowMode` and `StartTracking` call only Taskmgr.\n- `StopTracking` calls Game and Taskmgr.\n- `OnStartup` calls Localization, Game and Taskmgr.\n- `OnExit` calls Game, Capture and Taskmgr.\n\n**No new problems:** `App` already depended on Overlay, Game, Capture and Taskmgr, so there are no new dependencies between namespaces and no new cycles. The graph's density doesn't change.\n\n**Behaviour:** the router runs the same calls in the same order as the old code, including the null checks, which overlay gets each update, and closing the window before disposing the native overlay. One thing to know: the follow mode is now stored in two places. `App` keeps `_followMode`, and the router keeps its own copy, set when it is created and updated in `SetFollowMode`.",
         "calls": [
           {
             "tool": "submit_refactoring"
@@ -617,10 +563,10 @@
       }
     ],
     "usage": {
-      "input_tokens": 40,
-      "output_tokens": 23140,
-      "cache_creation_input_tokens": 61545,
-      "cache_read_input_tokens": 738658
+      "input_tokens": 26,
+      "output_tokens": 22142,
+      "cache_creation_input_tokens": 54875,
+      "cache_read_input_tokens": 392552
     },
     "context": {
       "cleared_from_step": null,

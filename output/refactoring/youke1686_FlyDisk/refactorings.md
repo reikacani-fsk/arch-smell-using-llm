@@ -1,40 +1,43 @@
 # Refactoring of the architectural smells of youke1686/FlyDisk
 
-LogService moved from FlyDisk.Engine to FlyDisk.Models, where ServiceConstants (the only thing it uses) lives. Locale's logging was inverted through a `Locale.DiagnosticLog` hook that Program sets, so Localization depends on no other component. The Engine God Component (59 types) was split into three components with one-way dependencies: FlyDisk.Engine (core runtime: L1 cache, target, iSCSI initiator, remote peer, CacheStats), FlyDisk.Engine.Devices (OS and hardware access: physical disks, SMART, system memory, IBlockSource/BlockSourceInfo, DiskText) and FlyDisk.Engine.L2 (SSD cache, ledger format, ledger commit, verifier). DiskText moved from the UI root namespace to Devices, which removes the Engine→FlyDisk back-dependency. VolumeOccupancy moved into HandleScan, which now has two real entry points. CacheStats moved out of Models into the engine that produces it. All cycles are gone and every component depends only on more stable ones. The graph has 8 components and 19 dependencies (average degree 4.75, below the threshold of 5). The FlyDisk God Component and the Scattered Functionality smells remain because of documented trade-offs. Not re-checked with Designite; the counts are my own reading of the code.
+Moved the diagnostic logger LogService into FlyDisk.Models (the bottom layer, I=0) so Localization and Theming no longer depend on the engine. Split the 59-type FlyDisk.Engine into three components, with all dependencies pointing downward: FlyDisk.Engine.Devices (local and remote block devices, SMART counters, DiskText, VolumeOccupancy), FlyDisk.Engine.L2 (SSD cache, ledger format, L2Verifier) and FlyDisk.Engine (cache service, target service, iSCSI, SystemMemory, CacheStats moved in from Models). Slimmed the FlyDisk UI component to 29 types: EmbeddedFont moved to Theming, and Dialogs/WarningForm/RiskBypassForm moved to a new FlyDisk.CommonDialogs component. Moved the Win32 volume lookup out of VolumeOccupancy into a new HandleScan class, VolumeLocator, so HandleScan has two explicit public operations. Replaced five <see cref> links that pointed up the layers with <c> text. By hand count the graph has 9 components and 22 dependencies (average degree 4.89, under 5), with no cycles and no dependency on a less stable component; the solution builds.
 
 ## 1. Cyclic Dependency in FlyDisk (FlyDisk): fixed
 
 **Designite:** The tool detected the smell in this component because this component participates in a cyclic dependency. The participating components in the cycle are: FlyDisk' FlyDisk.Engine
 
-**Refactorings:** Move Class
+**Refactorings:** Move Class; Split Component
 
-- Moved `FlyDisk.DiskText` to `FlyDisk.Engine.Devices.DiskText` (new file FlyDisk/Engine/Devices/DiskText.cs), next to `PhysicalDiskInfo`, which it formats.
-- Moved the L2 verifier types in L2Verify.cs (`L2Verifier`, `L2VerifyPhase`, `L2VerifyProgress`, `L2VerifyResult`, `L2RepairResult`) to namespace `FlyDisk.Engine.L2` and replaced the `Engine.`-qualified names in `L2VerifyForm` with usings.
-- Moved `LogService` to `FlyDisk.Models`, so root types no longer need Engine only for logging.
+- Moved FlyDisk.DiskText to the new FlyDisk.Engine.Devices.DiskText (file Engine/Devices/DiskText.cs), next to PhysicalDiskInfo, which it formats
+- Moved L2Verifier and its result types from namespace FlyDisk.Engine to FlyDisk.Engine.L2; they use DiskText from Devices and no longer name any FlyDisk type
+- Updated the qualified Engine.* names in L2VerifyForm and added using directives in Form1, Inspector, L2Manage, Occupancy, PickerForm and Settings
 
-**Rationale:** The only Engine→FlyDisk dependency was L2Verifier using DiskText. DiskText now lives in Engine.Devices, so no Engine component names any root type and the cycle FlyDisk↔Engine is gone. FlyDisk still depends on the engine components, in one direction only. The disk descriptions produced are identical.
+**Rationale:** The cycle FlyDisk <-> FlyDisk.Engine was closed only by L2Verifier using FlyDisk.DiskText. DiskText only needs Locale and PhysicalDiskInfo, so it belongs with the disk types. No engine-side type names a FlyDisk type any more, so the edge from the engine back to FlyDisk is gone. Behaviour is the same: only namespaces moved.
 
 ## 2. Cyclic Dependency in FlyDisk (FlyDisk): fixed
 
 **Designite:** The tool detected the smell in this component because this component participates in a cyclic dependency. The participating components in the cycle are: FlyDisk' FlyDisk.Localization' FlyDisk.Engine
 
-**Refactorings:** Move Class; Invert Dependency
+**Refactorings:** Move Class
 
-- Moved `LogService` from `FlyDisk.Engine` to `FlyDisk.Models` (FlyDisk/Models/LogService.cs).
-- Added `Locale.DiagnosticLog` (an `Action<string>`), used in place of the direct `LogService.DebugFile` calls in `Locale.Load`. `Program.Main` sets `Locale.DiagnosticLog = LogService.DebugFile` before anything is localized.
-- Moved `DiskText` to `FlyDisk.Engine.Devices` (breaks Engine→FlyDisk).
+- Moved FlyDisk.Engine.LogService to FlyDisk.Models.LogService (file Models/LogService.cs); it only depends on ServiceConstants
+- In Locale.cs, replaced using FlyDisk.Engine with using FlyDisk.Models
+- Moved DiskText to FlyDisk.Engine.Devices (see smell 1)
 
-**Rationale:** The cycle was FlyDisk→Localization→Engine(LogService)→FlyDisk(DiskText). Localization now depends on nothing, and no engine component depends on the root, so the cycle is gone. The same log lines are written, because the hook is set first thing in Main.
+**Rationale:** The cycle FlyDisk -> Localization -> Engine -> FlyDisk had two closing edges: Locale -> LogService and L2Verifier -> DiskText. Localization now depends only on Models, which depends on nothing, and no engine component depends on FlyDisk. Both edges are gone. Logging behaviour is unchanged: same class, same file path.
 
-## 3. God Component in FlyDisk (FlyDisk): not_fixed
+## 3. God Component in FlyDisk (FlyDisk): fixed
 
 **Designite:** The tool detected the smell in this component because the component contains high number of classes. Number of classes in the component are: 35
 
-**Refactorings:** Move Class
+**Refactorings:** Extract Component; Move Class
 
-- Moved `DiskText` out of the root namespace to `FlyDisk.Engine.Devices` (35 → 34 types).
+- Created FlyDisk.CommonDialogs and moved Dialogs (with its nested ChoiceForm), WarningForm and RiskBypassForm there (folder CommonDialogs/); its only dependencies are Localization and Theming
+- Changed the <see cref="DiskText"/> in Dialogs.DiskLine's doc comment to <c>DiskText</c>, so the dialog shell does not depend on the engine
+- Moved EmbeddedFont from Form1.cs to Theming/EmbeddedFont.cs; like AppIcon it is an embedded visual resource and needs only LogService from Models
+- Moved DiskText to FlyDisk.Engine.Devices (see smell 1)
 
-**Rationale:** Left mostly unchanged as a trade-off. Every cohesive group of root UI types (Inspector windows, occupancy windows, L2 management windows) depends on 4–5 other components (Engine, Devices, Localization, Models, Theming). Extracting one as a new component adds a node with about 6 dependencies and pushes the average degree above 5, creating a Dense Structure smell. Occupancy and L2 management also use the root `Dialogs`, so extracting them would create a new cycle. Moving app-specific forms into Theming would only change counts. The root namespace is now 34 types (threshold 30).
+**Rationale:** By hand count, FlyDisk goes from 35 to 29 types, below the threshold of 30. CommonDialogs is the app's shared dialog shell; with 4 types it is too small for the Feature Concentration and Ambiguous Interface rules. It adds 3 dependencies (FlyDisk -> CommonDialogs, CommonDialogs -> Localization, CommonDialogs -> Theming); the dense-structure budget stays at 22 edges / 9 components = 4.89. Callers only gained using directives.
 
 ## 4. Scattered Functionality in FlyDisk (FlyDisk): not_fixed
 
@@ -42,8 +45,9 @@ LogService moved from FlyDisk.Engine to FlyDisk.Models, where ServiceConstants (
 
 **Refactorings:** none
 
+- No change aimed at this smell. Moving LogService into Models adds Models to the call sets of UI methods that also call Locale.T
 
-**Rationale:** Left unchanged. The calling methods are UI methods that both localize text (Locale) and read or write config and state (Models). Localization is a cross-cutting concern used by every user-visible message, not a scattered feature. Removing the overlap would mean merging Localization with Models or hiding the calls, both forbidden. LogService calls now also count to Models, so some root methods fall into this same set; no new set appears from that change.
+**Rationale:** Localization (Locale.T) is a cross-cutting concern: almost every UI method that builds a message calls it, and many also load or save configuration. Removing the pattern would mean wrapping Locale.T behind a façade in every component, or renaming types to dodge the rule, which would hide the dependency without changing the design. The smell is left, and the {Localization, Models} pattern may now match more methods.
 
 ## 5. Scattered Functionality in FlyDisk (FlyDisk): renamed
 
@@ -51,8 +55,9 @@ LogService moved from FlyDisk.Engine to FlyDisk.Models, where ServiceConstants (
 
 **Refactorings:** none
 
+- No change aimed at this smell. After the engine split, the engine calls in these UI methods are spread over Engine, Engine.Devices and Engine.L2
 
-**Rationale:** Left unchanged. These are UI orchestration methods (Form1, L2Manage, …) that localize messages, use config and drive the engine. Each of the three components realizes a different concern; the methods just combine them. Splitting the engine also spreads some of these calls over Engine, Devices and L2, which is the unavoidable cost of removing the 59-type Engine God Component.
+**Rationale:** Same cause as smell 4: methods that localize a message, log, and call an engine service. That is a combination of cross-cutting concerns, not a misplaced responsibility. Splitting the god component changes which component names appear in these call sets but cannot remove the pattern without hiding dependencies. Left unchanged, and the split may create similar instances under the new component names.
 
 ## 6. Scattered Functionality in FlyDisk (FlyDisk): not_fixed
 
@@ -60,8 +65,9 @@ LogService moved from FlyDisk.Engine to FlyDisk.Models, where ServiceConstants (
 
 **Refactorings:** none
 
+- No change aimed at this smell
 
-**Rationale:** Left unchanged, for the same reason as 5. The UI methods that localize text and call engine operations combine two separate concerns; there is no duplicated concern to consolidate without hiding dependencies.
+**Rationale:** See smells 4 and 5. UI methods that show a localized message and call one engine operation are normal for this UI layer. There is no behaviour-preserving way to remove the pattern without hiding Locale.T behind a renamed helper or duplicating code. Left unchanged.
 
 ## 7. Scattered Functionality in FlyDisk (FlyDisk): renamed
 
@@ -69,19 +75,19 @@ LogService moved from FlyDisk.Engine to FlyDisk.Models, where ServiceConstants (
 
 **Refactorings:** none
 
+- No change aimed at this smell. LogService and the engine services remain separate concerns, both called from UI methods
 
-**Rationale:** Left unchanged. The methods call engine operations and config/state services (Models), which are distinct concerns. Logging calls now count to Models rather than Engine; the concern itself is not duplicated.
+**Rationale:** Methods that call an engine service and then persist configuration or log are coordinating two concerns, which is the UI controller's job. Left unchanged; the engine split may spread this pattern over Engine/Devices/L2 combinations.
 
 ## 8. Cyclic Dependency in FlyDisk.Engine (FlyDisk): fixed
 
 **Designite:** The tool detected the smell in this component because this component participates in a cyclic dependency. The participating components in the cycle are: FlyDisk.Engine' FlyDisk.Localization
 
-**Refactorings:** Move Class; Invert Dependency
+**Refactorings:** Move Class
 
-- Moved `LogService` to `FlyDisk.Models`.
-- Replaced `Locale`'s direct logging with the `Locale.DiagnosticLog` hook, wired by `Program.Main`, and removed `using FlyDisk.Engine` from Locale.cs.
+- Moved LogService from FlyDisk.Engine to FlyDisk.Models; Locale now imports FlyDisk.Models
 
-**Rationale:** Localization→Engine existed only because Locale called LogService. Localization now names no Engine type, so the Engine↔Localization cycle is removed. The engine components still use Locale, in one direction.
+**Rationale:** Engine -> Localization is natural (localized error messages), but Localization -> Engine existed only because Locale wrote two diagnostic lines through LogService. With LogService in Models, Localization depends only on Models, which depends on nothing, so the cycle is gone.
 
 ## 9. God Component in FlyDisk.Engine (FlyDisk): fixed
 
@@ -89,13 +95,13 @@ LogService moved from FlyDisk.Engine to FlyDisk.Models, where ServiceConstants (
 
 **Refactorings:** Split Component; Move Class
 
-- Created `FlyDisk.Engine.Devices` (14 types). Namespace changed in place for PhysicalDiskHandle.cs and SmartCounters.cs. Moved files: Engine/Devices/IBlockSource.cs, Engine/Devices/SystemMemory.cs, Engine/Devices/DiskText.cs.
-- Created `FlyDisk.Engine.L2` (21 types). Namespace changed in place for SsdCacheService.cs, L2LedgerFormat.cs and the verifier part of L2Verify.cs. Moved file: Engine/L2/LedgerCommit.cs.
-- Kept the core runtime in `FlyDisk.Engine` (23 types): CacheService and its nested types, CachedPhysicalDisk, TargetService and its result/exception types, IscsiInitiator, RemotePeer, RemoteProtocol, and CacheStats moved in from Models.
-- Moved `LogService` to Models and `VolumeOccupancy` to HandleScan.
-- Turned two `<see cref>` links into plain text (SsdCacheService→TargetService, PhysicalDiskHandle→SsdCacheService) so no reverse dependency is created.
+- Created FlyDisk.Engine.Devices: IBlockSource/BlockSourceInfo (moved to Engine/Devices/IBlockSource.cs), PhysicalDiskInfo/PhysicalDiskHandle, SmartCounterSnapshot/SmartCounterReader, RemoteDiskInfo/RemotePeer/RemoteProtocol/RemoteChannel and the remote exceptions, DiskText, VolumeOccupancy (18 types). PhysicalDiskHandle.cs, SmartCounters.cs, RemotePeer.cs and RemoteProtocol.cs got only the namespace change and stay in Engine/
+- Created FlyDisk.Engine.L2: SsdCacheService and its nested types, L2LedgerUnusableException, L2CacheInfo, the ledger format types, LedgerCommit (moved to Engine/L2/LedgerCommit.cs), L2Verifier and its result types (21 types). SsdCacheService.cs and L2LedgerFormat.cs got only the namespace change and stay in Engine/
+- FlyDisk.Engine keeps CacheService, CachedPhysicalDisk, SystemMemory, TargetService and its result types, and IscsiInitiator, and gains CacheStats (20 types)
+- Moved LogService to Models and moved VolumeOccupancy's Win32 volume lookup to HandleScan.VolumeLocator
+- Replaced cross-layer crefs with <c> text: PhysicalDiskHandle -> SsdCacheService and L2LedgerUnusableException -> TargetService
 
-**Rationale:** Dependencies now run one way: Engine → L2 → Devices, all three → Localization/Models. All three are under 30 types. Each is cohesive: Devices has two groups out of 14 types (LCC 0.14), the others at most two. Instability ordering holds: core about 0.63 > L2 about 0.59 > Devices about 0.1. Moving SystemMemory into Devices is what keeps the core above L2. Average degree is 19×2/8 = 4.75. Only namespaces and usings changed.
+**Rationale:** Each new component has one responsibility: block devices, the SSD cache and its ledger, or orchestration and the L1 cache. Dependencies point one way (Engine -> L2 -> Devices -> HandleScan / Localization / Models), with no cycles. By hand count: Engine I ~ 15/24 = 0.63, L2 I ~ 10/17 = 0.59, Devices I ~ 0.2, so no component depends on a less stable one; Engine is only slightly above L2, so if Designite counts a few more or fewer types this could be reported as a new unstable dependency. Each component is a single dependency-connected group, except Devices: VolumeOccupancy forms its own group, so 2 groups / 18 types = 0.11, below 0.2. Some large files kept their folder to avoid rewriting thousands of lines; only the namespace declarations changed.
 
 ## 10. Scattered Functionality in FlyDisk.Engine (FlyDisk): not_fixed
 
@@ -103,8 +109,9 @@ LogService moved from FlyDisk.Engine to FlyDisk.Models, where ServiceConstants (
 
 **Refactorings:** none
 
+- No change aimed at this smell. Moving LogService into Models means engine methods that log and localize now call both Localization and Models
 
-**Rationale:** Left unchanged. Engine methods produce localized error messages (Locale) and compute block geometry and logging (Models). These are distinct services, not one scattered concern. Removing the overlap would require hiding one of the calls.
+**Rationale:** Engine methods that build localized error messages and use BlockGeometry or LogService are the core of the engine; Locale.T and the diagnostic log are cross-cutting. Removing the pattern would mean hiding one of these dependencies. Left unchanged; the instance may now cover more methods, and similar instances may appear in Engine.Devices and Engine.L2.
 
 ## 11. Unstable Dependency in FlyDisk.Engine (FlyDisk): fixed
 
@@ -112,30 +119,30 @@ LogService moved from FlyDisk.Engine to FlyDisk.Models, where ServiceConstants (
 
 **Refactorings:** Move Class
 
-- Moved `DiskText` from `FlyDisk` to `FlyDisk.Engine.Devices`; `L2Verifier` (now in `FlyDisk.Engine.L2`) uses it from there.
+- Moved DiskText to FlyDisk.Engine.Devices, so L2Verifier (now in Engine.L2) uses it from a stable component
 
-**Rationale:** The engine no longer depends on the unstable root component (I 0.98). DiskText's new home Devices is among the most stable engine components, below the L2 component that uses it, so no new unstable dependency is created.
+**Rationale:** The engine-side dependency on FlyDisk (I 0.98) was L2Verifier -> DiskText. No engine-side component depends on FlyDisk any more. DiskText's new component, Devices, has I ~ 0.2, lower than its dependents Engine.L2 (~0.59), Engine (~0.63) and FlyDisk.
 
 ## 12. Ambiguous Interface in FlyDisk.Engine.HandleScan (FlyDisk): fixed
 
 **Designite:** The tool detected the smell in this component because the component provides only a single' general entry-point via the following class: HandleInfoRetriever
 
-**Refactorings:** Move Class
+**Refactorings:** Extract Class; Move Method
 
-- Moved `VolumeOccupancy` (with its nested `SafeFindVolumeHandle`) from `FlyDisk.Engine` to `FlyDisk.Engine.HandleScan` (FlyDisk/Engine/HandleScan/VolumeOccupancy.cs).
+- Extracted the Win32 volume lookup (FindFirstVolume/QueryDosDevice/IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS, the display-root lookup, SafeFindVolumeHandle and the VolumePrefix record) from VolumeOccupancy into the new class FlyDisk.Engine.HandleScan.VolumeLocator, with the public method GetVolumePrefixes(diskNumber, out int? enumerateError, out string trace)
+- Reduced VolumeOccupancy (now in Engine.Devices) to the composition: locate volumes, log the trace and translate the failure into the same localized message, then call HandleInfoRetriever.FindOccupants
 
-**Rationale:** VolumeOccupancy maps a disk number to its volume prefixes and runs the handle scan; it is the occupancy entry point. With it, HandleScan offers two public operations (`VolumeOccupancy.Scan` for a disk, `HandleInfoRetriever.FindOccupants` for given prefixes) instead of one, and the Engine→HandleScan dependency disappears. HandleScan (I 0.4) depends only on the more stable Localization and Models. Behaviour is unchanged.
+**Rationale:** HandleScan exposed a single public method, FindOccupants. It now has two explicit operations: map a disk to its volume device prefixes, and find the processes holding handles on those prefixes. The volume code is pure Win32 and works with the same \Device\HarddiskVolumeN names as the rest of HandleScan. HandleScan still has no outgoing dependencies: the localization and logging stay in VolumeOccupancy. Messages are the same; the Win32 error code is now read once instead of twice.
 
 ## 13. Unstable Dependency in FlyDisk.Localization (FlyDisk): fixed
 
 **Designite:** The tool detected the smell in this component because this component depends on other components that are less stable than itself. This component depends on following less stable component(s): FlyDisk.Engine
 
-**Refactorings:** Move Class; Invert Dependency
+**Refactorings:** Move Class
 
-- Moved `LogService` to `FlyDisk.Models`.
-- Added the `Locale.DiagnosticLog` hook, set by `Program.Main`, in place of the direct LogService calls.
+- Moved LogService to FlyDisk.Models
 
-**Rationale:** Localization no longer depends on any component (Ce 0, I 0), so it cannot depend on a less stable one. Log output is unchanged.
+**Rationale:** Localization (I 0.04) depended on Engine (I 0.35) only for LogService. It now depends only on Models (I 0), which is more stable.
 
 ## 14. Feature Concentration in FlyDisk.Models (FlyDisk): fixed
 
@@ -143,10 +150,10 @@ LogService moved from FlyDisk.Engine to FlyDisk.Models, where ServiceConstants (
 
 **Refactorings:** Move Class
 
-- Moved `CacheStats` (and the `ReadOutcomeWindow` record) from `FlyDisk.Models` to `FlyDisk.Engine` (FlyDisk/Engine/CacheStats.cs); it is the snapshot that the engine produces.
-- Added `LogService` to Models; it uses `ServiceConstants`.
+- Moved CacheStats (and its ReadOutcomeWindow record) from FlyDisk.Models to FlyDisk.Engine (file Engine/CacheStats.cs), where CacheService.FillSnapshot and TargetService.CreateSnapshot produce it
+- Moved LogService into Models; it uses ServiceConstants, so it joins the existing group
 
-**Rationale:** CacheStats was the isolated second group. Models now forms one group (AppState, L2DiskSnapshot, DiskConfig, L2DiskConfig, BlockGeometry, ServiceConstants, ConfigService, StateService, LogService), so LCC is 0. Models still depends on nothing (I 0).
+**Rationale:** CacheStats was the only type in Models that no other Models type used or depended on: it is the engine's statistics snapshot, not configuration or state. In Engine it is connected to CacheService. Models now has 9 types in one group (LCC 0). UI callers already import FlyDisk.Engine.
 
 ## 15. Cyclic Dependency in FlyDisk.Theming (FlyDisk): fixed
 
@@ -154,10 +161,11 @@ LogService moved from FlyDisk.Engine to FlyDisk.Models, where ServiceConstants (
 
 **Refactorings:** Move Class
 
-- Moved `LogService` to `FlyDisk.Models` and removed `using FlyDisk.Engine` from ShortcutIcon.cs.
-- Moved `DiskText` to `FlyDisk.Engine.Devices` so no engine component depends on the root.
+- Moved LogService to FlyDisk.Models; ShortcutIcon no longer imports FlyDisk.Engine
+- Moved DiskText to Engine.Devices (removes Engine -> FlyDisk)
+- Moved EmbeddedFont into Theming with its <see cref="Form1"/> changed to <c>Form1</c>, so Theming does not depend on FlyDisk
 
-**Rationale:** Theming→Engine existed only through ShortcutIcon's logging, and Engine→FlyDisk only through DiskText. Both edges are gone, so the Theming→Engine→FlyDisk→Theming cycle is removed. Theming now depends only on Models.
+**Rationale:** The cycle Theming -> Engine -> FlyDisk -> Theming was closed by ShortcutIcon -> LogService and L2Verifier -> DiskText. Both edges are gone. Theming now depends only on Models.
 
 ## 16. Unstable Dependency in FlyDisk.Theming (FlyDisk): fixed
 
@@ -165,20 +173,22 @@ LogService moved from FlyDisk.Engine to FlyDisk.Models, where ServiceConstants (
 
 **Refactorings:** Move Class
 
-- Moved `LogService` from `FlyDisk.Engine` to `FlyDisk.Models`.
+- Moved LogService to FlyDisk.Models
 
-**Rationale:** ShortcutIcon now depends only on Models (I 0) for LogService and ServiceConstants. Theming (I about 0.125) no longer depends on a less stable component.
+**Rationale:** Theming (I 0.12) depended on Engine (I 0.35) only through ShortcutIcon's logging. It now depends only on Models (I 0).
 
 ## New smells
 
-- Scattered Functionality in FlyDisk (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Localization' FlyDisk.Engine.Devices' FlyDisk.Engine.L2' FlyDisk.Models
-- Scattered Functionality in FlyDisk (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Localization' FlyDisk.Engine.Devices' FlyDisk.Engine
-- Scattered Functionality in FlyDisk (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Engine.Devices' FlyDisk.Localization
-- Scattered Functionality in FlyDisk (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Models' FlyDisk.Engine.L2' FlyDisk.Localization
-- Scattered Functionality in FlyDisk (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Engine.Devices' FlyDisk.Models' FlyDisk.Engine.L2
-- Scattered Functionality in FlyDisk (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Engine.L2' FlyDisk.Localization
 - Scattered Functionality in FlyDisk.Engine (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Engine.Devices' FlyDisk.Models
 - Scattered Functionality in FlyDisk.Engine (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Localization' FlyDisk.Engine.Devices' FlyDisk.Models
-- Scattered Functionality in FlyDisk.Engine (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Localization' FlyDisk.Engine.Devices
 - Scattered Functionality in FlyDisk.Engine.Devices (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Localization' FlyDisk.Models
 - Scattered Functionality in FlyDisk.Engine.L2 (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Models' FlyDisk.Localization
+- Scattered Functionality in FlyDisk (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.CommonDialogs' FlyDisk.Localization' FlyDisk.Engine.Devices' FlyDisk.Engine.L2' FlyDisk.Models
+- Scattered Functionality in FlyDisk (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.CommonDialogs' FlyDisk.Localization' FlyDisk.Engine.Devices' FlyDisk.Engine
+- Scattered Functionality in FlyDisk (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Engine.Devices' FlyDisk.CommonDialogs' FlyDisk.Localization
+- Scattered Functionality in FlyDisk (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.CommonDialogs' FlyDisk.Localization
+- Scattered Functionality in FlyDisk (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Engine.Devices' FlyDisk.Localization
+- Scattered Functionality in FlyDisk (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Engine.Devices' FlyDisk.CommonDialogs' FlyDisk.Localization' FlyDisk.Models
+- Scattered Functionality in FlyDisk (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Models' FlyDisk.Engine.L2' FlyDisk.Localization' FlyDisk.CommonDialogs
+- Scattered Functionality in FlyDisk (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Engine.L2' FlyDisk.CommonDialogs' FlyDisk.Localization
+- Scattered Functionality in FlyDisk (FlyDisk): The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: FlyDisk.Localization' FlyDisk.Engine.L2

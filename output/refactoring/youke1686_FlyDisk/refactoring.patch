@@ -1,16 +1,60 @@
-diff --git a/FlyDisk/Dialogs.cs b/FlyDisk/Dialogs.cs
-index 636d7c3..b377117 100644
+diff --git a/FlyDisk/Dialogs.cs b/FlyDisk/CommonDialogs/Dialogs.cs
+similarity index 98%
+rename from FlyDisk/Dialogs.cs
+rename to FlyDisk/CommonDialogs/Dialogs.cs
+index 636d7c3..91b6892 100644
 --- a/FlyDisk/Dialogs.cs
-+++ b/FlyDisk/Dialogs.cs
++++ b/FlyDisk/CommonDialogs/Dialogs.cs
+@@ -21,7 +21,7 @@ using System.Windows.Forms;
+ using FlyDisk.Localization;
+ using FlyDisk.Theming;
+ 
+-namespace FlyDisk
++namespace FlyDisk.CommonDialogs
+ {
+     /// <summary>
+     /// 全程序统一的弹窗外壳（见 docs/停机改造与占用查询_施工计划.md §8）。
 @@ -199,7 +199,7 @@ namespace FlyDisk
  
          /// <summary>
          /// 明细行：<c>磁盘 0（脱机，型号，111.8 GiB）：原因</c>。
 -        /// 盘名由 <see cref="DiskText"/> 统一生成，本方法只负责拼分隔符与原因。
-+        /// 盘名由 <see cref="Engine.Devices.DiskText"/> 统一生成，本方法只负责拼分隔符与原因。
++        /// 盘名由调用方用 <c>DiskText</c> 统一生成，本方法只负责拼分隔符与原因。
          /// </summary>
          public static string DiskLine(string disk, string reason) =>
              Locale.T("dialog.diskLine", disk, reason);
+diff --git a/FlyDisk/RiskBypassForm.cs b/FlyDisk/CommonDialogs/RiskBypassForm.cs
+similarity index 98%
+rename from FlyDisk/RiskBypassForm.cs
+rename to FlyDisk/CommonDialogs/RiskBypassForm.cs
+index f342060..73359f3 100644
+--- a/FlyDisk/RiskBypassForm.cs
++++ b/FlyDisk/CommonDialogs/RiskBypassForm.cs
+@@ -20,7 +20,7 @@ using System.Windows.Forms;
+ using FlyDisk.Localization;
+ using FlyDisk.Theming;
+ 
+-namespace FlyDisk
++namespace FlyDisk.CommonDialogs
+ {
+     /// <summary>
+     /// **风险绕过开关的确认框**：只有手动把 `config.json` 的 <c>AllowRiskBypass</c> 改成 true
+diff --git a/FlyDisk/WarningForm.cs b/FlyDisk/CommonDialogs/WarningForm.cs
+similarity index 98%
+rename from FlyDisk/WarningForm.cs
+rename to FlyDisk/CommonDialogs/WarningForm.cs
+index 2054272..bd6c8f2 100644
+--- a/FlyDisk/WarningForm.cs
++++ b/FlyDisk/CommonDialogs/WarningForm.cs
+@@ -20,7 +20,7 @@ using System.Windows.Forms;
+ using FlyDisk.Localization;
+ using FlyDisk.Theming;
+ 
+-namespace FlyDisk
++namespace FlyDisk.CommonDialogs
+ {
+     /// <summary>
+     /// **首次打开时的使用前确认**（`Program.Main` 在语言确定后、旧 L2 检查前弹出）。
 diff --git a/FlyDisk/Engine/CacheService.cs b/FlyDisk/Engine/CacheService.cs
 index 8d7df8e..b4da453 100644
 --- a/FlyDisk/Engine/CacheService.cs
@@ -53,13 +97,13 @@ index 4b12f31..78e786f 100644
  using FlyDisk.Models;
  
 diff --git a/FlyDisk/DiskText.cs b/FlyDisk/Engine/Devices/DiskText.cs
-similarity index 99%
+similarity index 96%
 rename from FlyDisk/DiskText.cs
 rename to FlyDisk/Engine/Devices/DiskText.cs
-index 288b002..b429ab7 100644
+index 288b002..a2b9390 100644
 --- a/FlyDisk/DiskText.cs
 +++ b/FlyDisk/Engine/Devices/DiskText.cs
-@@ -17,10 +17,9 @@
+@@ -17,15 +17,17 @@
  
  using System;
  using System.Collections.Generic;
@@ -71,6 +115,14 @@ index 288b002..b429ab7 100644
  {
      /// <summary>
      /// 全程序统一的硬盘描述。**只在这一处拼盘名**，任何界面都不许再自己写
+     /// `磁盘 {0}（{1}）` 之类的字符串——否则早晚长出第七种句式。
+     ///
++    /// 与 <see cref="PhysicalDiskInfo"/> 放在同一层：界面与引擎（例如 L2 校验的报错）共用同一份盘名，
++    /// 引擎因此不必反过来依赖界面层。
++    ///
+     /// 两种排版，零件完全相同（盘号 → 盘符/脱机 → 型号 → 容量）：
+     /// * <see cref="Wide"/>：选择框的列表行，用全角空格分区，便于扫视；
+     /// * <see cref="Full"/>：弹窗、日志、标题等正文场合，单层括号 + 逗号分隔。
 diff --git a/FlyDisk/Engine/IBlockSource.cs b/FlyDisk/Engine/Devices/IBlockSource.cs
 similarity index 99%
 rename from FlyDisk/Engine/IBlockSource.cs
@@ -87,43 +139,179 @@ index 2dea7f3..74407fc 100644
  {
      /// <summary>
      /// 块读取源：**缓存层与 LUN 后端只认这个接口**，不认底层是本地物理盘还是远端盘。
-diff --git a/FlyDisk/Engine/SystemMemory.cs b/FlyDisk/Engine/Devices/SystemMemory.cs
-similarity index 99%
-rename from FlyDisk/Engine/SystemMemory.cs
-rename to FlyDisk/Engine/Devices/SystemMemory.cs
-index 64326b8..4963fb4 100644
---- a/FlyDisk/Engine/SystemMemory.cs
-+++ b/FlyDisk/Engine/Devices/SystemMemory.cs
-@@ -17,7 +17,7 @@
- 
- using System.Runtime.InteropServices;
- 
--namespace FlyDisk.Engine
+diff --git a/FlyDisk/Engine/Devices/VolumeOccupancy.cs b/FlyDisk/Engine/Devices/VolumeOccupancy.cs
+new file mode 100644
+index 0000000..2af6189
+--- /dev/null
++++ b/FlyDisk/Engine/Devices/VolumeOccupancy.cs
+@@ -0,0 +1,65 @@
++// Copyright (C) 2026 youke1686 (https://github.com/youke1686)
++//
++// This file is part of FlyDisk.
++//
++// FlyDisk is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
++// the Free Software Foundation, either version 3 of the License, or
++// (at your option) any later version.
++//
++// FlyDisk is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU General Public License for more details.
++//
++// You should have received a copy of the GNU General Public License
++// along with FlyDisk.  If not, see <https://www.gnu.org/licenses/>.
++
++using System;
++using System.Collections.Generic;
++using System.Threading;
++using FlyDisk.Engine.HandleScan;
++using FlyDisk.Localization;
++using FlyDisk.Models;
++
 +namespace FlyDisk.Engine.Devices
- {
-     /// <summary>一次系统内存读数（<c>GlobalMemoryStatusEx</c> 的裁剪版）</summary>
-     internal readonly struct MemoryStatus
-diff --git a/FlyDisk/Engine/VolumeOccupancy.cs b/FlyDisk/Engine/HandleScan/VolumeOccupancy.cs
-similarity index 99%
++{
++    /// <summary>
++    /// 「占用查询」的引擎入口：**盘号 → 该盘各卷的设备路径前缀 → 全系统句柄扫描**。
++    ///
++    /// 两步都在句柄扫描层完成（<see cref="VolumeLocator"/> 定位卷、<see cref="HandleInfoRetriever"/> 扫句柄），
++    /// 这里负责把定位失败翻译成给用户看的文案，并把中间事实落进诊断日志。
++    /// </summary>
++    internal static class VolumeOccupancy
++    {
++        /// <summary>一次扫描的完整入口。取消粒度：每 256 个句柄 / 每个进程。</summary>
++        public static OccupancyScanResult Scan(int diskNumber, Action<int, int>? onProgress, CancellationToken ct)
++        {
++            List<VolumePrefix> volumes = VolumeLocator.GetVolumePrefixes(diskNumber, out int? enumerateError, out string trace);
++            if (volumes.Count == 0)
++            {
++                // 定位失败时把中间事实一并落盘并显示：枚举到几个卷、每个卷打开/IOCTL/反查的结果。
++                // 这句诊断只在定位失败时出现，正常路径看不到。
++                LogService.DebugFile($"占用查询：定位磁盘 {diskNumber} 的卷失败。{Environment.NewLine}{trace}");
++
++                string locateError = enumerateError is int error
++                    ? Locale.T("occupy.err.enumerateVolumes", error)
++                    : Locale.T("occupy.err.noVolume");
++                return new OccupancyScanResult
++                {
++                    Error = locateError + Environment.NewLine + Environment.NewLine + trace,
++                };
++            }
++
++            var prefixes = new List<string>(volumes.Count);
++            var displayRoots = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
++            foreach (VolumePrefix volume in volumes)
++            {
++                prefixes.Add(volume.DevicePrefix);
++                displayRoots[volume.DevicePrefix] = volume.DisplayRoot;
++            }
++
++            return HandleInfoRetriever.FindOccupants(prefixes, displayRoots, onProgress, ct);
++        }
++    }
++}
+diff --git a/FlyDisk/Engine/VolumeOccupancy.cs b/FlyDisk/Engine/HandleScan/VolumeLocator.cs
+similarity index 81%
 rename from FlyDisk/Engine/VolumeOccupancy.cs
-rename to FlyDisk/Engine/HandleScan/VolumeOccupancy.cs
-index 34e1bb2..d3682ce 100644
+rename to FlyDisk/Engine/HandleScan/VolumeLocator.cs
+index 34e1bb2..f2fb68d 100644
 --- a/FlyDisk/Engine/VolumeOccupancy.cs
-+++ b/FlyDisk/Engine/HandleScan/VolumeOccupancy.cs
-@@ -20,11 +20,11 @@ using System.Collections.Generic;
++++ b/FlyDisk/Engine/HandleScan/VolumeLocator.cs
+@@ -19,62 +19,35 @@ using System;
+ using System.Collections.Generic;
  using System.Runtime.InteropServices;
  using System.Text;
- using System.Threading;
+-using System.Threading;
 -using FlyDisk.Engine.HandleScan;
- using FlyDisk.Localization;
-+using FlyDisk.Models;
+-using FlyDisk.Localization;
  using Microsoft.Win32.SafeHandles;
  
 -namespace FlyDisk.Engine
 +namespace FlyDisk.Engine.HandleScan
  {
++    /// <summary>一个卷：句柄里出现的前缀 + 给人看的根路径</summary>
++    internal readonly record struct VolumePrefix(string DevicePrefix, string DisplayRoot);
++
      /// <summary>
-     /// 「占用查询」的引擎入口：**盘号 → 该盘各卷的设备路径前缀 → 全系统句柄扫描**。
+-    /// 「占用查询」的引擎入口：**盘号 → 该盘各卷的设备路径前缀 → 全系统句柄扫描**。
++    /// 「占用查询」的第一步：**盘号 → 该盘各卷的设备路径前缀**（`\Device\HarddiskVolumeN\`），
++    /// 也就是 <see cref="HandleInfoRetriever.FindOccupants"/> 的输入。
+     ///
+     /// 为什么不用盘符 / 挂载点：卷可能没有盘符，甚至没有挂载点；而句柄名里始终是
+     /// `\Device\HarddiskVolumeN\…`，按它匹配既完整又与盘符无关。
++    ///
++    /// 这里只做 Win32 层的定位与逐卷取证，**不出面向用户的文案**：失败原因以错误码 + 诊断痕迹交给调用方。
+     /// </summary>
+-    internal static class VolumeOccupancy
++    internal static class VolumeLocator
+     {
+         private const uint IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS = 0x00560000;
+ 
+-        /// <summary>一次扫描的完整入口。取消粒度：每 256 个句柄 / 每个进程。</summary>
+-        public static OccupancyScanResult Scan(int diskNumber, Action<int, int>? onProgress, CancellationToken ct)
+-        {
+-            List<VolumePrefix> volumes = GetVolumePrefixes(diskNumber, out string? locateError, out string trace);
+-            if (volumes.Count == 0)
+-            {
+-                // 定位失败时把中间事实一并落盘并显示：枚举到几个卷、每个卷打开/IOCTL/反查的结果。
+-                // 这句诊断只在定位失败时出现，正常路径看不到。
+-                LogService.DebugFile($"占用查询：定位磁盘 {diskNumber} 的卷失败。{Environment.NewLine}{trace}");
+-
+-                return new OccupancyScanResult
+-                {
+-                    Error = (locateError ?? Locale.T("occupy.err.noVolume"))
+-                            + Environment.NewLine + Environment.NewLine + trace,
+-                };
+-            }
+-
+-            var prefixes = new List<string>(volumes.Count);
+-            var displayRoots = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+-            foreach (VolumePrefix volume in volumes)
+-            {
+-                prefixes.Add(volume.DevicePrefix);
+-                displayRoots[volume.DevicePrefix] = volume.DisplayRoot;
+-            }
+-
+-            return HandleInfoRetriever.FindOccupants(prefixes, displayRoots, onProgress, ct);
+-        }
+-
+-        /// <summary>一个卷：句柄里出现的前缀 + 给人看的根路径</summary>
+-        private readonly record struct VolumePrefix(string DevicePrefix, string DisplayRoot);
+-
+         /// <summary>
+         /// 找出属于 <paramref name="diskNumber"/> 的所有卷，返回 `\Device\HarddiskVolumeN\` 形式的前缀
+         /// 以及它对应的可读根路径（`E:\`，没有挂载点时用卷 GUID 路径）。
+         /// 定位不到时返回空表，并通过 <paramref name="trace"/> 给出逐卷的中间事实（便于排障）。
+         /// </summary>
+-        private static List<VolumePrefix> GetVolumePrefixes(int diskNumber, out string? error, out string trace)
++        /// <param name="enumerateError">连卷都枚举不了（`FindFirstVolume` 失败）时的 Win32 错误码；其余情况为 null</param>
++        public static List<VolumePrefix> GetVolumePrefixes(int diskNumber, out int? enumerateError, out string trace)
+         {
+-            error = null;
++            enumerateError = null;
+             var prefixes = new List<VolumePrefix>();
+             var notes = new List<string>();
+             var volumeName = new StringBuilder(260);
+@@ -82,8 +55,9 @@ namespace FlyDisk.Engine
+             using SafeFindVolumeHandle find = FindFirstVolumeW(volumeName, volumeName.Capacity);
+             if (find.IsInvalid)
+             {
+-                error = Locale.T("occupy.err.enumerateVolumes", Marshal.GetLastWin32Error());
+-                trace = "FindFirstVolume 失败，错误码 " + Marshal.GetLastWin32Error();
++                int error = Marshal.GetLastWin32Error();
++                enumerateError = error;
++                trace = "FindFirstVolume 失败，错误码 " + error;
+                 return prefixes;
+             }
+ 
+@@ -122,7 +96,6 @@ namespace FlyDisk.Engine
+             }
+             while (FindNextVolumeW(find, volumeName, volumeName.Capacity));
+ 
+-            if (prefixes.Count == 0) error = Locale.T("occupy.err.noVolume");
+             if (notes.Count > 60)
+             {
+                 notes.RemoveRange(60, notes.Count - 60);
 diff --git a/FlyDisk/Engine/IscsiInitiator.cs b/FlyDisk/Engine/IscsiInitiator.cs
 index f761b29..ff11a5d 100644
 --- a/FlyDisk/Engine/IscsiInitiator.cs
@@ -192,19 +380,34 @@ index a8746f2..bda885d 100644
          /// 以后改 <see cref="PhysicalDiskInfo.Model"/> 的构造或序列号取值时，两处都要检查。
          /// </summary>
 diff --git a/FlyDisk/Engine/RemotePeer.cs b/FlyDisk/Engine/RemotePeer.cs
-index d81051b..df47496 100644
+index d81051b..4b8d10d 100644
 --- a/FlyDisk/Engine/RemotePeer.cs
 +++ b/FlyDisk/Engine/RemotePeer.cs
-@@ -23,7 +23,9 @@ using System.Net;
- using System.Net.Sockets;
+@@ -24,9 +24,10 @@ using System.Net.Sockets;
  using System.Text;
  using System.Threading;
-+using FlyDisk.Engine.Devices;
  using FlyDisk.Localization;
 +using FlyDisk.Models;
  using Timer = System.Threading.Timer;
  
- namespace FlyDisk.Engine
+-namespace FlyDisk.Engine
++namespace FlyDisk.Engine.Devices
+ {
+     /// <summary>对端列出的一块磁盘</summary>
+     public sealed class RemoteDiskInfo
+diff --git a/FlyDisk/Engine/RemoteProtocol.cs b/FlyDisk/Engine/RemoteProtocol.cs
+index afdc019..c9042f6 100644
+--- a/FlyDisk/Engine/RemoteProtocol.cs
++++ b/FlyDisk/Engine/RemoteProtocol.cs
+@@ -20,7 +20,7 @@ using System.Buffers.Binary;
+ using System.IO;
+ using System.Net.Sockets;
+ 
+-namespace FlyDisk.Engine
++namespace FlyDisk.Engine.Devices
+ {
+     /// <summary>
+     /// 远程协议的常量与帧格式。**完整设计与逐条理由见 后续待办.md 第一节的「协议设计」。**
 diff --git a/FlyDisk/Engine/SmartCounters.cs b/FlyDisk/Engine/SmartCounters.cs
 index a03986c..308b66b 100644
 --- a/FlyDisk/Engine/SmartCounters.cs
@@ -222,7 +425,7 @@ index a03986c..308b66b 100644
      /// <summary>
      /// 一次 SMART 读取的结果。**只认 0xF1（累计写入 LBA）**：读不到就是 <see cref="Valid"/>=false，
 diff --git a/FlyDisk/Engine/SsdCacheService.cs b/FlyDisk/Engine/SsdCacheService.cs
-index c15ba56..253701d 100644
+index c15ba56..4391690 100644
 --- a/FlyDisk/Engine/SsdCacheService.cs
 +++ b/FlyDisk/Engine/SsdCacheService.cs
 @@ -22,11 +22,12 @@ using System.Runtime.InteropServices;
@@ -244,7 +447,7 @@ index c15ba56..253701d 100644
      /// <summary>
      /// "**L2 账本存在但不可用**"——在 <see cref="SsdCacheService"/> 构造时抛出（构造函数没法返回结果），
 -    /// 由 <see cref="TargetService"/> 转成"启动失败"报给 UI。
-+    /// 由引擎（<c>TargetService</c>）转成"启动失败"报给 UI。
++    /// 由引擎的 <c>TargetService</c> 转成"启动失败"报给 UI。
      ///
      /// 四种情形：**不完整**（只有容器或只有索引）、**不属于这块盘**、**盘原本联机**（上次运行之后可能被写过）、
      /// **身份戳不符**（上次没正常关服）。
@@ -262,30 +465,79 @@ index 1220106..f0e315d 100644
  using FlyDisk.Models;
  using SCSI;
 diff --git a/FlyDisk/Form1.cs b/FlyDisk/Form1.cs
-index ce249a7..8a86f2b 100644
+index ce249a7..4a0557e 100644
 --- a/FlyDisk/Form1.cs
 +++ b/FlyDisk/Form1.cs
-@@ -26,6 +26,8 @@ using System.Threading;
+@@ -25,7 +25,10 @@ using System.Runtime.InteropServices;
+ using System.Threading;
  using System.Threading.Tasks;
  using System.Windows.Forms;
++using FlyDisk.CommonDialogs;
  using FlyDisk.Engine;
 +using FlyDisk.Engine.Devices;
 +using FlyDisk.Engine.L2;
  using FlyDisk.Localization;
  using FlyDisk.Models;
  using FlyDisk.Theming;
-diff --git a/FlyDisk/HelpDocument.cs b/FlyDisk/HelpDocument.cs
-index a52c8c0..539201d 100644
---- a/FlyDisk/HelpDocument.cs
-+++ b/FlyDisk/HelpDocument.cs
-@@ -20,7 +20,6 @@ using System.Diagnostics;
- using System.IO;
- using System.Reflection;
- using Microsoft.Win32;
--using FlyDisk.Engine;
- using FlyDisk.Models;
- 
- namespace FlyDisk
+@@ -2833,58 +2836,4 @@ namespace FlyDisk
+             base.OnFormClosed(e);
+         }
+     }
+-
+-    /// <summary>
+-    /// 嵌进 exe 的像素字体（Fusion Pixel 12px Proportional）。
+-    ///
+-    /// **为什么嵌**：Designer 里原先按**名字**构造字体（`new Font("Fusion Pixel 12px Proportional ", …)`），
+-    /// 那要求机器上装过它——换台机器就静默退回默认字体，标题的观感随环境而变。改成
+-    /// `EmbeddedResource` + <see cref="PrivateFontCollection"/> 在运行期装载，就没有这个依赖。
+-    ///
+-    /// **只给标题与副标题用**（见 <see cref="Form1"/> 的 ApplyTitleFont）：它是 12px 点阵字体，
+-    /// 正文用反而更难读。
+-    /// </summary>
+-    internal static class EmbeddedFont
+-    {
+-        /// <summary>资源名由 csproj 的 &lt;LogicalName&gt; 钉死，与文件所在目录无关</summary>
+-        private const string ResourceName = "FlyDisk.fusion-pixel-12px-proportional-zh_hans.ttf";
+-
+-        private static readonly PrivateFontCollection Collection = new();
+-        private static FontFamily? _family;
+-
+-        /// <summary>
+-        /// 嵌入字体的字族；装载失败时退回系统默认族。
+-        /// **绝不因为少了个字体就让窗口起不来**——标题难看是小节，起不来不是。
+-        /// </summary>
+-        public static FontFamily Family
+-        {
+-            get
+-            {
+-                if (_family != null) return _family;
+-
+-                try
+-                {
+-                    using Stream? stream = typeof(EmbeddedFont).Assembly.GetManifestResourceStream(ResourceName);
+-                    if (stream == null) throw new InvalidOperationException($"嵌入资源缺失：{ResourceName}");
+-
+-                    byte[] bytes = new byte[stream.Length];
+-                    stream.ReadExactly(bytes);
+-
+-                    // GDI+ **不复制**这段内存，字体集合活着它就一直在 ⇒ 分配后不释放（一份，进程生存期）
+-                    IntPtr buffer = Marshal.AllocCoTaskMem(bytes.Length);
+-                    Marshal.Copy(bytes, 0, buffer, bytes.Length);
+-                    Collection.AddMemoryFont(buffer, bytes.Length);
+-
+-                    _family = Collection.Families.Length > 0 ? Collection.Families[0] : FontFamily.GenericSansSerif;
+-                }
+-                catch (Exception ex)
+-                {
+-                    LogService.DebugFile($"嵌入字体装载失败，标题/副标题改用系统默认字体：{ex.Message}");
+-                    _family = FontFamily.GenericSansSerif;
+-                }
+-
+-                return _family;
+-            }
+-        }
+-    }
+ }
 diff --git a/FlyDisk/Inspector.cs b/FlyDisk/Inspector.cs
 index 482e5d5..0486640 100644
 --- a/FlyDisk/Inspector.cs
@@ -299,37 +551,20 @@ index 482e5d5..0486640 100644
  using FlyDisk.Models;
  using FlyDisk.Theming;
 diff --git a/FlyDisk/L2Manage.cs b/FlyDisk/L2Manage.cs
-index 5116f34..bd3c744 100644
+index 5116f34..a0b528c 100644
 --- a/FlyDisk/L2Manage.cs
 +++ b/FlyDisk/L2Manage.cs
-@@ -23,7 +23,8 @@ using System.Globalization;
+@@ -23,7 +23,10 @@ using System.Globalization;
  using System.IO;
  using System.Linq;
  using System.Windows.Forms;
--using FlyDisk.Engine;
++using FlyDisk.CommonDialogs;
+ using FlyDisk.Engine;
 +using FlyDisk.Engine.Devices;
 +using FlyDisk.Engine.L2;
  using FlyDisk.Localization;
  using FlyDisk.Models;
  using FlyDisk.Theming;
-@@ -1167,7 +1168,7 @@ namespace FlyDisk
-             }
- 
-             string text = Locale.T("l2m.memTotal", FormatBytes(total));
--            if (Engine.SystemMemory.TryRead(out MemoryStatus mem) && mem.TotalPhysicalBytes > 0)
-+            if (SystemMemory.TryRead(out MemoryStatus mem) && mem.TotalPhysicalBytes > 0)
-             {
-                 text += "  " + Locale.T("l2m.memTotalPct",
-                     (total * 100.0 / mem.TotalPhysicalBytes).ToString("0.0", CultureInfo.CurrentCulture) + "%");
-@@ -1182,7 +1183,7 @@ namespace FlyDisk
-             if (row.Initialized || row.BytesPerSector <= 0) return;
- 
-             long totalMemory = 0;
--            if (Engine.SystemMemory.TryRead(out MemoryStatus mem)) totalMemory = (long)mem.TotalPhysicalBytes;
-+            if (SystemMemory.TryRead(out MemoryStatus mem)) totalMemory = (long)mem.TotalPhysicalBytes;
-             int suggested = BlockGeometry.SuggestSectors(row.MaxBytes, row.BytesPerSector, totalMemory);
-             if (suggested <= 0) return;
- 
 diff --git a/FlyDisk/L2Verify.cs b/FlyDisk/L2Verify.cs
 index de21841..c5e1dc4 100644
 --- a/FlyDisk/L2Verify.cs
@@ -521,54 +756,23 @@ index de21841..c5e1dc4 100644
              }
  
 diff --git a/FlyDisk/Localization/Locale.cs b/FlyDisk/Localization/Locale.cs
-index e6af4eb..e5149af 100644
+index e6af4eb..4aa8632 100644
 --- a/FlyDisk/Localization/Locale.cs
 +++ b/FlyDisk/Localization/Locale.cs
-@@ -21,7 +21,6 @@ using System.Globalization;
+@@ -21,7 +21,7 @@ using System.Globalization;
  using System.IO;
  using System.Text;
  using System.Text.Json;
 -using FlyDisk.Engine;
++using FlyDisk.Models;
  
  namespace FlyDisk.Localization
  {
-@@ -51,6 +50,13 @@ namespace FlyDisk.Localization
- 
-         private static string _current = DefaultLanguage;
- 
-+        /// <summary>
-+        /// 诊断输出：语言资源缺失 / 装载失败时写一行。由程序入口在启动最早处接到诊断日志
-+        /// （<c>LogService.DebugFile</c>）上——本层是全程序最底层的组件，不直接依赖日志实现。
-+        /// 未接时静默（与日志写失败时的口径一致：取词照常按"缺键"规则退化）。
-+        /// </summary>
-+        public static Action<string>? DiagnosticLog { get; set; }
-+
-         /// <summary>当前生效的语言（永远是 <see cref="SupportedLanguages"/> 中的一项）</summary>
-         public static string Current => _current;
- 
-@@ -133,7 +139,7 @@ namespace FlyDisk.Localization
-                 using Stream? stream = typeof(Locale).Assembly.GetManifestResourceStream(resource);
-                 if (stream == null)
-                 {
--                    LogService.DebugFile($"语言资源缺失：{resource}");
-+                    DiagnosticLog?.Invoke($"语言资源缺失：{resource}");
-                     return new Dictionary<string, string>(StringComparer.Ordinal);
-                 }
- 
-@@ -145,7 +151,7 @@ namespace FlyDisk.Localization
-             catch (Exception ex)
-             {
-                 // 读不出来不能让程序起不来：退化成空字典 ⇒ 界面按"缺键"规则显示键名，问题一眼可见
--                LogService.DebugFile($"语言资源装载失败（{resource}）：{ex.Message}");
-+                DiagnosticLog?.Invoke($"语言资源装载失败（{resource}）：{ex.Message}");
-                 return new Dictionary<string, string>(StringComparer.Ordinal);
-             }
-         }
 diff --git a/FlyDisk/Engine/LogService.cs b/FlyDisk/Models/LogService.cs
-similarity index 99%
+similarity index 94%
 rename from FlyDisk/Engine/LogService.cs
 rename to FlyDisk/Models/LogService.cs
-index 8e528c5..6160350 100644
+index 8e528c5..b73aa87 100644
 --- a/FlyDisk/Engine/LogService.cs
 +++ b/FlyDisk/Models/LogService.cs
 @@ -17,9 +17,8 @@
@@ -582,67 +786,168 @@ index 8e528c5..6160350 100644
  {
      /// <summary>
      /// 诊断日志：**只落盘**（`%ProgramData%\FlyDisk\debug-security.log`）。
+@@ -28,6 +27,9 @@ namespace FlyDisk.Engine
+     /// 分层原则：**用户可见的过程信息一律由界面层自己说**（`Form1.Log` → 主界面日志框、状态栏、弹窗），
+     /// 引擎只把诊断细节说给"落盘的账本"听。混在一条通道上的结果是逐笔细节把真正的结论淹掉——
+     /// 而用户要的恰恰只是"已配对 DESKTOP-ABC"这样一句话。
++    ///
++    /// 与 <see cref="ConfigService"/> / <see cref="StateService"/> 一样只依赖数据目录（<see cref="ServiceConstants.DataDirectory"/>），
++    /// 因此放在最底层：引擎、多语言、主题与界面都可以直接写诊断日志，而不必依赖引擎。
+     /// </summary>
+     public static class LogService
+     {
 diff --git a/FlyDisk/Occupancy.cs b/FlyDisk/Occupancy.cs
-index 6ac655e..61484eb 100644
+index 6ac655e..46451ed 100644
 --- a/FlyDisk/Occupancy.cs
 +++ b/FlyDisk/Occupancy.cs
-@@ -22,7 +22,7 @@ using System.Text;
+@@ -22,7 +22,8 @@ using System.Text;
  using System.Threading;
  using System.Threading.Tasks;
  using System.Windows.Forms;
 -using FlyDisk.Engine;
++using FlyDisk.CommonDialogs;
 +using FlyDisk.Engine.Devices;
  using FlyDisk.Engine.HandleScan;
  using FlyDisk.Localization;
  using FlyDisk.Theming;
 diff --git a/FlyDisk/PickerForm.cs b/FlyDisk/PickerForm.cs
-index 8dc2613..fd8edf0 100644
+index 8dc2613..a0e03c7 100644
 --- a/FlyDisk/PickerForm.cs
 +++ b/FlyDisk/PickerForm.cs
-@@ -21,6 +21,7 @@ using System.Drawing;
+@@ -20,7 +20,7 @@ using System.Collections.Generic;
+ using System.Drawing;
  using System.Runtime.InteropServices;
  using System.Windows.Forms;
- using FlyDisk.Engine;
+-using FlyDisk.Engine;
 +using FlyDisk.Engine.Devices;
  using FlyDisk.Localization;
  using FlyDisk.Theming;
  
 diff --git a/FlyDisk/Program.cs b/FlyDisk/Program.cs
-index 4ac1904..3e15819 100644
+index 4ac1904..6baf7d7 100644
 --- a/FlyDisk/Program.cs
 +++ b/FlyDisk/Program.cs
-@@ -77,6 +77,9 @@ namespace FlyDisk
-                 return;
-             }
- 
-+            // 取词层的诊断输出接到诊断日志上（Locale 本身不依赖日志实现）；必须早于任何取词。
-+            Locale.DiagnosticLog = LogService.DebugFile;
-+
-             ApplicationConfiguration.Initialize();
- 
-             // 兜底：本程序占着用户的整块盘（脱机 + 独占），一旦有未捕获异常带着进程死掉，
+@@ -19,6 +19,7 @@ using System;
+ using System.IO;
+ using System.Runtime.InteropServices;
+ using System.Windows.Forms;
++using FlyDisk.CommonDialogs;
+ using FlyDisk.Engine;
+ using FlyDisk.Localization;
+ using FlyDisk.Models;
+diff --git a/FlyDisk/RemoteForm.cs b/FlyDisk/RemoteForm.cs
+index 8aca11f..baa7f91 100644
+--- a/FlyDisk/RemoteForm.cs
++++ b/FlyDisk/RemoteForm.cs
+@@ -19,6 +19,7 @@ using System;
+ using System.Collections.Generic;
+ using System.Drawing;
+ using System.Windows.Forms;
++using FlyDisk.CommonDialogs;
+ using FlyDisk.Localization;
+ using FlyDisk.Models;
+ using FlyDisk.Theming;
 diff --git a/FlyDisk/Settings.cs b/FlyDisk/Settings.cs
-index ff663e6..76dbe6a 100644
+index ff663e6..f11f523 100644
 --- a/FlyDisk/Settings.cs
 +++ b/FlyDisk/Settings.cs
-@@ -20,6 +20,8 @@ using System.Collections.Generic;
+@@ -19,7 +19,9 @@ using System;
+ using System.Collections.Generic;
  using System.Linq;
  using System.Windows.Forms;
++using FlyDisk.CommonDialogs;
  using FlyDisk.Engine;
-+using FlyDisk.Engine.Devices;
 +using FlyDisk.Engine.L2;
  using FlyDisk.Localization;
  using FlyDisk.Models;
  using FlyDisk.Theming;
-@@ -187,7 +189,7 @@ namespace FlyDisk
-         /// <summary>
-         /// 刷新窗口底部的「预计额外内存」提示。
-         ///
--        /// 口径（与引擎同源，见 Engine/SystemMemory.cs）：
-+        /// 口径（与引擎同源，见 Engine/Devices/SystemMemory.cs）：
-         /// - **L2 索引**：按**每份 L2 自己的块大小**折算（块大小见「L2 管理」），约 58 字节/块；
-         /// - **L1 索引**：按"当前内存到开始淘汰水位的差距"估，块大小按最小值 4 KiB 算（偏保守）；
-         ///   读不到系统内存时该项显示"—"。
+diff --git a/FlyDisk/Theming/EmbeddedFont.cs b/FlyDisk/Theming/EmbeddedFont.cs
+new file mode 100644
+index 0000000..9dcb243
+--- /dev/null
++++ b/FlyDisk/Theming/EmbeddedFont.cs
+@@ -0,0 +1,81 @@
++// Copyright (C) 2026 youke1686 (https://github.com/youke1686)
++//
++// This file is part of FlyDisk.
++//
++// FlyDisk is free software: you can redistribute it and/or modify
++// it under the terms of the GNU General Public License as published by
++// the Free Software Foundation, either version 3 of the License, or
++// (at your option) any later version.
++//
++// FlyDisk is distributed in the hope that it will be useful,
++// but WITHOUT ANY WARRANTY; without even the implied warranty of
++// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++// GNU General Public License for more details.
++//
++// You should have received a copy of the GNU General Public License
++// along with FlyDisk.  If not, see <https://www.gnu.org/licenses/>.
++
++using System;
++using System.Drawing;
++using System.Drawing.Text;
++using System.IO;
++using System.Runtime.InteropServices;
++using FlyDisk.Models;
++
++namespace FlyDisk.Theming
++{
++    /// <summary>
++    /// 嵌进 exe 的像素字体（Fusion Pixel 12px Proportional）。
++    ///
++    /// **为什么嵌**：Designer 里原先按**名字**构造字体（`new Font("Fusion Pixel 12px Proportional ", …)`），
++    /// 那要求机器上装过它——换台机器就静默退回默认字体，标题的观感随环境而变。改成
++    /// `EmbeddedResource` + <see cref="PrivateFontCollection"/> 在运行期装载，就没有这个依赖。
++    /// 与 <see cref="AppIcon"/> 一样是"嵌入 exe 的外观资源"，所以归在主题层。
++    ///
++    /// **只给标题与副标题用**（见主窗体 <c>Form1</c> 的 ApplyTitleFont）：它是 12px 点阵字体，
++    /// 正文用反而更难读。
++    /// </summary>
++    internal static class EmbeddedFont
++    {
++        /// <summary>资源名由 csproj 的 &lt;LogicalName&gt; 钉死，与文件所在目录无关</summary>
++        private const string ResourceName = "FlyDisk.fusion-pixel-12px-proportional-zh_hans.ttf";
++
++        private static readonly PrivateFontCollection Collection = new();
++        private static FontFamily? _family;
++
++        /// <summary>
++        /// 嵌入字体的字族；装载失败时退回系统默认族。
++        /// **绝不因为少了个字体就让窗口起不来**——标题难看是小节，起不来不是。
++        /// </summary>
++        public static FontFamily Family
++        {
++            get
++            {
++                if (_family != null) return _family;
++
++                try
++                {
++                    using Stream? stream = typeof(EmbeddedFont).Assembly.GetManifestResourceStream(ResourceName);
++                    if (stream == null) throw new InvalidOperationException($"嵌入资源缺失：{ResourceName}");
++
++                    byte[] bytes = new byte[stream.Length];
++                    stream.ReadExactly(bytes);
++
++                    // GDI+ **不复制**这段内存，字体集合活着它就一直在 ⇒ 分配后不释放（一份，进程生存期）
++                    IntPtr buffer = Marshal.AllocCoTaskMem(bytes.Length);
++                    Marshal.Copy(bytes, 0, buffer, bytes.Length);
++                    Collection.AddMemoryFont(buffer, bytes.Length);
++
++                    _family = Collection.Families.Length > 0 ? Collection.Families[0] : FontFamily.GenericSansSerif;
++                }
++                catch (Exception ex)
++                {
++                    LogService.DebugFile($"嵌入字体装载失败，标题/副标题改用系统默认字体：{ex.Message}");
++                    _family = FontFamily.GenericSansSerif;
++                }
++
++                return _family;
++            }
++        }
++    }
++}
 diff --git a/FlyDisk/Theming/ShortcutIcon.cs b/FlyDisk/Theming/ShortcutIcon.cs
 index 291d0a3..36d6099 100644
 --- a/FlyDisk/Theming/ShortcutIcon.cs

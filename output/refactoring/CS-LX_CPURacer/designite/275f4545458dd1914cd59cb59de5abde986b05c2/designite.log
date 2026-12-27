@@ -5,14 +5,14 @@ Analyzing projects - Done.
 Exporting results in CSV files...
 Exporting results in CSV files - Done.
 --------Analysis summary--------
-Solution path: C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\rkacani_bookstore.refactor\Bookstore.sln
-Total namespaces: 18	Total classes: 83
-Total methods: 153	Total lines of code: 1661
+Solution path: C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer.refactor\src\CPURacer.sln
+Total namespaces: 10	Total classes: 39
+Total methods: 314	Total lines of code: 7553
 Total architecture smells: 0
-Total design smells: 28
-Total implementation smells: 28
-Total testability smells: 9
+Total design smells: 26
+Total implementation smells: 758
+Total testability smells: 13
 Total test smells: 0
-Total duplication: 0%
+Total duplication: 0,26%
 --------------------------------
 Processing complete.
