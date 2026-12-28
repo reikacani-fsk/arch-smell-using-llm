@@ -64,10 +64,9 @@ Each question compares how much the smell definitions in the prompt help the LLM
 | `general` | definitions from the literature (`arch_smells_general.md`) | ✓ | – | – |
 | `none` | only the names of the smells (`arch_smells_none.md`) | ✓ | ✓ | ✓ |
 
-RQ1 runs `general` and `none` 0-shot, 1-shot, 2-shot and with the git history, and `exact`
-only 0-shot (9 variants). RQ3 runs without and with feedback. Results with `general` or
-`none` go to folders with that suffix, e.g. `output/llm/1shot-general/` or
-`output/explanations_none/`.
+RQ1 runs each of them 0-shot, 1-shot, 2-shot and with the git history (12 variants), RQ3
+without and with feedback. Results with `general` or `none` go to folders with that suffix,
+e.g. `output/llm/1shot-general/` or `output/explanations_none/`.
 
 - The exact rules were read from DesigniteConsole 5.3, whose documentation has only
   one-line definitions.
