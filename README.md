@@ -1,7 +1,13 @@
 # Architectural smell study
 
-Selects new open-source C# projects from GitHub, clones a fixed version of each,
-detects their architectural smells with Designite and with an LLM, and compares the two.
+Selects new open-source C# projects from GitHub, clones a fixed version of each, and
+studies their architectural smells in three steps:
+
+- **RQ1, detection:** detects the smells with Designite and with an LLM, and compares the two.
+- **RQ2, emergence:** an LLM agent explains when (in which commit) and how each smell
+  Designite found emerged, and Designite checks the commit.
+- **RQ3, refactoring:** an LLM agent refactors the code to remove the smells, and the build,
+  the tests and Designite check the result.
 
 ## Structure
 
