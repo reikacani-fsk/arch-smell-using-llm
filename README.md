@@ -240,8 +240,12 @@ python scripts/plot.py --variant 1shot   # the counts chart only for the given v
 ## Explaining how smells emerged (RQ2)
 
 ```bash
-python scripts/explain.py zo1223/OpaiTV    # one agent session per project
+python scripts/explain.py                  # all repos with Designite results
+python scripts/explain.py zo1223/OpaiTV    # only the given repos
 ```
+
+Finished repos are skipped, those with a failed session run again. To run a finished repo
+again, e.g. after a prompt change, delete its folder in `output/explanations/`.
 
 For every smell Designite found, `explain.py` lets an LLM agent find out how
 and when it emerged. It runs one session per C# project, covering all of that
@@ -353,8 +357,10 @@ python scripts/refactor.py youke1686/FlyDisk    # only the given repos
 ```
 
 `refactor.py` lets an LLM agent remove all smells of a repo in one session and
-checks the result, in a temporary git worktree at the analyzed commit. The
-repos run in parallel, only Designite runs one at a time:
+checks the result, in a temporary git worktree at the analyzed commit. 4 repos run at the
+same time (`PARALLEL`), but Designite only one at a time. Finished repos are skipped (both
+output folders have a `done` file for the analyzed commit); delete the two folders to run
+a repo again. For each repo:
 
 1. **Baseline.** Designite, `dotnet build` and `dotnet test` run on the unchanged
    code. A repo on which Designite or the build fails is skipped. Only the C#

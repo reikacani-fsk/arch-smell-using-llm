@@ -1,6 +1,6 @@
 """Asks an LLM agent to refactor all architectural smells Designite found in a repo, and checks the result (RQ3).
-One session per repo, for all its smells at once, in a git worktree at the analyzed commit. The repos run in
-parallel; only Designite runs one at a time.
+One session per repo, for all its smells at once, in a git worktree at the analyzed commit. PARALLEL repos run at the
+same time, but Designite only one at a time. Finished repos are skipped; delete a repo's output folders to run it again.
   1. Designite, dotnet build and dotnet test run on the unchanged code (the baseline).
   2. The agent gets every smell and Designite's namespace dependency graph; the system prompt
      (prompts/refactor_smell.md) has Designite's rules from prompts/arch_smells.md. It reads and edits the code, can
@@ -23,6 +23,7 @@ Output:  output/refactoring/<owner>_<repo>/             the first version, witho
                                 results of each version, the tests before, steps, token usage)
            refactorings.md      the same, readable
            refactoring.patch    the code changes
+           done                 the analyzed commit, written when the session has ended without an error
          only in output/refactoring/<owner>_<repo>/
            prompt.md            the first message of the session
            designite/<commit>/  Designite's results before the refactoring and for each version
@@ -51,6 +52,8 @@ RULES = DEFINITIONS[DEFINITIONS.index("# Unit of analysis"):DEFINITIONS.index("#
 SYSTEM = (ROOT / "prompts" / "refactor_smell.md").read_text(encoding="utf-8").replace("{rules}", RULES)
 FEEDBACK = (ROOT / "prompts" / "refactor_feedback.md").read_text(encoding="utf-8")
 ROUNDS = 5                  # how often the agent can improve its refactoring after the first version
+PARALLEL = 4                # how many repos run at the same time
+SLOTS = threading.Semaphore(PARALLEL)
 LOCK = threading.Lock()     # the repos run in parallel, but Designite and the generation of a .sln one at a time
 DOTNET_TIMEOUT = 20 * 60    # seconds per dotnet build or test
 TEST_PROJECT = re.compile(r"Microsoft\.NET\.Test\.Sdk|<IsTestProject>\s*true|xunit|nunit|mstest", re.I)
@@ -507,6 +510,8 @@ def refactor(client, repo, commit, repo_dir, worktree, sln, out, out_feedback):
             "submit_refactoring", "Finish the refactoring and submit it with submit_refactoring.",
             on_step=lambda n, step: say(f"step {n}: {', '.join(c['tool'] for c in step['calls'])}"),
             on_submit=submitted)
+        for folder in (out, out_feedback):
+            (folder / "done").write_text(commit, encoding="utf-8")
         say(f"finished{context_note(context)}")
     except (anthropic.APIError, RuntimeError) as e:   # the versions submitted before it count
         say(f"LLM failed: {e}")
@@ -520,6 +525,17 @@ def refactor(client, repo, commit, repo_dir, worktree, sln, out, out_feedback):
         verdicts = Counter(r["verdict"] for r in read_csv(folder / "refactoring.csv"))
         say(f"{name} feedback {verdicts['fixed']}/{len(smells)} fixed, {verdicts['new_smell']} new smells "
             f"-> {folder.relative_to(ROOT).as_posix()}/")
+
+
+def finished(out, commit):
+    """Whether `out` has the result of a complete session at the analyzed commit."""
+    return (out / "done").is_file() and (out / "done").read_text(encoding="utf-8") == commit
+
+
+def run(*args):
+    """refactor(), once one of the PARALLEL slots is free."""
+    with SLOTS:
+        refactor(*args)
 
 
 def main(selected):
@@ -537,6 +553,9 @@ def main(selected):
             print(f"{repo}: no Designite results or no solution in repos/ - run scripts/analyze.sh first, skipped")
             continue
         commit = git(repo_dir, "rev-parse", subjects[repo]["commit"]).strip()
+        if all(finished(out, commit) for out in outs):
+            print(f"{repo}: finished, skipped")
+            continue
         for out in outs:
             out.mkdir(parents=True, exist_ok=True)
         worktree = (ROOT / "repos" / f"{name}.refactor").resolve()
@@ -544,7 +563,7 @@ def main(selected):
         git(repo_dir, "worktree", "prune")
         git(repo_dir, "worktree", "add", "-q", "--detach", str(worktree), commit)
         args = client, repo, commit, repo_dir, worktree, worktree / sln.relative_to(repo_dir), *outs
-        jobs.append((repo_dir, worktree, threading.Thread(target=refactor, args=args, name=repo, daemon=True)))
+        jobs.append((repo_dir, worktree, threading.Thread(target=run, args=args, name=repo, daemon=True)))
 
     for *_, thread in jobs:
         thread.start()
