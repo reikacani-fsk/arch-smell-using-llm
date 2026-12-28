@@ -133,6 +133,11 @@ names the commit in which the smell last emerged, how, and a timeline.
 | found | not found | `confirmed` |
 | not found | not checked | `too_early` |
 | found | found | `too_late` |
+| found, but gone at a later commit | any | `earlier_appearance` |
+
+The last verdict is for smells that were removed and came back: the LLM is asked for the
+commit in which the smell came back. It only uses the commits checked for either prompt, so
+a gap that none of them shows is not noticed.
 
 A smell is the same at two commits if smell, project and namespace match, for Scattered
 Functionality also the components. For Cyclic Dependency the components replace the

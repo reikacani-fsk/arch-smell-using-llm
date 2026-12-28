@@ -1,7 +1,8 @@
 """Checks with Designite the commit in which the LLM says each smell emerged (output/explanations/, RQ2): Designite must
 find the smell at that commit and not at its parent. So it runs at most twice per smell.
-If a smell was removed and came back, the commit of its earlier appearance is confirmed as well, although the LLM is
-asked for the last one; only the testbed tells them apart (testbed/score.py).
+The LLM is asked for the commit in which a smell last emerged. If a smell was removed and came back, the commit of its
+earlier appearance passes this check too. It gets its own verdict if one of the commits checked for either prompt shows
+that the smell was gone in between; without such a commit it is not noticed (only on the testbed, by testbed/score.py).
 A smell found at another commit is the same smell if smell, project and namespace match. For Scattered Functionality the
 components Designite lists must match too, and for Cyclic Dependency they replace the namespace (see key).
 Designite runs as in analyze.sh (restore first; if Designite then crashes, again without restore) in a temporary git
@@ -34,9 +35,11 @@ COLUMNS = {
     "llm_commit": "commit the LLM says the smell emerged in",
     "present_at": "smell found at llm_commit: yes, no, or empty if not checked",
     "present_before": "smell found at the parent of llm_commit: yes, no, no parent, or empty if not checked",
+    "gone_at": "a later commit at which the smell was gone before it came back, if one of the checked commits shows it",
     "verdict": "confirmed (found at llm_commit, not at its parent), too_early (not yet found at llm_commit), "
-               "too_late (already found at its parent), unverifiable (Designite failed on one of the two) "
-               "or no_commit (no answer, or a commit outside the analyzed history)",
+               "too_late (already found at its parent), earlier_appearance (found at llm_commit, but gone at gone_at), "
+               "unverifiable (Designite failed on one of the two) or no_commit (no answer, or a commit outside the "
+               "analyzed history)",
 }
 
 
@@ -180,41 +183,67 @@ def verify(smell, repo_dir, commit, at):
     return {**row, "present_before": "no", "verdict": "confirmed"}
 
 
+def gone_at(repo_dir, sha, commit, gone):
+    """If the smell found at `sha` was removed and came back by the analyzed `commit`: the latest commit known to be
+    without it, else "". `gone(sha)` tells whether a commit is known to be without it. Such commits must block every
+    path between the two: a smell that is only missing on a side branch never left the main line."""
+    log = git(repo_dir, "log", "--topo-order", "--ancestry-path", "--format=%H %P", f"{sha}..{commit}")
+    missing, reached = "", {commit}   # reached: the commits that lead to `commit` without a known gap
+    for c, *parents in map(str.split, log.splitlines()):   # the commits between the two, newest first
+        if c in reached and gone(c):
+            missing = missing or c
+        elif c in reached:
+            reached.update(parents)
+    return "" if sha in reached else missing
+
+
 def main(selected):
     if not (DESIGNITE_DIR / "DesigniteConsole.dll").is_file():
         raise SystemExit("Missing tools/designite/DesigniteConsole.dll - put Designite there.")
-    jobs = [(prompt, name) for prompt, folder in EXPLANATIONS.items()
-            for name in [r.replace("/", "_") for r in selected] or
-            sorted(p.parent.name for p in folder.glob("*/explanations.json"))]
+    names = [r.replace("/", "_") for r in selected] or sorted(
+        {p.parent.name for folder in EXPLANATIONS.values() for p in folder.glob("*/explanations.json")})
 
-    for prompt, name in jobs:
-        print(f"{name}, prompt {prompt}")
-        file, repo_dir = EXPLANATIONS[prompt] / name / "explanations.json", ROOT / "repos" / name
-        if not file.is_file() or not repo_dir.is_dir():
+    for name in dict.fromkeys(names):
+        print(name)
+        repo_dir, cache = ROOT / "repos" / name, OUT["exact"] / name / "designite"
+        files = {prompt: folder / name / "explanations.json" for prompt, folder in EXPLANATIONS.items()}
+        data = {prompt: json.loads(f.read_text(encoding="utf-8")) for prompt, f in files.items() if f.is_file()}
+        if not data or not repo_dir.is_dir():
             print("    no explanations or not in repos/ - run scripts/explain.py first, skipped")
             continue
-        data = json.loads(file.read_text(encoding="utf-8"))
-        commit = git(repo_dir, "rev-parse", data["commit"]).strip()
-        out = OUT[prompt] / name
-        out.mkdir(parents=True, exist_ok=True)
-        cache = OUT["exact"] / name / "designite"
+        commits = {prompt: git(repo_dir, "rev-parse", d["commit"]).strip() for prompt, d in data.items()}
 
+        # 1. Designite on the commits named with either prompt, and on their parents
         worktree = ROOT / "repos" / f"{name}.verify"
         shutil.rmtree(worktree, ignore_errors=True)
         git(repo_dir, "worktree", "prune")
-        git(repo_dir, "worktree", "add", "-q", "--detach", str(worktree), commit)
+        git(repo_dir, "worktree", "add", "-q", "--detach", str(worktree), next(iter(commits.values())))
         try:
             at = lambda sha: smells_at(worktree, sha, cache)
-            rows = [verify(s, repo_dir, commit, at) for s in data["smells"]]
+            rows = {prompt: [verify(s, repo_dir, commits[prompt], at) for s in d["smells"]]
+                    for prompt, d in data.items()}
         finally:
             remove_worktree(repo_dir, worktree)
 
-        with open(out / "verification.csv", "w", newline="", encoding="utf-8") as f:
-            w = csv.DictWriter(f, fieldnames=list(COLUMNS))
-            w.writeheader()
-            w.writerows(rows)
-        confirmed = sum(r["verdict"] == "confirmed" for r in rows)
-        print(f"    {confirmed}/{len(rows)} confirmed -> {out.relative_to(ROOT).as_posix()}/verification.csv")
+        # 2. with all results in the cache: was a smell gone after the commit the LLM names?
+        known = {p.parent.name: {key(r) for r in designite(p.parent.name, base=cache)} for p in cache.glob("*/done")}
+        for prompt, d in data.items():
+            for s, row in zip(d["smells"], rows[prompt]):
+                if row["present_at"] == "yes":
+                    smell, sha = key(s["designite"]), revision(repo_dir, commits[prompt], row["llm_commit"])
+                    gap = gone_at(repo_dir, sha, commits[prompt], lambda c: c in known and smell not in known[c])
+                    if gap:
+                        row.update(gone_at=gap[:10], verdict="earlier_appearance")
+
+            out = OUT[prompt] / name
+            out.mkdir(parents=True, exist_ok=True)
+            with open(out / "verification.csv", "w", newline="", encoding="utf-8") as f:
+                w = csv.DictWriter(f, fieldnames=list(COLUMNS), lineterminator="\n")
+                w.writeheader()
+                w.writerows(rows[prompt])
+            confirmed = sum(r["verdict"] == "confirmed" for r in rows[prompt])
+            print(f"    {prompt}: {confirmed}/{len(rows[prompt])} confirmed "
+                  f"-> {out.relative_to(ROOT).as_posix()}/verification.csv")
 
 
 if __name__ == "__main__":
