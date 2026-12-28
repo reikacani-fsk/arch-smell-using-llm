@@ -37,7 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
 OUT = ROOT / "output" / "llm"
 MODEL = "claude-opus-5-5"
-EFFORT = "high"
+EFFORT = "medium"
 CONTEXT = 1_000_000   # the model's context window: repos whose prompt and answer do not fit are skipped
 MAX_TOKENS = 100_000  # the longest answer, thinking included
 MAX_RETRIES = 10      # of an API call after a dropped connection or an overloaded API

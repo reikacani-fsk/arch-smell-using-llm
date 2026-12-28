@@ -53,7 +53,7 @@ from verify import DESIGNITE_DIR, key, remove_worktree, smells_at, solution
 OUT = {"exact": [ROOT / "output" / "refactoring", ROOT / "output" / "refactoring_feedback"],
        "none": [ROOT / "output" / "refactoring_none", ROOT / "output" / "refactoring_none_feedback"]}
 RULES = DEFINITIONS[DEFINITIONS.index("# Unit of analysis"):DEFINITIONS.index("# Reporting rules")].strip()
-ROUNDS = 5                  # how often the agent can improve its refactoring after the first version
+ROUNDS = 3                  # how often the agent can improve its refactoring after the first version
 PARALLEL = 4                # how many repos run at the same time
 SLOTS = threading.Semaphore(PARALLEL)
 LOCK = threading.Lock()     # the repos run in parallel, but Designite and the generation of a .sln one at a time

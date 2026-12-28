@@ -1,5 +1,5 @@
 """Puts the architectural smells found by Designite and by each LLM prompt variant (output/llm/<N>shot/, output/llm/history/) side by side.
-A variant is a context (0shot, 1shot, 2shot, history) and the smell definitions (no suffix: exact, -general, -none).
+A variant is a context (0shot, 1shot, 2shot, history) and the smell definitions (no suffix: exact, only 0shot; -general; -none).
 Only repos that every variant has a result for are compared, so all variants are scored on the same repos. The RQ2
 testbed (testbed/ground_truth.json) is left out.
 Usage:   python scripts/compare.py
@@ -46,8 +46,8 @@ LLM = ROOT / "output" / "llm"
 OUT = ROOT / "output" / "comparison"
 SMELLS = ["Cyclic Dependency", "Unstable Dependency", "Ambiguous Interface", "God Component",
           "Feature Concentration", "Scattered Functionality", "Dense Structure"]
-VARIANTS = [context + prompt for prompt in ("", "-general", "-none")   # no suffix: exact definitions
-            for context in ("0shot", "1shot", "2shot", "history")]
+VARIANTS = ["0shot"] + [context + prompt for prompt in ("-general", "-none")   # no suffix: exact definitions
+                        for context in ("0shot", "1shot", "2shot", "history")]
 ALL = "All smells"
 MACRO = "Macro F1"
 ALL_PROJECTS = "<All projects included>"   # Designite's project for Dense Structure
