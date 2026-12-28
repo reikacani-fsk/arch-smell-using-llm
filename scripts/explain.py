@@ -5,8 +5,10 @@ history itself with read-only tools (git_log, git_show, read_file, list_files, g
 and its ancestors, and ends by calling submit_explanations. prompts/explain_smell.md is the system prompt.
 Designite reports Dense Structure for "<All projects included>", so it gets its own session.
 Commits the LLM cites that are not in the analyzed history (invented ones) are recorded as unknown_commits.
+Finished repos are skipped, those with a failed session run again; delete a repo's output folder to run it again.
 Needs:   repos cloned by scripts/analyze.sh, Designite results in output/designite/, and ANTHROPIC_API_KEY in .env
-Usage:   python scripts/explain.py owner/repo [...]    explain the smells of the given repos
+Usage:   python scripts/explain.py                     all repos with Designite results
+         python scripts/explain.py owner/repo [...]    only the given repos
 Output:  output/explanations/<owner>_<repo>/explanations.json   per smell: Designite's finding, its files,
                                                                 the LLM's answer and unknown_commits; per session:
                                                                 every step (text and tool calls), token usage, and
@@ -29,7 +31,7 @@ try:   # the HTTP library of the anthropic SDK: httpx2 in newer versions, httpx 
 except ImportError:
     import httpx
 
-from compare import designite
+from compare import DESIGNITE, designite
 from llm_analyze import EFFORT, MODEL, ROOT, projects
 
 OUT = ROOT / "output" / "explanations"
@@ -338,24 +340,33 @@ def markdown(repo, smells):
     return "\n".join(lines)
 
 
+def finished(out, commit):
+    """Whether `out` has the explanations of all smells at the analyzed commit."""
+    file = out / "explanations.json"
+    result = json.loads(file.read_text(encoding="utf-8")) if file.is_file() else {"commit": None}
+    return result["commit"] == commit and not any("error" in s for s in result["smells"])
+
+
 def main(selected):
     with open(ROOT / "data" / "subjects.csv", newline="") as f:
         subjects = {s["repo"]: s for s in csv.DictReader(f)}
     client = anthropic.Anthropic()
 
-    for repo in selected:
+    for repo in dict.fromkeys(selected) or [r for r in subjects if (DESIGNITE / r.replace("/", "_")).is_dir()]:
         print(repo)
         subject, name = subjects.get(repo), repo.replace("/", "_")
-        repo_dir = ROOT / "repos" / name
+        repo_dir, out = ROOT / "repos" / name, OUT / name
         if not subject:
             print("    not in data/subjects.csv, skipped")
             continue
-        if not repo_dir.is_dir() or not (ROOT / "output" / "designite" / name).is_dir():
+        if finished(out, subject["commit"]):
+            print("    finished, skipped")
+            continue
+        if not repo_dir.is_dir() or not (DESIGNITE / name).is_dir():
             print("    not in repos/ or no Designite results - run scripts/analyze.sh first, skipped")
             continue
         commit = git(repo_dir, "rev-parse", subject["commit"]).strip()
         declared = class_files(repo_dir, projects(repo_dir))
-        out = OUT / name
         (out / "prompts").mkdir(parents=True, exist_ok=True)
 
         # the smells of each project, with the files declaring their participating classes
@@ -405,5 +416,6 @@ def main(selected):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("repos", nargs="+", help="owner/repo as in data/subjects.csv")
+    parser.add_argument("repos", nargs="*",
+                        help="owner/repo as in data/subjects.csv (default: all with Designite results)")
     main(parser.parse_args().repos)

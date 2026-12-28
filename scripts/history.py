@@ -34,7 +34,7 @@ def commits(repo_dir, commit):
 
 
 def summary(repo_dir, commit, project_files):
-    """(summary text for the prompt, number of commits that changed an analyzed file)."""
+    """The summary text for the prompt; empty if no commit changed an analyzed file."""
     component = {}   # repo-relative path -> "project/namespace"
     for project, files in project_files.items():
         for f in files:
@@ -43,11 +43,11 @@ def summary(repo_dir, commit, project_files):
     history = [(date, paths & component.keys()) for date, paths in commits(repo_dir, commit)]
     history = [(date, paths) for date, paths in history if paths]
     if not history:
-        return "", 0
+        return ""
 
     file_churn, ns_churn, ns_pairs = Counter(), Counter(), Counter()
     for _, paths in history:
-        file_churn.update(paths)
+        file_churn.update(sorted(paths))   # sorted: files with the same count always get the same order
         changed = sorted({component[p] for p in paths})
         ns_churn.update(changed)
         if len(paths) <= MAX_FILES:
@@ -66,4 +66,4 @@ def summary(repo_dir, commit, project_files):
     lines += ["", "Most changed files:"]
     lines += [f"- {p} ({component[p]}): {k} commits" for p, k in file_churn.most_common(TOP)]
     lines.append("</history>")
-    return "\n".join(lines), n
+    return "\n".join(lines)

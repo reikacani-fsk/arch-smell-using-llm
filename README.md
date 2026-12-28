@@ -61,11 +61,11 @@ To run only some, pass their names as in the `repo` column:
 bash scripts/analyze.sh kangarooking/Ta chenjie2010/BlueSolution
 ```
 
-`analyze.sh` checks out each repo's latest tag; repos without tags stay on
-their latest commit. Repos already in `repos/` are not cloned again.
-`data/subjects.csv` records the tag and exact commit of every analyzed repo, so
-the same versions can be re-created later. Without arguments it is rewritten
-from scratch; with arguments only the rows of the given repos are replaced.
+`data/subjects.csv` records the tag and exact commit of every analyzed repo.
+`analyze.sh` checks out that commit, so a new clone always has the same version.
+A repo that is not in the file yet is analyzed at its latest tag (without tags:
+its latest commit) and added to it. To analyze a newer version, delete the repo's
+row and its folder in `repos/`. Repos already in `repos/` are not cloned again.
 
 Before Designite, each solution is restored with `dotnet restore`. Some repos
 make Designite crash once restored; for those the restore output is removed and
@@ -80,6 +80,7 @@ warning). `verify.py` and `refactor.py` use the same check, and generate the
 ## LLM analysis and comparison
 
 ```bash
+python scripts/llm_analyze.py --all                        # all variants below, all repos with Designite results
 python scripts/llm_analyze.py                              # 0-shot, all repos with Designite results
 python scripts/llm_analyze.py --shots 1 zo1223/OpaiTV      # 1-shot, only the given repos
 python scripts/llm_analyze.py --shots 2 zo1223/OpaiTV      # 2-shot: examples 1 and 2
@@ -102,9 +103,20 @@ documentation only gives one-line definitions): the whole solution is one
 dependency graph, test projects included; a component is a namespace of one
 project; a dependency is a type that names another type or calls its
 constructor; instability is counted in types; records are ignored. The RQ2
-testbed is skipped. The model and effort are set at the top of the script. Before each request the
-prompt's tokens are counted; a repo whose prompt plus the longest answer
+testbed is skipped. The model and effort are set at the top of the script. For each request the
+prompt's tokens are counted first; a repo whose prompt plus the longest answer
 (`MAX_TOKENS`) does not fit in the context window (`CONTEXT`) is skipped.
+
+Every variant of every repo is an independent request, so the variants cannot
+influence each other. All requests of a run are sent as one batch (Message Batches
+API), which costs half the price and is usually done within an hour, at most 24:
+
+- Variants that already have a result for the commit in `data/subjects.csv` are
+  skipped. To run one again, e.g. after a prompt change, delete its folder.
+- Dropped connections are retried. If the script stops while it waits, run it again:
+  it continues with the same batch (`output/llm/batch.json`) and pays nothing twice.
+- A failed request is reported and does not affect the others. The next run sends it
+  again.
 
 `--shots N` (default 0) shows the LLM N worked examples before the repo. Each
 example is one earlier exchange: its code as the user turn and its correct
@@ -153,8 +165,7 @@ that change the `.cs` files the LLM sees. Changes are grouped by component
 - which components changed in the same commits (co-change). Commits with more
   than 30 files, such as an initial import, are left out of this list.
 
-Repos with fewer than 10 such commits are skipped (`MIN_COMMITS` in
-`llm_analyze.py`), since they have too little history. Results go to
+Repos with only a few commits, or a single one, are included too. Results go to
 `output/llm/history/<owner>_<repo>/`, with the summary the LLM got saved as
 `history.md`.
 
@@ -229,8 +240,12 @@ python scripts/plot.py --variant 1shot   # the counts chart only for the given v
 ## Explaining how smells emerged (RQ2)
 
 ```bash
-python scripts/explain.py zo1223/OpaiTV    # one agent session per project
+python scripts/explain.py                  # all repos with Designite results
+python scripts/explain.py zo1223/OpaiTV    # only the given repos
 ```
+
+Finished repos are skipped, those with a failed session run again. To run a finished repo
+again, e.g. after a prompt change, delete its folder in `output/explanations/`.
 
 For every smell Designite found, `explain.py` lets an LLM agent find out how
 and when it emerged. It runs one session per C# project, covering all of that
@@ -342,8 +357,10 @@ python scripts/refactor.py youke1686/FlyDisk    # only the given repos
 ```
 
 `refactor.py` lets an LLM agent remove all smells of a repo in one session and
-checks the result, in a temporary git worktree at the analyzed commit. The
-repos run in parallel, only Designite runs one at a time:
+checks the result, in a temporary git worktree at the analyzed commit. 4 repos run at the
+same time (`PARALLEL`), but Designite only one at a time. Finished repos are skipped (both
+output folders have a `done` file for the analyzed commit); delete the two folders to run
+a repo again. For each repo:
 
 1. **Baseline.** Designite, `dotnet build` and `dotnet test` run on the unchanged
    code. A repo on which Designite or the build fails is skipped. Only the C#
@@ -360,8 +377,10 @@ repos run in parallel, only Designite runs one at a time:
    the steps and a rationale. The limits of RQ2 apply (200 steps, three context
    layers, retries).
 3. **Checks.** The changes are committed in the worktree, saved as a patch and
-   checked with `dotnet build`, `dotnet test` and Designite. This is the result
-   **without feedback**.
+   checked with `dotnet build`, `dotnet test` and Designite. The tests pass if no test
+   fails that did not fail in step 1 (compared by class and method name, since tests can
+   move to another namespace) and no fewer tests pass. This is the result **without
+   feedback**.
 4. **Feedback.** Only now does the agent learn what the checks found: all smells
    Designite finds in its code, each with the id of the smell it was before, or
    `new` (or why the build or the tests fail). It is asked to improve its code
@@ -378,7 +397,7 @@ the feedback: fewer smells do not have to mean a better design.
 | column          | values                                                                                   |
 |-----------------|------------------------------------------------------------------------------------------|
 | `builds`        | `yes`, `no`                                                                              |
-| `tests_pass`    | `yes`, `no`, `no_tests` (no test project), `failing_before` (they already fail in step 1, so they check nothing) |
+| `tests_pass`    | `yes`, `no`, `no_tests` (no test project), `failing_before` (no test passes in step 1, so they check nothing) |
 | `smell_removed` | `yes`, `no`, `renamed`, or empty if Designite failed                                     |
 | `verdict`       | the first that applies: `broken_build`, `tests_fail`, `unverifiable` (Designite failed), `not_fixed`, `renamed`, `fixed`; `no_answer` if the session failed; `new_smell` for a smell found only after the refactoring (not listed if the build or the tests fail) |
 
@@ -398,8 +417,10 @@ Results go to `output/refactoring/<owner>_<repo>/` (without feedback) and
 smell and per new smell), `refactorings.json` (the LLM's answers, the verdicts and
 the session with every step and token usage), `refactorings.md` (readable),
 `refactoring.patch`, and only without feedback `prompt.md` (the first message) and
-`designite/<commit>/` (Designite's results before and for each version). `versions` in
-`refactorings.json` has the number of smells of each version.
+`designite/<commit>/` (Designite's results before and for each version). In
+`refactorings.json`, `versions` has the number of smells, the number of passed tests and
+the names of the failed ones for each version, and `tests_before` the same test results
+before the refactoring.
 
 `python scripts/plot.py` then also draws `refactoring.png` in both folders: per
 smell type the smells before (B) and after (A) the refactoring, summed over all
