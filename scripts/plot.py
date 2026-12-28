@@ -35,12 +35,10 @@ LETTERS = {"N": "no definitions", "G": "general definitions", "N+": "N with feed
 GOOD, BAD = {"facecolor": "#257de0", "edgecolor": "white"}, {"facecolor": "#f47230", "edgecolor": "white"}
 OTHER = {"facecolor": AXIS, "edgecolor": "white"}
 LATE = {"facecolor": "white", "edgecolor": "#f47230", "hatch": "///"}
-EARLIER = {"facecolor": "#fbd0b9", "edgecolor": "white"}
 EXTRA = {"facecolor": "white", "edgecolor": SECONDARY, "hatch": "///"}   # on top: not one of Designite's smells
 DETECTION = {"tp": ("Reported by both", GOOD), "fn": ("Reported only by Designite", BAD),
              "fp": ("Reported only by the LLM", EXTRA)}
 VERDICTS = {"confirmed": ("Confirmed", GOOD), "too_early": ("Too early", BAD), "too_late": ("Too late", LATE),
-            "earlier_appearance": ("Earlier appearance of the smell", EARLIER),
             "other": ("No commit or not checkable", OTHER)}
 OUTCOMES = {"fixed": ("Fixed", GOOD), "not_fixed": ("Not fixed", BAD), "other": ("Refactoring failed", OTHER),
             "new_smell": ("New smell, created by the refactoring", EXTRA)}

@@ -1,8 +1,8 @@
 """Checks with Designite the commit in which the LLM says each smell emerged (output/explanations/, RQ2): Designite must
 find the smell at that commit and not at its parent. So it runs at most twice per smell.
-The LLM is asked for the commit in which a smell last emerged. If a smell was removed and came back, the commit of its
-earlier appearance passes this check too. It gets its own verdict if one of the commits checked for either prompt shows
-that the smell was gone in between; without such a commit it is not noticed (only on the testbed, by testbed/score.py).
+The LLM is asked for the commit in which a smell last emerged. If a smell was removed and came back, an earlier commit
+passes this check too. It is too early if one of the commits checked for either prompt shows that the smell was gone in
+between; without such a commit it is not noticed (only on the testbed, by testbed/score.py).
 A smell found at another commit is the same smell if smell, project and namespace match. For Scattered Functionality the
 components Designite lists must match too, and for Cyclic Dependency they replace the namespace (see key).
 Designite runs as in analyze.sh (restore first; if Designite then crashes, again without restore) in a temporary git
@@ -36,10 +36,9 @@ COLUMNS = {
     "present_at": "smell found at llm_commit: yes, no, or empty if not checked",
     "present_before": "smell found at the parent of llm_commit: yes, no, no parent, or empty if not checked",
     "gone_at": "a later commit at which the smell was gone before it came back, if one of the checked commits shows it",
-    "verdict": "confirmed (found at llm_commit, not at its parent), too_early (not yet found at llm_commit), "
-               "too_late (already found at its parent), earlier_appearance (found at llm_commit, but gone at gone_at), "
-               "unverifiable (Designite failed on one of the two) or no_commit (no answer, or a commit outside the "
-               "analyzed history)",
+    "verdict": "confirmed (found at llm_commit, not at its parent), too_early (not yet found at llm_commit, "
+               "or gone again at gone_at), too_late (already found at its parent), unverifiable (Designite failed on "
+               "one of the two) or no_commit (no answer, or a commit outside the analyzed history)",
 }
 
 
@@ -241,7 +240,7 @@ def main(selected):
                     smell, sha = key(s["designite"]), revision(repo_dir, commits[prompt], row["llm_commit"])
                     gap = gone_at(repo_dir, sha, commits[prompt], lambda c: c in known and smell not in known[c])
                     if gap:
-                        row.update(gone_at=gap[:10], verdict="earlier_appearance")
+                        row.update(gone_at=gap[:10], verdict="too_early")
 
             out = OUT[prompt] / name
             out.mkdir(parents=True, exist_ok=True)
