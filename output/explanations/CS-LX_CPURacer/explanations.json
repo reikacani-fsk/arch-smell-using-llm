@@ -1,0 +1,518 @@
+{
+  "repo": "CS-LX/CPURacer",
+  "commit": "861f1e9e492b718c7378602a84eac400636adb1c",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "prompt": "exact",
+  "smells": [
+    {
+      "designite": {
+        "Smell": "Scattered Functionality",
+        "Project": "CPURacer.App",
+        "Namespace": "CPURacer.App",
+        "Description": "The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: CPURacer.Game' CPURacer.Overlay",
+        "Responsible classes": "CPURacer.Game.RaceSim' CPURacer.Overlay.NativeExternalOverlay' CPURacer.Overlay.OverlayWindow",
+        "Participating classes": "CPURacer.Game.RaceSim; CPURacer.Overlay.NativeExternalOverlay; CPURacer.Overlay.OverlayWindow"
+      },
+      "files": [
+        "src/CPURacer.Game/RaceSim.cs",
+        "src/CPURacer.Overlay/NativeExternalOverlay.cs",
+        "src/CPURacer.Overlay/OverlayWindow.cs"
+      ],
+      "answer": {
+        "smell_id": 1,
+        "emerged_in": "4332fa7f66",
+        "how": "In 4332fa7f66 the Figgle game-over prompt was moved out of OnRaceHostTick into the new string method FormatGameOverPrompt. After that, OnRaceHostTick calls only RaceSim methods (Game) and SetCarPose (Overlay), the same exact set as ToggleRace (_race.Stop plus SetCarPose on both overlays). So there were two methods with the set {Game, Overlay} again.",
+        "timeline": [
+          {
+            "commit": "b52e269772",
+            "change": "Added NativeExternalOverlay to the Overlay component next to OverlayWindow, so App now drives two overlay classes."
+          },
+          {
+            "commit": "b91d559a6f",
+            "change": "First appearance. The M3 racer added OnRaceHostTick (RaceSim SetInput/Step/GetCarState plus SetCarPose on the overlays) and ToggleRace (_race.Stop/SetTerrain/Start plus SetCarPose). Both call exactly {Game, Overlay}."
+          },
+          {
+            "commit": "23047d2a43",
+            "change": "Expanded OnRaceHostTick (idle path, banners) and ToggleRace (start logic moved to StartRaceCore). Both still call only Game and Overlay methods."
+          },
+          {
+            "commit": "48e40ad67f",
+            "change": "Smell removed. Localization made OnRaceHostTick call FigglePrompt.FormatExpand (Localization) directly, so only ToggleRace was left with exactly {Game, Overlay}."
+          },
+          {
+            "commit": "4332fa7f66",
+            "change": "Smell returned. The coin-mode toggle extracted FormatGameOverPrompt(), which removed the direct FigglePrompt call from OnRaceHostTick. That method again calls exactly {Game, Overlay}, like ToggleRace."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Scattered Functionality",
+        "Project": "CPURacer.App",
+        "Namespace": "CPURacer.App",
+        "Description": "The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: CPURacer.Taskmgr' CPURacer.Overlay",
+        "Responsible classes": "CPURacer.Taskmgr.TaskmgrWatcher' CPURacer.Overlay.OverlayWindow' CPURacer.Overlay.NativeExternalOverlay' CPURacer.Taskmgr.TrackNativeApi",
+        "Participating classes": "CPURacer.Taskmgr.TaskmgrWatcher; CPURacer.Overlay.OverlayWindow; CPURacer.Overlay.NativeExternalOverlay; CPURacer.Taskmgr.TrackNativeApi"
+      },
+      "files": [
+        "src/CPURacer.Overlay/NativeExternalOverlay.cs",
+        "src/CPURacer.Overlay/OverlayWindow.cs",
+        "src/CPURacer.Taskmgr/TaskmgrWatcher.cs",
+        "src/CPURacer.Taskmgr/TrackNativeApi.cs"
+      ],
+      "answer": {
+        "smell_id": 2,
+        "emerged_in": "23047d2a43",
+        "how": "23047d2a43 split ToggleTracking into StartTracking and StopTracking. StartTracking calls TrackNativeApi.IsAvailable, _watcher.SetFollowMode/Start (Taskmgr) and ApplyRoi (Overlay) but no RaceSim method, so it calls exactly {Taskmgr, Overlay}, the same set as SetFollowMode. The smell had been absent in the parent because ToggleTracking also called _race.Stop (Game).",
+        "timeline": [
+          {
+            "commit": "0bd31c2eab",
+            "change": "Added App.ToggleTracking, which calls TaskmgrWatcher methods (Start/Stop/FindLargestChartRoi) and OverlayWindow.ApplyRoi. At this point it was the only method calling both components."
+          },
+          {
+            "commit": "7f22584dd0",
+            "change": "ToggleTracking also calls TrackNativeApi.IsAvailable() (Taskmgr)."
+          },
+          {
+            "commit": "e3b4c54954",
+            "change": "First appearance. Dual follow modes added SetFollowMode, which calls _watcher.SetFollowMode (Taskmgr) and _overlay.ApplyRoi (Overlay). Together with ToggleTracking, two methods now call exactly {Taskmgr, Overlay}."
+          },
+          {
+            "commit": "b52e269772",
+            "change": "Added NativeExternalOverlay. SetFollowMode and ToggleTracking now also call ApplyRoi/ClearRoi on it."
+          },
+          {
+            "commit": "b91d559a6f",
+            "change": "Smell removed. The M3 racer added _race.Stop() (Game) to ToggleTracking, so only SetFollowMode was left with exactly {Taskmgr, Overlay}."
+          },
+          {
+            "commit": "23047d2a43",
+            "change": "Smell returned. ToggleTracking was split into StartTracking and StopTracking. StartTracking (TrackNativeApi.IsAvailable, _watcher.SetFollowMode/Start, ApplyRoi) has no Game calls, so it and SetFollowMode both call exactly {Taskmgr, Overlay}."
+          }
+        ]
+      },
+      "unknown_commits": []
+    }
+  ],
+  "sessions": [
+    {
+      "project": "CPURacer.App",
+      "prompt": "prompts/CPURacer.App.md",
+      "steps": [
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/CPURacer.App"
+              },
+              "result_chars": 2316,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "list_files",
+              "input": {
+                "commit": "861f1e9e49",
+                "path": "src/CPURacer.App"
+              },
+              "result_chars": 185,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "861f1e9e49",
+                "pattern": "^namespace",
+                "path": "src"
+              },
+              "result_chars": 1543,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "861f1e9e49",
+                "path": "src/CPURacer.App/App.xaml.cs",
+                "start_line": 1
+              },
+              "result_chars": 18985,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "861f1e9e49",
+                "path": "src/CPURacer.App/App.xaml.cs",
+                "start_line": 501
+              },
+              "result_chars": 16388,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "861f1e9e49",
+                "path": "src/CPURacer.App/App.xaml.cs",
+                "start_line": 1001
+              },
+              "result_chars": 11383,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "b91d559a6f",
+                "path": "src/CPURacer.App/App.xaml.cs",
+                "start_line": 1
+              },
+              "result_chars": 18186,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "b91d559a6f",
+                "path": "src/CPURacer.App/App.xaml.cs",
+                "start_line": 500
+              },
+              "result_chars": 8001,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "b91d559a6f~1",
+                "pattern": "namespace CPURacer.Game|CPURacer.Game",
+                "path": "src"
+              },
+              "result_chars": 665,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "b91d559a6f",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 2470,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "b91d559a6f~1",
+                "pattern": "_race|RaceSim|GameInput|private void|protected override",
+                "path": "src/CPURacer.App/App.xaml.cs"
+              },
+              "result_chars": 1058,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/CPURacer.App/App.xaml.cs"
+              },
+              "result_chars": 1623,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "23047d2a43",
+                "path": "src/CPURacer.App/App.xaml.cs",
+                "start_line": 1
+              },
+              "result_chars": 16837,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "23047d2a43",
+                "path": "src/CPURacer.App/App.xaml.cs",
+                "start_line": 500
+              },
+              "result_chars": 3015,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "ed6c98d221",
+                "path": "src/CPURacer.App/App.xaml.cs",
+                "start_line": 290
+              },
+              "result_chars": 7168,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "0bd31c2eab",
+                "path": "src/CPURacer.App/App.xaml.cs",
+                "start_line": 1
+              },
+              "result_chars": 6955,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "e3b4c54954",
+                "path": "src/CPURacer.App/App.xaml.cs",
+                "start_line": 1
+              },
+              "result_chars": 9296,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "7f22584dd0",
+                "path": "src/CPURacer.App/App.xaml.cs",
+                "start_line": 1
+              },
+              "result_chars": 7530,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "d87e0d386f",
+                "path": "src/CPURacer.App/App.xaml.cs",
+                "start_line": 120
+              },
+              "result_chars": 8584,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "b52e269772",
+                "pattern": "_race|_capture\\.|_extractor\\.|TrackNativeApi|_watcher\\??\\.(SetFollowMode|Start|Stop)|private void",
+                "path": "src/CPURacer.App/App.xaml.cs"
+              },
+              "result_chars": 1477,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "48e40ad67f",
+                "path": "src/CPURacer.App/App.xaml.cs",
+                "start_line": 1
+              },
+              "result_chars": 17280,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d79a960fb4",
+                "pattern": "FigglePrompt|FormatGameOverPrompt|private void|protected override",
+                "path": "src/CPURacer.App/App.xaml.cs"
+              },
+              "result_chars": 3292,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "f2fb73389e",
+                "pattern": "FigglePrompt|FormatGameOverPrompt|private void|protected override",
+                "path": "src/CPURacer.App/App.xaml.cs"
+              },
+              "result_chars": 3220,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "f8881d4d0b",
+                "pattern": "FigglePrompt|FormatGameOverPrompt",
+                "path": "src/CPURacer.App/App.xaml.cs"
+              },
+              "result_chars": 260,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "4332fa7f66",
+                "pattern": "FigglePrompt|FormatGameOverPrompt",
+                "path": "src/CPURacer.App/App.xaml.cs"
+              },
+              "result_chars": 479,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "861f1e9e49",
+                "pattern": "HasUpdateTiming|NextUpdateTime",
+                "path": "src/CPURacer.Capture"
+              },
+              "result_chars": 163,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "f8881d4d0b",
+                "pattern": "private (void|string|static)|protected override|_race\\.[A-Z][A-Za-z]*\\(|Overlay\\??\\.[A-Z][A-Za-z]*\\(|FigglePrompt|_watcher\\??\\.[A-Z][A-Za-z]*\\(|GameInput\\.[A-Z][a-z]+\\(",
+                "path": "src/CPURacer.App/App.xaml.cs"
+              },
+              "result_chars": 5988,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "4332fa7f66",
+                "path": "src/CPURacer.App/App.xaml.cs",
+                "start_line": 1
+              },
+              "result_chars": 4116,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "submit_explanations"
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input_tokens": 50,
+        "output_tokens": 11677,
+        "cache_creation_input_tokens": 89161,
+        "cache_read_input_tokens": 1095496
+      },
+      "context": {
+        "cleared_from_step": null,
+        "cleared_tool_uses": 0,
+        "cleared_input_tokens": 0,
+        "submit_requested_from_step": null
+      }
+    }
+  ]
+}

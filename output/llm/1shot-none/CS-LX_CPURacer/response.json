@@ -1,0 +1,84 @@
+{
+  "repo": "CS-LX/CPURacer",
+  "commit": "861f1e9e492b718c7378602a84eac400636adb1c",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "prompt": "none",
+  "shots": 1,
+  "history": false,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 105304,
+    "output_tokens": 4210,
+    "output_tokens_details": {
+      "thinking_tokens": 3167
+    },
+    "server_tool_use": null,
+    "service_tier": "batch",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "God Component",
+      "project": "CPURacer.App",
+      "namespace": "CPURacer.App",
+      "description": "The single App class (~1000 lines, 40+ fields) combines single-instance management, tray menu UI, localization refresh, the 60 Hz race loop, Child-mode capture/extraction, overlay coordination and admin checks. It depends on every other production component (Capture, Game, Localization, Overlay, Taskmgr).",
+      "participating_classes": [
+        "CPURacer.App.App"
+      ]
+    },
+    {
+      "smell": "God Component",
+      "project": "CPURacer.Overlay",
+      "namespace": "CPURacer.Overlay",
+      "description": "Overlay holds two very large classes (~1700 lines together) that each implement window placement, capture triggering, height-field egress and full car/coin/HUD/throttle/prompt rendering. The two classes reimplement the same drawing features for Direct2D and WPF.",
+      "participating_classes": [
+        "CPURacer.Overlay.NativeExternalOverlay",
+        "CPURacer.Overlay.OverlayWindow"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Game",
+      "namespace": "CPURacer.Game",
+      "description": "The component mixes two unrelated features: the Box2D race simulation (RaceSim, CarState, CoinView) and a global low-level keyboard hook (GameInput). GameInput is neither used by nor uses the simulation types and is consumed only by App.",
+      "participating_classes": [
+        "CPURacer.Game.RaceSim",
+        "CPURacer.Game.CarState",
+        "CPURacer.Game.CoinView",
+        "CPURacer.Game.GameInput"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Native",
+      "namespace": "CPURacer.Native",
+      "description": "Native groups pure race-world coordinate math (CoordMapper, used by RaceSim) with Win32 P/Invoke wrappers (NativeMethods, RECT). CoordMapper has no relation to the interop types.",
+      "participating_classes": [
+        "CPURacer.Native.CoordMapper",
+        "CPURacer.Native.NativeMethods",
+        "CPURacer.Native.RECT"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "CPURacer.App",
+      "namespace": "CPURacer.App",
+      "description": "The terrain acquisition concern (capture frame, extract height field, publish HeightFieldUpdated) is split between App.CaptureTickChild and NativeExternalOverlay.TickExternalFrame plus OverlayWindow.SetHeightField. Both paths drive ScreenRoiCapture/TaskmgrWindowCapture and HeightFieldExtractor, so the concern is scattered over CPURacer.Capture, CPURacer.Overlay and App itself.",
+      "participating_classes": [
+        "CPURacer.App.App",
+        "CPURacer.Overlay.NativeExternalOverlay",
+        "CPURacer.Overlay.OverlayWindow",
+        "CPURacer.Capture.ScreenRoiCapture",
+        "CPURacer.Capture.TaskmgrWindowCapture",
+        "CPURacer.Capture.HeightFieldExtractor"
+      ]
+    }
+  ]
+}

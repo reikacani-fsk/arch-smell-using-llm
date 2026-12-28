@@ -1,0 +1,63 @@
+{
+  "repo": "CS-LX/CPURacer",
+  "commit": "861f1e9e492b718c7378602a84eac400636adb1c",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "prompt": "none",
+  "shots": 2,
+  "history": false,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 113418,
+    "output_tokens": 6401,
+    "output_tokens_details": {
+      "thinking_tokens": 5687
+    },
+    "server_tool_use": null,
+    "service_tier": "batch",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "Scattered Functionality",
+      "project": "CPURacer.App",
+      "namespace": "CPURacer.App",
+      "description": "The race-host frame pipeline is spread over CPURacer.Game, CPURacer.Overlay and CPURacer.Taskmgr. Many App methods (OnRaceHostTick, StartRaceCore, RestartRace, ToggleRace, UpdateIdleBanners, StopTracking) each drive RaceSim, both overlay classes (NativeExternalOverlay, OverlayWindow) and TaskmgrWatcher together to start races, feed terrain and pose the car.",
+      "participating_classes": [
+        "CPURacer.Game.RaceSim",
+        "CPURacer.Overlay.NativeExternalOverlay",
+        "CPURacer.Overlay.OverlayWindow",
+        "CPURacer.Taskmgr.TaskmgrWatcher"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Native",
+      "namespace": "CPURacer.Native",
+      "description": "The component holds 2 unrelated groups that do not use each other: Win32 interop [NativeMethods, RECT] and pure pixel/DIU/world coordinate math [CoordMapper]. The coordinate math has nothing to do with native calls.",
+      "participating_classes": [
+        "CPURacer.Native.NativeMethods",
+        "CPURacer.Native.RECT",
+        "CPURacer.Native.CoordMapper"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Tests",
+      "namespace": "CPURacer.Tests",
+      "description": "The 4 test types form 4 groups that do not use each other. Each tests a different component: height-field extraction [HeightFieldExtractorTests], localization [LocalizationTests], coordinate mapping [CoordMapperTests] and native interop smoke tests [NativeSmokeTests].",
+      "participating_classes": [
+        "CPURacer.Tests.HeightFieldExtractorTests",
+        "CPURacer.Tests.LocalizationTests",
+        "CPURacer.Tests.CoordMapperTests",
+        "CPURacer.Tests.NativeSmokeTests"
+      ]
+    }
+  ]
+}

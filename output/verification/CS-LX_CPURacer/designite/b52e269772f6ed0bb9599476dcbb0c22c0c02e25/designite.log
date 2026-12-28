@@ -1,0 +1,18 @@
+Designite Console (Version 5.3.0.0)
+(c) 2026 Designite. All rights reserved.
+Analyzing projects...
+Analyzing projects - Done.
+Exporting results in CSV files...
+Exporting results in CSV files - Done.
+--------Analysis summary--------
+Solution path: C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer.verify\src\CPURacer.sln
+Total namespaces: 8	Total classes: 23
+Total methods: 145	Total lines of code: 3008
+Total architecture smells: 1
+Total design smells: 12
+Total implementation smells: 339
+Total testability smells: 5
+Total test smells: 0
+Total duplication: 0%
+--------------------------------
+Processing complete.

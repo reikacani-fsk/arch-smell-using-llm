@@ -1,0 +1,66 @@
+{
+  "repo": "CS-LX/CPURacer",
+  "commit": "861f1e9e492b718c7378602a84eac400636adb1c",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "prompt": "general",
+  "shots": 0,
+  "history": true,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 101229,
+    "output_tokens": 2492,
+    "output_tokens_details": {
+      "thinking_tokens": 1721
+    },
+    "server_tool_use": null,
+    "service_tier": "batch",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Native",
+      "namespace": "CPURacer.Native",
+      "description": "The component mixes two unrelated concerns whose types never use each other: Win32 P/Invoke interop (NativeMethods, RECT) and pure coordinate/DPI conversion math (CoordMapper).",
+      "participating_classes": [
+        "CPURacer.Native.NativeMethods",
+        "CPURacer.Native.RECT",
+        "CPURacer.Native.CoordMapper"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "CPURacer.Game",
+      "namespace": "CPURacer.Game",
+      "description": "The component contains two disconnected groups: the physics race simulation and its render snapshot (RaceSim, CarState, CoinView), and a global low-level keyboard hook for input (GameInput). Neither group uses the other; only App wires them together.",
+      "participating_classes": [
+        "CPURacer.Game.RaceSim",
+        "CPURacer.Game.CarState",
+        "CPURacer.Game.CoinView",
+        "CPURacer.Game.GameInput"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "CPURacer.App",
+      "namespace": "CPURacer.App",
+      "description": "Win32/native interop is not confined to CPURacer.Native. Its own DllImports and window/foreground handling are spread over CPURacer.Native (NativeMethods), CPURacer.Capture (ScreenRoiCapture GDI, WgcWindowSession D3D/combase), CPURacer.Overlay (NativeExternalOverlay user32/dwmapi plus a duplicated IsForegroundRelated), CPURacer.Game (GameInput keyboard hook) and CPURacer.Taskmgr (TrackNativeApi, TaskmgrWatcher foreground detection). App uses all of these and also declares its own shell32 import.",
+      "participating_classes": [
+        "CPURacer.Native.NativeMethods",
+        "CPURacer.Capture.ScreenRoiCapture",
+        "CPURacer.Capture.WgcWindowSession",
+        "CPURacer.Overlay.NativeExternalOverlay",
+        "CPURacer.Game.GameInput",
+        "CPURacer.Taskmgr.TrackNativeApi",
+        "CPURacer.Taskmgr.TaskmgrWatcher"
+      ]
+    }
+  ]
+}
