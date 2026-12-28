@@ -1,7 +1,8 @@
 #!/bin/bash
 # Clones the repos in data/screened.tsv and runs Designite on them (run on Windows, e.g. in Git Bash).
-# Each repo is cloned into repos/<owner>_<repo>/ at its latest tag (repos without tags stay on the latest commit);
-# repos that are already cloned are not cloned again.
+# Each repo is cloned into repos/<owner>_<repo>/, unless it is already there, and checked out at its commit in
+# data/subjects.csv. A repo that is not in data/subjects.csv is analyzed at its latest tag (without tags: the latest
+# commit), which is then recorded there. To analyze a newer version, delete its row and its folder in repos/.
 # Designite can't read .slnx files: for "slnx-only" repos a classic .sln with the same C# projects is generated
 # next to the .slnx (and found there by llm_analyze.py as well).
 # Needs:   tools/designite/DesigniteConsole.dll, the .NET SDK 9.0.200 or later (for .slnx)
@@ -85,8 +86,7 @@ for r in "$@"; do
   printf '%s\n' "$ALL" | grep -qxF "$r" || echo "$r: not in data/screened.tsv, skipped"
 done
 
-# all repos: start data/subjects.csv from scratch; only some: replace just their rows
-if [ $# -eq 0 ] || [ ! -f "$SUBJECTS" ]; then echo "repo,url,tag,commit" > "$SUBJECTS"; fi
+[ -f "$SUBJECTS" ] || echo "repo,url,tag,commit" > "$SUBJECTS"
 
 printf '%s\n' "$ALL" | while read -r repo; do
   # no repos given: run all; otherwise only the given ones
@@ -96,16 +96,22 @@ printf '%s\n' "$ALL" | while read -r repo; do
   dir="$REPOS/$name"
   echo "$repo"
 
-  # 1) clone at the latest tag
+  # 1) clone, and check out the commit in data/subjects.csv; a new repo stays at its latest tag, which is recorded
   if [ ! -d "$dir/.git" ]; then
     git clone -q "$url.git" "$dir" </dev/null || { echo "    clone failed, skipped"; rm -rf "$dir"; continue; }
     latest=$(git -C "$dir" tag --sort=-creatordate | head -1)
     [ -n "$latest" ] && git -C "$dir" -c advice.detachedHead=false checkout -q "$latest"
   fi
+  commit=$(tr -d '\r' < "$SUBJECTS" | awk -F, -v r="$repo" '$1 == r { print $4 }')
+  if [ -n "$commit" ]; then
+    git -C "$dir" -c advice.detachedHead=false checkout -q "$commit" \
+      || { echo "    could not check out $commit from data/subjects.csv, skipped"; continue; }
+  fi
   tag=$(git -C "$dir" describe --tags --exact-match 2>/dev/null)
-  commit=$(git -C "$dir" rev-parse HEAD)
-  awk -F, -v r="$repo" '$1 != r' "$SUBJECTS" > "$SUBJECTS.tmp" && mv "$SUBJECTS.tmp" "$SUBJECTS"
-  echo "$repo,$url,$tag,$commit" >> "$SUBJECTS"
+  if [ -z "$commit" ]; then
+    commit=$(git -C "$dir" rev-parse HEAD)
+    echo "$repo,$url,$tag,$commit" >> "$SUBJECTS"
+  fi
   echo "    ${tag:-no tag} @ $commit"
 
   # 2) no .sln in the repo: generate one from the .slnx closest to the repo root

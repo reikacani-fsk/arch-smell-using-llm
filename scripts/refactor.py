@@ -19,8 +19,8 @@ Usage:   python scripts/refactor.py                     all repos with Designite
 Output:  output/refactoring/<owner>_<repo>/             the first version, without feedback
          output/refactoring_feedback/<owner>_<repo>/    the best version, with feedback
            refactoring.csv      one row per smell, and one per new smell (without id), see COLUMNS
-           refactorings.json    the smells with the LLM's answers and verdicts, and the session (the number of smells of
-                                each version, steps, token usage)
+           refactorings.json    the smells with the LLM's answers and verdicts, and the session (the smells and test
+                                results of each version, the tests before, steps, token usage)
            refactorings.md      the same, readable
            refactoring.patch    the code changes
          only in output/refactoring/<owner>_<repo>/
@@ -36,7 +36,7 @@ import shutil
 import subprocess
 import threading
 import time
-from collections import Counter
+from collections import Counter, namedtuple
 
 import anthropic
 
@@ -54,6 +54,10 @@ ROUNDS = 5                  # how often the agent can improve its refactoring af
 LOCK = threading.Lock()     # the repos run in parallel, but Designite and the generation of a .sln one at a time
 DOTNET_TIMEOUT = 20 * 60    # seconds per dotnet build or test
 TEST_PROJECT = re.compile(r"Microsoft\.NET\.Test\.Sdk|<IsTestProject>\s*true|xunit|nunit|mstest", re.I)
+# "  Failed A.B.Test [4 ms]" (VSTest) or "failed A.B.Test (4ms)" (Microsoft.Testing.Platform)
+FAILED_TEST = re.compile(r"^(?:  Failed (.+?)(?: \[[^]]*\])?(?=\n  Error Message:)|failed (.+) \([\w ]+\)$)", re.M)
+PASSED_TESTS = re.compile(r"(?:, Passed|^  succeeded): +(\d+)", re.M)
+Tests = namedtuple("Tests", "ok failed passed output")   # a test run: failed is a Counter of names, passed a number
 SAME_CLASSES = 0.5          # share of a new smell's classes that must come from a removed smell to be that smell renamed
 REFACTORINGS = ["Move Class", "Move Method", "Extract Class", "Extract Component", "Split Component",
                 "Merge Components", "Invert Dependency", "Replace Type with Data", "Consolidate Duplicate Logic",
@@ -61,7 +65,7 @@ REFACTORINGS = ["Move Class", "Move Method", "Extract Class", "Extract Component
 COLUMNS = ["id", "smell", "project", "namespace", "description",   # Designite's finding; id is its number in the prompt
            "refactoring_type",   # the refactorings the LLM applied for the smell
            "builds",             # yes or no
-           "tests_pass",         # yes, no, no_tests (no test project) or failing_before (they already fail before)
+           "tests_pass",         # yes, no, no_tests (no test project) or failing_before (no test passes before)
            "smell_removed",      # yes, no, renamed, or empty if Designite failed
            "found_as",           # renamed: the namespace Designite finds the smell in now
            "verdict"]
@@ -96,8 +100,8 @@ TOOLS = [
                       "must not exist yet.", path=FILE, new_path=FILE),
     tool("delete_file", "Delete a file, e.g. after its type moved to another file.", path=FILE),
     tool("build", "Build the solution with dotnet build. Shows the compiler errors, or that the build succeeded."),
-    tool("run_tests", "Run the solution's tests with dotnet test. Shows the output if a test fails, or that all "
-                      "tests passed."),
+    tool("run_tests", "Run the solution's tests with dotnet test. Shows the output if a test fails that passed "
+                      "before the refactoring, or says that there is none."),
     tool("submit_refactoring", "Submit the refactoring of all smells. Call this once, at the end, after your last "
                                "change.", summary=TEXT, smells={"type": "array", "items": ANSWER}),
 ]
@@ -135,13 +139,14 @@ def dotnet(worktree, command, sln):
     """Runs `dotnet build` or `dotnet test` on the C# projects of the solution. Returns (succeeded, output). They are
     given as a solution filter, since dotnet cannot build the others (e.g. C++). Options are environment variables,
     since the Microsoft.Testing.Platform test runner rejects MSBuild options; without node reuse no MSBuild process
-    stays behind and keeps files of the worktree open."""
+    stays behind and keeps files of the worktree open. The output is in English for run_tests()."""
     slnf = sln.with_name("refactor.slnf")
     slnf.write_text(json.dumps({"solution": {"path": sln.name, "projects": csprojs(sln)}}), encoding="utf-8")
     try:
         done = subprocess.run(["dotnet", command, str(slnf)], cwd=worktree, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=DOTNET_TIMEOUT,
-                              env={**os.environ, "MSBUILDDISABLENODEREUSE": "1", "DOTNET_NOLOGO": "1"})
+                              env={**os.environ, "MSBUILDDISABLENODEREUSE": "1", "DOTNET_NOLOGO": "1",
+                                   "DOTNET_CLI_UI_LANGUAGE": "en"})
     except subprocess.TimeoutExpired:
         return False, f"dotnet {command} timed out after {DOTNET_TIMEOUT // 60} minutes"
     finally:
@@ -154,12 +159,38 @@ def errors(output):
     return "\n".join(dict.fromkeys(l.strip() for l in output.splitlines() if re.search(r"\berror\b", l))) or output
 
 
+def run_tests(worktree, sln):
+    """Runs `dotnet test`. A failed test is named Class.Method(arguments), without its namespace, since the refactoring
+    can move it to another one."""
+    ok, output = dotnet(worktree, "test", sln)
+    failed = Counter()
+    for vstest, platform in FAILED_TEST.findall(output):
+        method, bracket, arguments = (vstest or platform).partition("(")
+        failed[".".join(method.split(".")[-2:]) + bracket + arguments] += 1
+    return Tests(ok, failed, sum(map(int, PASSED_TESTS.findall(output))), output)
+
+
+def regressions(before, now):
+    """What is worse in the test run `now` than in `before`, or "" if nothing: other tests fail, or fewer pass, e.g.
+    because the run crashed."""
+    new = now.failed - before.failed
+    if not new and now.passed >= before.passed and (now.ok or not before.ok):
+        return ""
+    return "\n".join([f"{before.passed} tests passed before, {now.passed} pass now.",
+                      f"Tests that fail only now: {', '.join(sorted(new)) or 'none'}", *now.output.splitlines()[-200:]])
+
+
+def test_result(tests):
+    """A test run for refactorings.json, or None if the tests did not run."""
+    return tests and {"passed": tests.passed, "failed": sorted(tests.failed.elements())}
+
+
 def track(worktree, p):
     """Adds a new file to Git, so that it is committed even if .gitignore matches its folder, e.g. build/."""
     git(worktree, "add", "--force", "--", p.relative_to(worktree).as_posix())
 
 
-def run_tool(worktree, sln, name, args):
+def run_tool(worktree, sln, tests_before, name, args):
     """The result of tool `name` on the working copy; ValueError, OSError or CalledProcessError on failure."""
     if name == "list_files":
         files = (p.relative_to(worktree) for p in resolve(worktree, args["path"]).rglob("*") if p.is_file())
@@ -177,8 +208,7 @@ def run_tool(worktree, sln, name, args):
         ok, output = dotnet(worktree, "build", sln)
         return "Build succeeded." if ok else errors(output)
     if name == "run_tests":
-        ok, output = dotnet(worktree, "test", sln)
-        return "All tests passed." if ok else "\n".join(output.splitlines()[-200:])
+        return regressions(tests_before, run_tests(worktree, sln)) or "No test fails that passed before."
     p, path = resolve(worktree, args["path"]), args["path"]
     if name == "read_file":
         lines = read(p)[0].splitlines()
@@ -276,10 +306,12 @@ def first_message(smells, sln, tests_before, graph):
     parts = ["<smells>"]
     for s in smells:
         parts += smell_lines(s["id"], s["designite"], s["files"])
-    tests = {"no_tests": "It has no test projects.", "yes": "It has test projects, and all tests pass.",
-             "failing_before": "It has test projects, but some tests already fail: do not try to fix those."}
+    tests = ("It has no test projects." if not tests_before else
+             "It has test projects, and all tests pass." if tests_before.ok else
+             "It has test projects, but some tests already fail, do not try to fix those: "
+             + (", ".join(sorted(tests_before.failed)) or "the test run itself fails"))
     parts += ["</smells>", "<dependency_graph>", graph, "</dependency_graph>",
-              f"The solution is {sln}. {tests[tests_before]}",
+              f"The solution is {sln}. {tests}",
               "Refactor the code so that the smells above are removed."]
     return "\n".join(parts)
 
@@ -357,25 +389,28 @@ def check_version(answer, worktree, sln, commit, smells, before, tests_before, c
     sha = commit_changes(worktree, "Refactor the architectural smells")
     checkout(worktree, sha)
     builds, build_output = dotnet(worktree, "build", sln)
-    passes, test_output = dotnet(worktree, "test", sln) if tests_before == "yes" else (True, "")
+    comparable = tests_before and (tests_before.ok or tests_before.passed)
+    tests = run_tests(worktree, sln) if comparable else None
+    worse = regressions(tests_before, tests) if comparable else ""
+    tests_pass = ("no_tests" if not tests_before else "failing_before" if not comparable else "no" if worse else "yes")
     after = smells_of(worktree, sha, cache)
     checkout(worktree, sha)   # for the agent's next changes
 
     answers = {a["smell_id"]: {"answer": a} for a in answer["smells"]}
     smells = [{**s, **answers.get(s["id"], {})} for s in smells]
-    rows = check(smells, before, after, "yes" if builds else "no",
-                 tests_before if tests_before != "yes" else "yes" if passes else "no")
+    rows = check(smells, before, after, "yes" if builds else "no", tests_pass)
     if not builds:
         result = "The build fails:\n" + errors(build_output)
-    elif not passes:
-        result = "Tests that passed before fail now:\n" + "\n".join(test_output.splitlines()[-200:])
+    elif worse:
+        result = "The tests fail:\n" + worse
     else:
         result = smells_now(smells, before, after) if after else None
     verdicts = Counter(r["verdict"] for r in rows)
     return {"summary": answer["summary"], "smells": smells, "rows": rows, "result": result,
             "patch": git(worktree, "diff", commit, sha),
-            "counts": {"commit": sha, "usable": builds and passes and after is not None, "fixed": verdicts["fixed"],
-                       "new": verdicts["new_smell"], "smells": len(rows) - verdicts["fixed"]}}
+            "counts": {"commit": sha, "usable": builds and not worse and after is not None, "fixed": verdicts["fixed"],
+                       "new": verdicts["new_smell"], "smells": len(rows) - verdicts["fixed"],
+                       "tests": test_result(tests)}}
 
 
 def best(versions):
@@ -432,7 +467,7 @@ def refactor(client, repo, commit, repo_dir, worktree, sln, out, out_feedback):
         say("warning: Designite's smells differ from those of scripts/analyze.sh (RQ1 and RQ2)")
     project_texts = [read(sln.parent / p.replace("\\", "/"))[0] for p in csprojs(sln)]
     has_tests = any(map(TEST_PROJECT.search, project_texts))
-    tests_before = "no_tests" if not has_tests else "yes" if dotnet(worktree, "test", sln)[0] else "failing_before"
+    tests_before = run_tests(worktree, sln) if has_tests else None
 
     smells, declared = [], class_files(repo_dir, projects(repo_dir))
     for d in sorted(before.values(), key=lambda d: (d["Project"], d["Namespace"], d["Smell"])):
@@ -440,7 +475,8 @@ def refactor(client, repo, commit, repo_dir, worktree, sln, out, out_feedback):
             smells.append({"id": len(smells) + 1, "designite": d, "files": files})
         else:
             say(f"{d['Smell']} in {d['Namespace']}: no files found for its classes, skipped")
-    say(f"{len(smells)} smells, tests before: {tests_before}")
+    say(f"{len(smells)} smells, " + (f"tests before: {tests_before.passed} passed, {len(tests_before.failed)} failed"
+                                     if tests_before else "no tests"))
     text = first_message(smells, sln.relative_to(worktree).as_posix(), tests_before, dependency_graph(out.name))
     (out / "prompt.md").write_text(text + "\n", encoding="utf-8")
 
@@ -450,7 +486,8 @@ def refactor(client, repo, commit, repo_dir, worktree, sln, out, out_feedback):
         """Checks and saves a version. Returns the feedback for the agent, or None to end the session."""
         versions.append(check_version(answer, worktree, sln, commit, smells, before, tests_before, out / "designite"))
         counts = [v["counts"] for v in versions]
-        session = {"versions": counts, "steps": steps, "usage": usage, "context": context}
+        session = {"tests_before": test_result(tests_before), "versions": counts, "steps": steps, "usage": usage,
+                   "context": context}
         if len(versions) == 1:
             save(out, repo, commit, versions[0], session)
         save(out_feedback, repo, commit, best(versions), session)
@@ -466,7 +503,7 @@ def refactor(client, repo, commit, repo_dir, worktree, sln, out, out_feedback):
     try:
         *_, context = explore(
             client, text, SYSTEM, [t for t in TOOLS if has_tests or t["name"] != "run_tests"],
-            lambda tool_name, args: run_tool(worktree, sln, tool_name, args),
+            lambda tool_name, args: run_tool(worktree, sln, tests_before, tool_name, args),
             "submit_refactoring", "Finish the refactoring and submit it with submit_refactoring.",
             on_step=lambda n, step: say(f"step {n}: {', '.join(c['tool'] for c in step['calls'])}"),
             on_submit=submitted)
