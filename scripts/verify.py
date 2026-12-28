@@ -62,10 +62,15 @@ def designite_ok(log):
             and "trial version allows" not in log and not re.search(r"Total classes: 0(?!\d)", log))
 
 
+def csproj_files(sln):
+    """The .csproj files the .sln lists. Some can be missing from the repo."""
+    listed = re.findall(r'"([^"]+\.csproj)"', sln.read_text(encoding="utf-8-sig", errors="replace"))
+    return [sln.parent / p.replace("\\", "/") for p in listed]
+
+
 def all_analyzed(sln, out):
     """Whether Designite analyzed every .csproj of the .sln that exists, as in analyze.sh."""
-    listed = re.findall(r'"([^"]+\.csproj)"', sln.read_text(encoding="utf-8-sig", errors="replace"))
-    expected = sum((sln.parent / p.replace("\\", "/")).is_file() for p in listed)
+    expected = sum(p.is_file() for p in csproj_files(sln))
     summary = out / "Designite_AnalysisSummary.csv"
     lines = summary.read_text(encoding="utf-8-sig", errors="replace").splitlines() if summary.is_file() else []
     analyzed = lines[1].split(",")[0].strip() if len(lines) > 1 else ""
@@ -112,10 +117,13 @@ def run_designite(worktree, sha, out):
                                   cwd=DESIGNITE_DIR, stdout=f, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
         return done.returncode == 0 and designite_ok(log.read_text(errors="replace")) and all_analyzed(sln, out)
 
-    if RESTORE:
+    if RESTORE:   # as in analyze.sh: if the .sln lists missing projects, the existing ones are restored one by one
+        listed = csproj_files(sln)
+        existing = [p for p in listed if p.is_file()]
         with open(out / "restore.log", "w") as f:
-            subprocess.run(["dotnet", "restore", str(sln)], stdout=f, stderr=subprocess.STDOUT,
-                           stdin=subprocess.DEVNULL)
+            for target in [sln] if existing == listed else existing:
+                subprocess.run(["dotnet", "restore", str(target)], stdout=f, stderr=subprocess.STDOUT,
+                               stdin=subprocess.DEVNULL)
     if attempt():
         return True
     if RESTORE:   # some repos make Designite crash once restored: retry without the restore output

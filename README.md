@@ -83,6 +83,7 @@ e.g. `output/llm/1shot-general/` or `output/explanations_none/`.
 
 - with more than 30,000 lines of C#, so that one LLM request stays under ~420k tokens
 - with fewer than 3 namespaces, which have (almost) no architecture smells
+- without tests, since RQ3 runs them to check a refactoring (the testbed is kept)
 - that Designite cannot analyze: no `.sln` or `.slnx`, an old-style `.csproj`, or two
   projects of the same name
 

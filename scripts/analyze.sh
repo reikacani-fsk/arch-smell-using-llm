@@ -49,6 +49,17 @@ sln_projects() {
   done
 }
 
+# restore <sln>: runs dotnet restore. It fails for a .sln that lists projects missing from the repo, without restoring
+# any: the existing ones are then restored one by one
+restore() {
+  [ -n "$(sln_projects "$1" missing)" ] || { dotnet restore "$(winpath "$1")" </dev/null; return; }
+  local p failed=0
+  while read -r p; do
+    dotnet restore "$(winpath "$(dirname "$1")/$p")" </dev/null || failed=1
+  done < <(sln_projects "$1" existing)
+  return $failed
+}
+
 # designite <sln> <name>: runs Designite into output/designite/<name>/. Fails unless Designite finished
 # ("Processing complete") without an exception, was not stopped by the free edition's size limit, found classes
 # and analyzed every project of the .sln that exists: otherwise it can end with no, empty or partial results and
@@ -132,7 +143,7 @@ printf '%s\n' "$ALL" | while read -r repo; do
 
   # 4) restore and run Designite
   if $RESTORE; then
-    dotnet restore "$(winpath "$sln")" > "$OUT/logs/$name-restore.log" 2>&1 </dev/null \
+    restore "$sln" > "$OUT/logs/$name-restore.log" 2>&1 \
       || echo "    restore failed (see output/designite/logs/$name-restore.log)"
   fi
 
