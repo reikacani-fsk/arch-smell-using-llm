@@ -1,13 +1,9 @@
 """Puts the architectural smells found by Designite and by each LLM prompt variant (output/llm/<N>shot/, output/llm/history/) side by side.
-Variants with the general definitions (llm_analyze.py --prompt general) are named <N>shot-general and history-general.
+A variant is a context (0shot, 1shot, 2shot, history) and the smell definitions (no suffix: exact, -general, -none).
 Only repos that every variant has a result for are compared, so all variants are scored on the same repos. The RQ2
 testbed (testbed/ground_truth.json) is left out.
 Usage:   python scripts/compare.py
-Output:  output/comparison/counts.csv      per repo, project and smell: number of instances found by Designite, and for each
-                                           variant (0shot, ..., history, 0shot-general, ...) the number found by the
-                                           LLM, the difference (llm - designite) and the number of namespaces flagged
-                                           by both
-         output/comparison/instances.csv  every smell instance found by Designite or an LLM variant, one row each
+Output:  output/comparison/instances.csv  every smell instance found by Designite or an LLM variant, one row each
          output/comparison/scores.csv     per variant and smell, for all smells together and as macro F1: how well the LLM
                                            agrees with Designite, summed over the repos (see below)
 
@@ -50,6 +46,8 @@ LLM = ROOT / "output" / "llm"
 OUT = ROOT / "output" / "comparison"
 SMELLS = ["Cyclic Dependency", "Unstable Dependency", "Ambiguous Interface", "God Component",
           "Feature Concentration", "Scattered Functionality", "Dense Structure"]
+VARIANTS = [context + prompt for prompt in ("", "-general", "-none")   # no suffix: exact definitions
+            for context in ("0shot", "1shot", "2shot", "history")]
 ALL = "All smells"
 MACRO = "Macro F1"
 ALL_PROJECTS = "<All projects included>"   # Designite's project for Dense Structure
@@ -59,7 +57,7 @@ DECLARATION = re.compile(r"\b(?:class|interface|record(?:\s+(?:class|struct))?|s
 
 
 def variant_name(context, prompt):
-    """The variant of a context (0shot, 1shot, ..., history) and prompt: "0shot", "0shot-general", ..."""
+    """The variant of a context and the prompt with the definitions: "0shot", "0shot-general", ..."""
     return context if prompt == "exact" else f"{context}-{prompt}"
 
 
@@ -81,16 +79,15 @@ def project_name(name):
 
 
 def designite(name, base=DESIGNITE):
-    """Designite rows (only the smells above) and the analyzed projects, which have a file even without smells."""
-    rows, projects = [], []
+    """The smells above that Designite found."""
+    rows = []
     for f in sorted((base / name).glob("Designite_*_ArchSmells.csv")):
-        projects.append(project_name(f.name[len("Designite_"):-len("_ArchSmells.csv")]))
         for r in read(f):
             if r["Smell"] in SMELLS:
                 # Designite writes commas as "'": its list separator "' " becomes "; " as in the LLM results
                 rows.append({**r, "Project": project_name(r["Project"]),
                              "Participating classes": r["Participating classes"].replace("' ", "; ")})
-    return rows, projects
+    return rows
 
 
 def simple_names(row):
@@ -193,11 +190,10 @@ def scores(found):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    variants = sorted((p.name for p in LLM.iterdir() if p.is_dir()), key=lambda v: variant_parts(v)[::-1]) \
-        if LLM.is_dir() else []
+    variants = [v for v in VARIANTS if any((LLM / v).glob("*/ArchSmells.csv"))]
     if not variants:
         raise SystemExit("No LLM results in output/llm/ - run python scripts/llm_analyze.py first.")
-    counts, instances, found = [], [], {}
+    instances, found = [], {}
     for repo_dir in sorted(p for p in DESIGNITE.iterdir()
                            if p.is_dir() and p.name not in ("logs", TESTBED.replace("/", "_"))):
         name = repo_dir.name
@@ -205,7 +201,7 @@ def main():
         if missing:
             print(f"{name}: no LLM result for {', '.join(missing)}, skipped")
             continue
-        designite_rows, projects = designite(name)
+        designite_rows = designite(name)
         kept = visible(name, designite_rows)
         if kept is None:
             print(f"{name}: not in repos/, generated code not left out")
@@ -215,8 +211,6 @@ def main():
                       "left out")
             designite_rows = kept
         results = {"designite": designite_rows, **{v: read(LLM / v / name / "ArchSmells.csv") for v in variants}}
-        projects += sorted({r["Project"] for rows in results.values() for r in rows} - set(projects))
-
         known = namespaces(name, [r for rows in results.values() for r in rows])
         for v in variants:
             found.setdefault(v, []).append((designite_rows, results[v], matches(designite_rows, results[v], known)))
@@ -226,25 +220,15 @@ def main():
                            "namespace": r["Namespace"], "participating_classes": r["Participating classes"],
                            "description": r["Description"]} for r in rows]
 
-        for project in projects:
-            for smell in SMELLS:
-                found_in = {tool: [r["Namespace"] for r in rows if r["Project"] == project and r["Smell"] == smell]
-                            for tool, rows in results.items()}
-                row = {"repo": name, "project": project, "smell": smell, "designite": len(found_in["designite"])}
-                for v in variants:
-                    row.update({v: len(found_in[v]), f"{v}_difference": len(found_in[v]) - len(found_in["designite"]),
-                                f"{v}_common_namespaces": len(set(found_in[v]) & set(found_in["designite"]))})
-                counts.append(row)
-
     instances.sort(key=lambda r: (r["repo"], r["project"], r["smell"], r["namespace"], r["tool"]))
     score_rows = scores(found)
-    for file, rows in (("counts.csv", counts), ("instances.csv", instances), ("scores.csv", score_rows)):
+    for file, rows in (("instances.csv", instances), ("scores.csv", score_rows)):
         if rows:
             with open(OUT / file, "w", newline="", encoding="utf-8") as f:
-                w = csv.DictWriter(f, fieldnames=list(rows[0]))
+                w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
                 w.writeheader()
                 w.writerows(rows)
-    print(f"{len(counts)} counts, {len(instances)} instances, {len(score_rows)} scores -> output/comparison/")
+    print(f"{len(instances)} instances, {len(score_rows)} scores -> output/comparison/")
     for s in score_rows:
         if s["smell"] == ALL:
             macro = next(r["f1"] for r in score_rows if r["variant"] == s["variant"] and r["smell"] == MACRO)

@@ -5,12 +5,13 @@ asked for the last one; only the testbed tells them apart (testbed/score.py).
 A smell found at another commit is the same smell if smell, project and namespace match. For Scattered Functionality the
 components Designite lists must match too, and for Cyclic Dependency they replace the namespace (see key).
 Designite runs as in analyze.sh (restore first; if Designite then crashes, again without restore) in a temporary git
-worktree, so repos/ stays at the analyzed commit. Results are cached per commit and shared by all smells.
+worktree, so repos/ stays at the analyzed commit. Results are cached per commit and shared by all smells and prompts.
 Needs:   Windows (Designite), tools/designite/DesigniteConsole.dll, and explanations from scripts/explain.py
-Usage:   python scripts/verify.py                     all repos with explanations
+Usage:   python scripts/verify.py                     all repos with explanations, of both prompts (exact and none)
          python scripts/verify.py owner/repo [...]    only the given repos
 Output:  output/verification/<owner>_<repo>/verification.csv     one row per smell, see COLUMNS
          output/verification/<owner>_<repo>/designite/<commit>/  Designite's ArchSmells files and logs per commit
+         output/verification_none/<owner>_<repo>/verification.csv     the same for output/explanations_none/
 """
 import argparse
 import csv
@@ -20,11 +21,10 @@ import shutil
 import subprocess
 
 from compare import designite
-from explain import git, revision
+from explain import OUT as EXPLANATIONS, git, revision
 from llm_analyze import ROOT
 
-EXPLANATIONS = ROOT / "output" / "explanations"
-OUT = ROOT / "output" / "verification"
+OUT = {"exact": ROOT / "output" / "verification", "none": ROOT / "output" / "verification_none"}
 DESIGNITE_DIR = ROOT / "tools" / "designite"
 RESTORE = True                         # as in analyze.sh
 COLUMNS = {
@@ -148,7 +148,7 @@ def smells_at(worktree, sha, cache):
         (out / ("done" if ok else "failed")).touch()
     if (out / "failed").exists():
         return None
-    return {key(r) for r in designite(sha, base=cache)[0]}
+    return {key(r) for r in designite(sha, base=cache)}
 
 
 def verify(smell, repo_dir, commit, at):
@@ -183,20 +183,21 @@ def verify(smell, repo_dir, commit, at):
 def main(selected):
     if not (DESIGNITE_DIR / "DesigniteConsole.dll").is_file():
         raise SystemExit("Missing tools/designite/DesigniteConsole.dll - put Designite there.")
-    names = [r.replace("/", "_") for r in selected] or \
-            sorted(p.parent.name for p in EXPLANATIONS.glob("*/explanations.json"))
+    jobs = [(prompt, name) for prompt, folder in EXPLANATIONS.items()
+            for name in [r.replace("/", "_") for r in selected] or
+            sorted(p.parent.name for p in folder.glob("*/explanations.json"))]
 
-    for name in names:
-        print(name)
-        file, repo_dir = EXPLANATIONS / name / "explanations.json", ROOT / "repos" / name
+    for prompt, name in jobs:
+        print(f"{name}, prompt {prompt}")
+        file, repo_dir = EXPLANATIONS[prompt] / name / "explanations.json", ROOT / "repos" / name
         if not file.is_file() or not repo_dir.is_dir():
             print("    no explanations or not in repos/ - run scripts/explain.py first, skipped")
             continue
         data = json.loads(file.read_text(encoding="utf-8"))
         commit = git(repo_dir, "rev-parse", data["commit"]).strip()
-        out = OUT / name
+        out = OUT[prompt] / name
         out.mkdir(parents=True, exist_ok=True)
-        cache = out / "designite"
+        cache = OUT["exact"] / name / "designite"
 
         worktree = ROOT / "repos" / f"{name}.verify"
         shutil.rmtree(worktree, ignore_errors=True)

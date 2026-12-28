@@ -1,14 +1,16 @@
 """Asks an LLM agent to explain how and when each architectural smell found by Designite emerged (RQ2).
 One agent session per project: the LLM gets all Designite smells of the project (with their participating classes and
-the files declaring them) and the smell definitions from prompts/arch_smells.md, but no history. It explores the git
-history itself with read-only tools (git_log, git_show, read_file, list_files, grep), limited to the analyzed commit
-and its ancestors, and ends by calling submit_explanations. prompts/explain_smell.md is the system prompt.
+the files declaring them) and, unless --prompt none, the exact definitions of those smells from prompts/arch_smells.md,
+but no history. It explores the git history itself with read-only tools (git_log, git_show, read_file, list_files,
+grep), limited to the analyzed commit and its ancestors, and ends by calling submit_explanations.
+prompts/explain_smell.md is the system prompt.
 Designite reports Dense Structure for "<All projects included>", so it gets its own session.
 Commits the LLM cites that are not in the analyzed history (invented ones) are recorded as unknown_commits.
 Finished repos are skipped, those with a failed session run again; delete a repo's output folder to run it again.
 Needs:   repos cloned by scripts/analyze.sh, Designite results in output/designite/, and ANTHROPIC_API_KEY in .env
 Usage:   python scripts/explain.py                     all repos with Designite results
          python scripts/explain.py owner/repo [...]    only the given repos
+         python scripts/explain.py --prompt none [...] without the smell definitions -> output/explanations_none/
 Output:  output/explanations/<owner>_<repo>/explanations.json   per smell: Designite's finding, its files,
                                                                 the LLM's answer and unknown_commits; per session:
                                                                 every step (text and tool calls), token usage, and
@@ -34,9 +36,9 @@ except ImportError:
 from compare import DESIGNITE, designite
 from llm_analyze import EFFORT, MODEL, ROOT, projects
 
-OUT = ROOT / "output" / "explanations"
-SYSTEM = (ROOT / "prompts" / "explain_smell.md").read_text(encoding="utf-8")
+OUT = {"exact": ROOT / "output" / "explanations", "none": ROOT / "output" / "explanations_none"}   # --prompt
 DEFINITIONS = (ROOT / "prompts" / "arch_smells.md").read_text(encoding="utf-8")
+UNIT = DEFINITIONS[DEFINITIONS.index("# Unit of analysis"):DEFINITIONS.index("# Architectural smells")].strip()
 ALL_PROJECTS = "<All projects included>"   # Designite's project for Dense Structure
 MAX_STEPS = 200             # model turns per session; a session that has not submitted by then fails
 SUBMIT_STEPS = 10           # in the last steps of a session the model is asked to submit right away
@@ -100,6 +102,12 @@ TOOLS = [
 def git(repo_dir, *args):
     return subprocess.run(["git", "-c", "core.quotepath=off", "-C", str(repo_dir), *args],
                           capture_output=True, text=True, encoding="utf-8", errors="replace", check=True).stdout
+
+
+def prompt_text(file, prompt):
+    """prompts/`file` for --prompt `prompt`: text in <exact> tags is only for `exact`, text in <none> tags for `none`."""
+    text, other = (ROOT / "prompts" / file).read_text(encoding="utf-8"), {"exact": "none", "none": "exact"}[prompt]
+    return re.sub(rf"</?{prompt}>", "", re.sub(rf"<{other}>.*?</{other}>", "", text, flags=re.S))
 
 
 def definition(smell):
@@ -183,7 +191,7 @@ def run_tool(repo_dir, commit, name, args):
     raise ValueError(f"unknown tool '{name}'")
 
 
-def first_message(project, smells, commit):
+def first_message(project, smells, commit, prompt):
     parts = [f'<smells project="{project}">']
     for i, s in enumerate(smells, 1):
         d = s["designite"]
@@ -195,10 +203,10 @@ def first_message(project, smells, commit):
                   "Files: " + ", ".join(s["files"]),
                   "</smell>"]
     parts.append("</smells>")
-    parts.append("<definitions>")
-    for name in dict.fromkeys(s["designite"]["Smell"] for s in smells):
-        parts.append(f"## {name}\n{definition(name)}")
-    parts.append("</definitions>")
+    if prompt == "exact":
+        names = dict.fromkeys(s["designite"]["Smell"] for s in smells)
+        parts += ["<definitions>", UNIT, "# Architectural smells",
+                  *(f"## {name}\n{definition(name)}" for name in names), "</definitions>"]
     parts.append(f"The analyzed version is commit {commit[:10]}. Explain for each smell above how and when it emerged.")
     return "\n".join(parts)
 
@@ -347,15 +355,15 @@ def finished(out, commit):
     return result["commit"] == commit and not any("error" in s for s in result["smells"])
 
 
-def main(selected):
+def main(selected, prompt):
     with open(ROOT / "data" / "subjects.csv", newline="") as f:
         subjects = {s["repo"]: s for s in csv.DictReader(f)}
-    client = anthropic.Anthropic()
+    client, system = anthropic.Anthropic(), prompt_text("explain_smell.md", prompt)
 
     for repo in dict.fromkeys(selected) or [r for r in subjects if (DESIGNITE / r.replace("/", "_")).is_dir()]:
         print(repo)
         subject, name = subjects.get(repo), repo.replace("/", "_")
-        repo_dir, out = ROOT / "repos" / name, OUT / name
+        repo_dir, out = ROOT / "repos" / name, OUT[prompt] / name
         if not subject:
             print("    not in data/subjects.csv, skipped")
             continue
@@ -371,7 +379,7 @@ def main(selected):
 
         # the smells of each project, with the files declaring their participating classes
         groups = {}
-        for d in sorted(designite(name)[0], key=lambda d: (d["Project"], d["Namespace"], d["Smell"])):
+        for d in sorted(designite(name), key=lambda d: (d["Project"], d["Namespace"], d["Smell"])):
             files = smell_files(declared, d)
             if not files:
                 print(f"    {d['Smell']} in {d['Namespace']}: no files found for its classes, skipped")
@@ -381,13 +389,13 @@ def main(selected):
         all_smells, sessions = [], []
         for project, smells in groups.items():
             all_smells += smells
-            text = first_message(project, smells, commit)
+            text = first_message(project, smells, commit, prompt)
             prompt_file = out / "prompts" / (re.sub(r"[^\w.-]", "_", project) + ".md")
             prompt_file.write_text(text + "\n", encoding="utf-8")
             label = f"    {project}: {len(smells)} smells"
             try:
                 submitted, steps, usage, context = explore(
-                    client, text, SYSTEM, TOOLS, lambda tool_name, args: run_tool(repo_dir, commit, tool_name, args),
+                    client, text, system, TOOLS, lambda tool_name, args: run_tool(repo_dir, commit, tool_name, args),
                     "submit_explanations", "Submit your explanations of all smells with submit_explanations.")
             except (anthropic.APIError, RuntimeError) as e:
                 print(f"{label}: LLM failed: {e}")
@@ -408,7 +416,7 @@ def main(selected):
                   f"{sum(len(st['calls']) for st in steps)} tool calls{context_note(context)}")
 
         (out / "explanations.json").write_text(json.dumps(
-            {"repo": repo, "commit": subject["commit"], "model": MODEL, "effort": EFFORT,
+            {"repo": repo, "commit": subject["commit"], "model": MODEL, "effort": EFFORT, "prompt": prompt,
              "smells": all_smells, "sessions": sessions}, indent=2), encoding="utf-8")
         (out / "explanations.md").write_text(markdown(repo, all_smells), encoding="utf-8")
         print(f"    -> {out.relative_to(ROOT).as_posix()}/")
@@ -418,4 +426,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("repos", nargs="*",
                         help="owner/repo as in data/subjects.csv (default: all with Designite results)")
-    main(parser.parse_args().repos)
+    parser.add_argument("--prompt", choices=OUT, default="exact",
+                        help="give the agent Designite's exact smell definitions or none (default: exact)")
+    args = parser.parse_args()
+    main(args.repos, args.prompt)

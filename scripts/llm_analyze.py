@@ -1,23 +1,22 @@
 """Asks an LLM to detect the architectural smells of each repo in repos/ (same code version and projects as Designite).
 The LLM gets the .cs files MSBuild compiles for the C# projects in the .sln closest to the repo root (the code Designite
-analyzes), and the smell definitions as system prompt: Designite's exact rules (prompts/arch_smells.md, default) or,
-with --prompt general, general definitions without its rules (prompts/arch_smells_general.md).
-With --shots N it first sees the N worked examples in prompts/examples/1..N (code as a user turn, answer.json as reply).
-With --history it also gets a summary of the repo's git history up to the analyzed commit (see history.py), 0-shot only.
-Each combination is a variant: 0shot, 1shot, 2shot, history, and the same with -general. The RQ2 testbed is skipped.
+analyzes). A variant (VARIANTS in compare.py) is a context and the smell definitions in the system prompt, e.g. 1shot-none:
+  0shot, 1shot, 2shot  after 0, 1 or 2 worked examples from prompts/examples/ (code as a user turn, answer.json as reply)
+  history              0-shot, plus a summary of the repo's git history up to the analyzed commit (history.py)
+  no suffix            Designite's exact rules (prompts/arch_smells.md)
+  -general             general definitions without its rules (prompts/arch_smells_general.md)
+  -none                only the names of the smells (prompts/arch_smells_none.md)
+The testbed is skipped.
 Every variant of every repo is an independent request; all are sent as one batch (Message Batches API: half the price,
 done within an hour in most cases, 24 at most). Finished variants are skipped; delete a result's folder to run it again.
 If the script stops before the answers are saved, the next run collects them. It also sends failed requests again.
 Needs:   repos cloned by scripts/analyze.sh, the .NET SDK (8 or later), pip install -r requirements.txt, and ANTHROPIC_API_KEY in .env (see .env-example)
-Usage:   python scripts/llm_analyze.py [--shots N]                      all repos with Designite results (default N = 0)
-         python scripts/llm_analyze.py [--shots N] owner/repo [...]     only the given repos
-         python scripts/llm_analyze.py --history [owner/repo ...]       code + git history (default: all repos with Designite results)
-         python scripts/llm_analyze.py --prompt general [...]           any of the above with the general definitions
-         python scripts/llm_analyze.py --all [owner/repo ...]           all variants
-Output:  output/llm/<N>shot/<owner>_<repo>/ArchSmells.csv   one row per smell instance, like Designite's *_ArchSmells.csv
-         output/llm/<N>shot/<owner>_<repo>/response.json    model, prompt, shots, token usage and the raw answer
-         output/llm/history/<owner>_<repo>/                 the same for --history, plus history.md (the summary given)
-         output/llm/<N>shot-general/, history-general/      the same with --prompt general
+Usage:   python scripts/llm_analyze.py                         all variants, all repos with Designite results
+         python scripts/llm_analyze.py owner/repo [...]        only the given repos
+         python scripts/llm_analyze.py --variant 0shot [...]   only the given variant
+Output:  output/llm/<variant>/<owner>_<repo>/ArchSmells.csv    one row per smell instance, like Designite's *_ArchSmells.csv
+         output/llm/<variant>/<owner>_<repo>/response.json     model, prompt, shots, token usage and the raw answer
+         output/llm/history*/<owner>_<repo>/history.md         the history summary the LLM got
          output/llm/batch.json                              the batch that was sent, until its answers are saved
 """
 import argparse
@@ -32,7 +31,7 @@ import anthropic
 from dotenv import load_dotenv
 
 import history
-from compare import ALL_PROJECTS, DESIGNITE, SMELLS, TESTBED, read as read_csv, variant_name, variant_parts
+from compare import ALL_PROJECTS, DESIGNITE, SMELLS, TESTBED, VARIANTS, read as read_csv, variant_parts
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(ROOT / ".env")
@@ -43,10 +42,8 @@ CONTEXT = 1_000_000   # the model's context window: repos whose prompt and answe
 MAX_TOKENS = 100_000  # the longest answer, thinking included
 MAX_RETRIES = 10      # of an API call after a dropped connection or an overloaded API
 POLL = 60             # seconds between two checks whether the batch has ended
-PROMPTS = {"exact": "arch_smells.md", "general": "arch_smells_general.md"}   # --prompt: the smell definitions
+PROMPTS = {"exact": "arch_smells.md", "general": "arch_smells_general.md", "none": "arch_smells_none.md"}
 EXAMPLES = sorted((p for p in (ROOT / "prompts" / "examples").iterdir() if p.is_dir()), key=lambda p: int(p.name))
-VARIANTS = [variant_name(context, definitions) for definitions in PROMPTS
-            for context in [*(f"{n}shot" for n in range(len(EXAMPLES) + 1)), "history"]]   # --all
 BATCH = OUT / "batch.json"
 
 
@@ -268,16 +265,6 @@ def main(selected, variants):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("repos", nargs="*", help="owner/repo as in data/subjects.csv (default: all with Designite results)")
-    context = parser.add_mutually_exclusive_group()
-    context.add_argument("--shots", type=int, default=0, choices=range(len(EXAMPLES) + 1),
-                         help="number of worked examples from prompts/examples/ shown before the repo")
-    context.add_argument("--history", action="store_true",
-                         help="also give the LLM a summary of the git history (0-shot only)")
-    context.add_argument("--all", action="store_true", help=f"all variants: {', '.join(VARIANTS)}")
-    parser.add_argument("--prompt", choices=PROMPTS,
-                        help="smell definitions: Designite's exact rules or general ones (default: exact)")
+    parser.add_argument("--variant", choices=VARIANTS, help="only this variant (default: all)")
     args = parser.parse_args()
-    if args.all and args.prompt:
-        parser.error("--all already includes both prompts")
-    main(args.repos, VARIANTS if args.all else
-         [variant_name("history" if args.history else f"{args.shots}shot", args.prompt or "exact")])
+    main(args.repos, [args.variant] if args.variant else VARIANTS)

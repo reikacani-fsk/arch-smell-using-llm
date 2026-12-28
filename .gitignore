@@ -6,5 +6,5 @@ tools/*
 .DS_Store
 repos/**
 .env
-output/explanations/*/prompts/*
+output/explanations*/*/prompts/*
 old-results

@@ -3,8 +3,8 @@ One session per repo, for all its smells at once, in a git worktree at the analy
 same time, but Designite only one at a time. Finished repos are skipped; delete a repo's output folders to run it again.
   1. Designite, dotnet build and dotnet test run on the unchanged code (the baseline).
   2. The agent gets every smell and Designite's namespace dependency graph; the system prompt
-     (prompts/refactor_smell.md) has Designite's rules from prompts/arch_smells.md. It reads and edits the code, can
-     build and test it, but cannot run Designite, and ends with submit_refactoring.
+     (prompts/refactor_smell.md) has Designite's rules from prompts/arch_smells.md, unless --prompt none. It reads and
+     edits the code, can build and test it, but cannot run Designite, and ends with submit_refactoring.
   3. The submitted version is committed and checked with dotnet build, dotnet test and Designite. The first version is
      the result without feedback. Only then does the agent learn what the checks found (prompts/refactor_feedback.md):
      it improves its code and submits again, up to ROUNDS times, until no smell is left or it changes nothing more. Its
@@ -16,15 +16,17 @@ Needs:   Windows (Designite), the .NET SDK, tools/designite/DesigniteConsole.dll
          scripts/analyze.sh, and ANTHROPIC_API_KEY in .env
 Usage:   python scripts/refactor.py                     all repos with Designite results
          python scripts/refactor.py owner/repo [...]    only the given repos
+         python scripts/refactor.py --prompt none [...] without the smell definitions
 Output:  output/refactoring/<owner>_<repo>/             the first version, without feedback
          output/refactoring_feedback/<owner>_<repo>/    the best version, with feedback
+         output/refactoring_none[_feedback]/            the same for --prompt none
            refactoring.csv      one row per smell, and one per new smell (without id), see COLUMNS
            refactorings.json    the smells with the LLM's answers and verdicts, and the session (the smells and test
                                 results of each version, the tests before, steps, token usage)
            refactorings.md      the same, readable
            refactoring.patch    the code changes
            done                 the analyzed commit, written when the session has ended without an error
-         only in output/refactoring/<owner>_<repo>/
+         not in output/refactoring_feedback/
            prompt.md            the first message of the session
            designite/<commit>/  Designite's results before the refactoring and for each version
 """
@@ -42,15 +44,15 @@ from collections import Counter, namedtuple
 import anthropic
 
 from compare import DESIGNITE, designite, read as read_csv, simple_names
-from explain import DEFINITIONS, PAGE_LINES, START, class_files, context_note, explore, git, page, smell_files, tool
+from explain import (DEFINITIONS, PAGE_LINES, START, class_files, context_note, explore, git, page, smell_files,
+                     prompt_text, tool)
 from llm_analyze import EFFORT, MODEL, ROOT, projects
 from verify import DESIGNITE_DIR, key, remove_worktree, smells_at, solution
 
-OUT = ROOT / "output" / "refactoring"
-OUT_FEEDBACK = ROOT / "output" / "refactoring_feedback"
+# --prompt: the output folders without and with feedback
+OUT = {"exact": [ROOT / "output" / "refactoring", ROOT / "output" / "refactoring_feedback"],
+       "none": [ROOT / "output" / "refactoring_none", ROOT / "output" / "refactoring_none_feedback"]}
 RULES = DEFINITIONS[DEFINITIONS.index("# Unit of analysis"):DEFINITIONS.index("# Reporting rules")].strip()
-SYSTEM = (ROOT / "prompts" / "refactor_smell.md").read_text(encoding="utf-8").replace("{rules}", RULES)
-FEEDBACK = (ROOT / "prompts" / "refactor_feedback.md").read_text(encoding="utf-8")
 ROUNDS = 5                  # how often the agent can improve its refactoring after the first version
 PARALLEL = 4                # how many repos run at the same time
 SLOTS = threading.Semaphore(PARALLEL)
@@ -326,7 +328,7 @@ def smells_of(worktree, sha, cache):
     with LOCK:
         if smells_at(worktree, sha, cache) is None:
             return None
-    return {key(d): d for d in designite(sha, base=cache)[0]}
+    return {key(d): d for d in designite(sha, base=cache)}
 
 
 def renamed_smells(before, after):
@@ -434,7 +436,7 @@ def markdown(repo, summary, smells, rows):
     return "\n".join(lines + [""])
 
 
-def save(out, repo, commit, version, session):
+def save(out, repo, commit, prompt, version, session):
     """Writes the results of a version to `out`."""
     smells, rows = version["smells"], version["rows"]
     with open(out / "refactoring.csv", "w", newline="", encoding="utf-8") as f:
@@ -442,7 +444,7 @@ def save(out, repo, commit, version, session):
         w.writeheader()
         w.writerows(rows)
     (out / "refactorings.json").write_text(json.dumps(
-        {"repo": repo, "commit": commit, "model": MODEL, "effort": EFFORT,
+        {"repo": repo, "commit": commit, "model": MODEL, "effort": EFFORT, "prompt": prompt,
          "smells": [{**s, "verdict": r["verdict"]} for s, r in zip(smells, rows)],
          "session": {"summary": version["summary"], "commit_after": version["counts"]["commit"], **session}},
         indent=2), encoding="utf-8")
@@ -457,7 +459,7 @@ def say(text):
     print(f"{threading.current_thread().name}: {text}\n", end="", flush=True)
 
 
-def refactor(client, repo, commit, repo_dir, worktree, sln, out, out_feedback):
+def refactor(client, repo, commit, repo_dir, worktree, sln, prompt, out, out_feedback):
     """Runs the baseline and the agent session with its checks for one repo. Writes the first version to `out` and the
     best one to `out_feedback`."""
     before = smells_of(worktree, commit, out / "designite")
@@ -466,7 +468,7 @@ def refactor(client, repo, commit, repo_dir, worktree, sln, out, out_feedback):
     if before is None or not builds:
         say("skipped, fails at the analyzed commit: " + ("Designite" if before is None else errors(output)[:500]))
         return
-    if before.keys() != {key(d) for d in designite(out.name)[0]}:
+    if before.keys() != {key(d) for d in designite(out.name)}:
         say("warning: Designite's smells differ from those of scripts/analyze.sh (RQ1 and RQ2)")
     project_texts = [read(sln.parent / p.replace("\\", "/"))[0] for p in csprojs(sln)]
     has_tests = any(map(TEST_PROJECT.search, project_texts))
@@ -492,20 +494,22 @@ def refactor(client, repo, commit, repo_dir, worktree, sln, out, out_feedback):
         session = {"tests_before": test_result(tests_before), "versions": counts, "steps": steps, "usage": usage,
                    "context": context}
         if len(versions) == 1:
-            save(out, repo, commit, versions[0], session)
-        save(out_feedback, repo, commit, best(versions), session)
+            save(out, repo, commit, prompt, versions[0], session)
+        save(out_feedback, repo, commit, prompt, best(versions), session)
         c = counts[-1]
         say(f"version {len(versions)}: " + (f"{c['fixed']} fixed, {c['smells']} smells left, {c['new']} of them new"
                                             if c["usable"] else "the build, the tests or Designite fail"))
         unchanged = len(versions) > 1 and c["commit"] == counts[-2]["commit"]
         if unchanged or len(versions) > ROUNDS or not versions[-1]["result"]:
             return None
-        return FEEDBACK.replace("{rounds}", str(ROUNDS + 1 - len(versions))).replace("{result}", versions[-1]["result"])
+        return (prompt_text("refactor_feedback.md", prompt).replace("{rounds}", str(ROUNDS + 1 - len(versions)))
+                .replace("{result}", versions[-1]["result"]))
 
     checkout(worktree, commit)
     try:
         *_, context = explore(
-            client, text, SYSTEM, [t for t in TOOLS if has_tests or t["name"] != "run_tests"],
+            client, text, prompt_text("refactor_smell.md", prompt).replace("{rules}", RULES),
+            [t for t in TOOLS if has_tests or t["name"] != "run_tests"],
             lambda tool_name, args: run_tool(worktree, sln, tests_before, tool_name, args),
             "submit_refactoring", "Finish the refactoring and submit it with submit_refactoring.",
             on_step=lambda n, step: say(f"step {n}: {', '.join(c['tool'] for c in step['calls'])}"),
@@ -520,10 +524,10 @@ def refactor(client, repo, commit, repo_dir, worktree, sln, out, out_feedback):
             nothing = {"summary": f"_No refactoring: {e}_", "smells": smells, "rows": rows, "patch": "",
                        "counts": {"commit": None}}
             for folder in (out, out_feedback):
-                save(folder, repo, commit, nothing, {"error": str(e)})
-    for name, folder in (("without", out), ("with", out_feedback)):
+                save(folder, repo, commit, prompt, nothing, {"error": str(e)})
+    for folder in (out, out_feedback):
         verdicts = Counter(r["verdict"] for r in read_csv(folder / "refactoring.csv"))
-        say(f"{name} feedback {verdicts['fixed']}/{len(smells)} fixed, {verdicts['new_smell']} new smells "
+        say(f"{verdicts['fixed']}/{len(smells)} fixed, {verdicts['new_smell']} new smells "
             f"-> {folder.relative_to(ROOT).as_posix()}/")
 
 
@@ -538,7 +542,7 @@ def run(*args):
         refactor(*args)
 
 
-def main(selected):
+def main(selected, prompt):
     if not (DESIGNITE_DIR / "DesigniteConsole.dll").is_file():
         raise SystemExit("Missing tools/designite/DesigniteConsole.dll - put Designite there.")
     subjects = {s["repo"]: s for s in read_csv(ROOT / "data" / "subjects.csv")}
@@ -547,7 +551,7 @@ def main(selected):
     jobs = []
     for repo in dict.fromkeys(selected) or [r for r in subjects if (DESIGNITE / r.replace("/", "_")).is_dir()]:
         name = repo.replace("/", "_")
-        repo_dir, outs = ROOT / "repos" / name, (OUT / name, OUT_FEEDBACK / name)
+        repo_dir, outs = ROOT / "repos" / name, [folder / name for folder in OUT[prompt]]
         sln = solution(repo_dir) if repo in subjects and (DESIGNITE / name).is_dir() and repo_dir.is_dir() else None
         if not sln or not sln.is_file():
             print(f"{repo}: no Designite results or no solution in repos/ - run scripts/analyze.sh first, skipped")
@@ -562,7 +566,7 @@ def main(selected):
         shutil.rmtree(worktree, ignore_errors=True)
         git(repo_dir, "worktree", "prune")
         git(repo_dir, "worktree", "add", "-q", "--detach", str(worktree), commit)
-        args = client, repo, commit, repo_dir, worktree, worktree / sln.relative_to(repo_dir), *outs
+        args = client, repo, commit, repo_dir, worktree, worktree / sln.relative_to(repo_dir), prompt, *outs
         jobs.append((repo_dir, worktree, threading.Thread(target=run, args=args, name=repo, daemon=True)))
 
     for *_, thread in jobs:
@@ -577,4 +581,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("repos", nargs="*",
                         help="owner/repo as in data/subjects.csv (default: all with Designite results)")
-    main(parser.parse_args().repos)
+    parser.add_argument("--prompt", choices=OUT, default="exact",
+                        help="give the agent Designite's exact smell definitions or none (default: exact)")
+    args = parser.parse_args()
+    main(args.repos, args.prompt)

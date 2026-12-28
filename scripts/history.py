@@ -1,4 +1,4 @@
-"""Summarizes the git history of a repo up to the analyzed commit, for llm_analyze.py --history.
+"""Summarizes the git history of a repo up to the analyzed commit, for the history variant of llm_analyze.py.
 Only the .cs files the LLM sees are counted (the analyzed projects at the analyzed commit); merge commits are skipped.
 Changes are grouped by namespace, the component Designite reports smells for:
   - churn: in how many commits each namespace and file changed

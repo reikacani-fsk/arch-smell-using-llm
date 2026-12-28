@@ -22,6 +22,10 @@ python testbed/score.py                         # compare with ground_truth.json
                                                 #   and output/testbed/refactoring_score.csv (RQ3)
 ```
 
+With `--prompt none`, `explain.py` and `refactor.py` leave out the smell
+definitions; `score.py` then also writes `score_none.csv` and
+`refactoring_none[_feedback]_score.csv`.
+
 For RQ3, each smell in `ground_truth.json` has a `refactoring`: the refactoring
 types that remove it (from the catalog in `prompts/refactor_smell.md`) and the
 intended fix. `refactoring_score.csv` has one row per smell with
