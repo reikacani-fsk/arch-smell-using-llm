@@ -3,7 +3,7 @@
 are 24.7 cm wide, the text width of an A4 page in landscape, where their text has 8-11 pt.
 Output:  output/comparison/f1.png                 RQ1: F1 per smell type and prompt, 0-shot (n/a: neither tool found one)
          output/comparison/contexts.png           RQ1: F1 with 0, 1 or 2 examples or git history
-         output/comparison/detection.png          RQ1: Designite's smells the LLM found or missed, and those only it reports
+         output/comparison/detection.png          RQ1: smells reported by both, only by Designite or only by the LLM
          output/verification/verdicts.png         RQ2: does Designite confirm the commits named by the LLM?
          output/refactoring/refactoring.png       RQ3: smells fixed or not (renamed: not fixed), and new ones it created
 Needs:   the results of compare.py (RQ1), verify.py (RQ2) and refactor.py (RQ3), those that exist
@@ -37,7 +37,8 @@ OTHER = {"facecolor": AXIS, "edgecolor": "white"}
 LATE = {"facecolor": "white", "edgecolor": "#f47230", "hatch": "///"}
 EARLIER = {"facecolor": "#fbd0b9", "edgecolor": "white"}
 EXTRA = {"facecolor": "white", "edgecolor": SECONDARY, "hatch": "///"}   # on top: not one of Designite's smells
-DETECTION = {"tp": ("Found", GOOD), "fn": ("Missed", BAD), "fp": ("Reported only by the LLM", EXTRA)}
+DETECTION = {"tp": ("Reported by both", GOOD), "fn": ("Reported only by Designite", BAD),
+             "fp": ("Reported only by the LLM", EXTRA)}
 VERDICTS = {"confirmed": ("Confirmed", GOOD), "too_early": ("Too early", BAD), "too_late": ("Too late", LATE),
             "earlier_appearance": ("Earlier appearance of the smell", EARLIER),
             "other": ("No commit or not checkable", OTHER)}
