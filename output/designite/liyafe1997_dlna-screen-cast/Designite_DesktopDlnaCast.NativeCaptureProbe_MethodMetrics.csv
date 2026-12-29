@@ -1,0 +1,5 @@
+Project,Namespace,Class,Method,LOC,CC,PC
+DesktopDlnaCast.NativeCaptureProbe,DesktopDlnaCast.NativeCaptureProbe,Program,Main,117,5,1
+DesktopDlnaCast.NativeCaptureProbe,DesktopDlnaCast.NativeCaptureProbe,Program,WriteResult,0,1,1
+DesktopDlnaCast.NativeCaptureProbe,DesktopDlnaCast.NativeCaptureProbe,Program,MonitorFromPoint,0,1,2
+DesktopDlnaCast.NativeCaptureProbe,DesktopDlnaCast.NativeCaptureProbe,Program,MonitorFromPoint,0,1,2

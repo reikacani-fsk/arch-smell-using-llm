@@ -1,0 +1,3 @@
+Project,Namespace,Ca types,Ce types
+DesktopDlnaCast.NativeCastProbe,DesktopDlnaCast.NativeCastProbe,,DesktopDlnaCast.Core.Abstractions.ICastSession' DesktopDlnaCast.Core.Casting.CastSessionState' DesktopDlnaCast.Core.Models.CaptureSourceKind' DesktopDlnaCast.MockRenderer.MockRendererHost' DesktopDlnaCast.MockRenderer.MockRendererRequestMethod' DesktopDlnaCast.MockRenderer.MockRendererOptions
+DesktopDlnaCast.NativeCastProbe,System.Text.RegularExpressions.Generated,,

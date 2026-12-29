@@ -1,0 +1,3 @@
+Project,Namespace,Ca types,Ce types
+Wintor.Core.Tests,Wintor.Core.Tests,,Wintor.Core.ColumnFit' Wintor.Core.DownloadQueue' Wintor.Core.TorrentFilter' Wintor.Core.TorrentQuery' Wintor.Core.TorrentStatus' Wintor.Core.WhenDoneCondition' Wintor.Core.WhenDoneWatch' Wintor.Core.Formatting' Wintor.Core.PieceMap' Wintor.Core.RateMeter' Wintor.Core.RemoteFailure' Wintor.Core.DiagnosticLog' Wintor.Core.LaunchArguments' Wintor.Core.ReviewPrompt' Wintor.Core.SpeedHistory' Wintor.Core.MediaFiles' Wintor.Core.PlayerCommand' Wintor.Core.TorrentInput' Wintor.Core.TorrentProblem' Wintor.Core.TorrentProblems' Wintor.Core.TorrentSort' Wintor.Core.WhatsNewStep' Wintor.Core.WhatsNew' Wintor.Core.WhenDoneAction
+Wintor.Core.Tests,default,,

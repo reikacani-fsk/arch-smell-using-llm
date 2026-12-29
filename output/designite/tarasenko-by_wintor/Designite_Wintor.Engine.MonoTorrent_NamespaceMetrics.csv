@@ -1,0 +1,2 @@
+Project,Namespace,Ca types,Ce types
+Wintor.Engine.MonoTorrent,Wintor.Engine.MonoTorrent,Wintor.Engine.MonoTorrent.Tests.MonoTorrentEngineTests' Wintor.App.App,Wintor.Core.EngineOptions' Wintor.Core.ITorrentEngine' Wintor.Core.MediaFiles' Wintor.Core.RateMeter' Wintor.Core.FilePriority' Wintor.Core.TrackerStatus' Wintor.Core.PieceMap' Wintor.Core.TorrentProblem' Wintor.Core.TorrentProblems' Wintor.Core.TorrentStatus

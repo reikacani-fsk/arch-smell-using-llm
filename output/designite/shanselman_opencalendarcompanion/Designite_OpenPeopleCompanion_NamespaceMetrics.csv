@@ -1,0 +1,2 @@
+Project,Namespace,Ca types,Ce types
+OpenPeopleCompanion,OpenPeopleCompanion,OpenCalendarCompanion.Tests.OrgLoadingTests' OpenCalendarCompanion.Tests.PeopleParserTests' OpenCalendarCompanion.Tests.GraphFilterTests,Companion.CompanionHttp' Companion.UserFacingException' Companion.TokenResource' Companion.ITokenProvider' Companion.PagedRequests' Companion.PeopleSuggestions' Companion.CompanionApp' Companion.PopupForm

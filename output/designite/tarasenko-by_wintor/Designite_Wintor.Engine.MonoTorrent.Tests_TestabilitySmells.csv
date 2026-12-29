@@ -1,0 +1,2 @@
+Smell,Project,Namespace,Class,File,Description
+Hard-wired Dependency,Wintor.Engine.MonoTorrent.Tests,Wintor.Engine.MonoTorrent.Tests,MonoTorrentEngineTests,C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\tarasenko-by_wintor\tests\Wintor.Engine.MonoTorrent.Tests\MonoTorrentEngineTests.cs,The tool detected the smell in this class because the class creates objects of concrete classes and uses them. Following concrete classes are instantiated and used: Wintor.Engine.MonoTorrent.MonoTorrentEngine

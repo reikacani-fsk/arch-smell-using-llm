@@ -1,0 +1,13 @@
+Project,Namespace,Class,Method,LOC,CC,PC
+TinyUa.CertGen,TinyUa.CertGen,App,InitializeComponent,8,1,0
+TinyUa.CertGen,TinyUa.CertGen,App,Main,5,1,0
+TinyUa.CertGen,TinyUa.CertGen,CertificateFileGenerator,GenerateCertificate,39,2,1
+TinyUa.CertGen,TinyUa.CertGen,CertificateFileGenerator,SanitizeFileName,0,1,1
+TinyUa.CertGen,TinyUa.CertGen,MainWindow,MainWindow,4,1,0
+TinyUa.CertGen,TinyUa.CertGen,MainWindow,BrowseOutputDir,5,2,2
+TinyUa.CertGen,TinyUa.CertGen,MainWindow,Generate_Click,24,2,2
+TinyUa.CertGen,TinyUa.CertGen,MainWindow,ValidateInputs,23,5,0
+TinyUa.CertGen,TinyUa.CertGen,MainWindow,BuildSuccessMessage,17,1,0
+TinyUa.CertGen,TinyUa.CertGen,MainWindow,InitializeComponent,13,2,0
+TinyUa.CertGen,TinyUa.CertGen,MainWindow,Connect,25,3,2
+TinyUa.CertGen,TinyUa.CertGen,CertGenViewModel,OnPropertyChanged,0,1,1

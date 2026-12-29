@@ -1,0 +1,7 @@
+Project,Namespace,Ca types,Ce types
+DesktopDlnaCast.Streaming.Tests,DesktopDlnaCast.Streaming.Tests.Buffering,,DesktopDlnaCast.Streaming.Buffering.LiveStreamBuffer' DesktopDlnaCast.Streaming.Buffering.LiveStreamSubscription
+DesktopDlnaCast.Streaming.Tests,DesktopDlnaCast.Streaming.Tests.Network,,DesktopDlnaCast.Streaming.Configuration.StreamingOptions' DesktopDlnaCast.Streaming.Network.RouteNetworkInterfaceSelector
+DesktopDlnaCast.Streaming.Tests,DesktopDlnaCast.Streaming.Tests.Publishing,,DesktopDlnaCast.Core.Abstractions.INetworkInterfaceSelector' DesktopDlnaCast.Core.Models.AudioCastProfile' DesktopDlnaCast.Streaming.Configuration.StreamingOptions' DesktopDlnaCast.Streaming.Publishing.ContinuousMpegTsPublisher' DesktopDlnaCast.Core.Models.StreamMode' DesktopDlnaCast.Streaming.Publishing.StaticTestClipPublisher' DesktopDlnaCast.Streaming.Validation.MpegTsInspector
+DesktopDlnaCast.Streaming.Tests,DesktopDlnaCast.Streaming.Tests.Security,,
+DesktopDlnaCast.Streaming.Tests,DesktopDlnaCast.Streaming.Tests.Validation,,DesktopDlnaCast.Streaming.Publishing.StaticTestClipPublisher' DesktopDlnaCast.Streaming.Validation.MpegTsInspector
+DesktopDlnaCast.Streaming.Tests,default,,

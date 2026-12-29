@@ -1,0 +1,2 @@
+Smell,Project,Namespace,Class,File,Description
+Imperative Abstraction,DesktopDlnaCast.NativeCaptureProbe,DesktopDlnaCast.NativeCaptureProbe,Program,C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast\tools\NativeCaptureProbe\Program.cs,The tool detected the smell in this class because it looks like that an operation is turned into a class. This class contains only the following public method: Main

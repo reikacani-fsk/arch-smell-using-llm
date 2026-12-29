@@ -1,0 +1,16 @@
+Project,Namespace,Class,Method,LOC,CC,PC
+TinyUa.Example,OpcUa.Example,Program,Main,54,2,1
+TinyUa.Example,OpcUa.Example,Program,Example_NoneSecurity,10,1,1
+TinyUa.Example,OpcUa.Example,Program,Example_Basic256Sha256_Anonymous,24,1,1
+TinyUa.Example,OpcUa.Example,Program,Example_Aes128_UserName,17,3,1
+TinyUa.Example,OpcUa.Example,Program,Example_Aes256_Options,25,1,1
+TinyUa.Example,OpcUa.Example,Program,Example_Read,31,4,1
+TinyUa.Example,OpcUa.Example,Program,Example_Write,39,3,1
+TinyUa.Example,OpcUa.Example,Program,Example_Browse,24,3,1
+TinyUa.Example,OpcUa.Example,Program,Example_BrowseWithContinuation,35,5,1
+TinyUa.Example,OpcUa.Example,Program,Example_Subscription_Single,20,1,1
+TinyUa.Example,OpcUa.Example,Program,Example_Subscription_Multiple,22,1,1
+TinyUa.Example,OpcUa.Example,TestServer,TestServer,17,1,1
+TinyUa.Example,OpcUa.Example,TestServer,BuildConfiguration,66,1,1
+TinyUa.Example,OpcUa.Example,TestServer,Dispose,5,1,0
+TinyUa.Example,OpcUa.Example,ExampleTestServer,CreateSessionManager,15,1,2

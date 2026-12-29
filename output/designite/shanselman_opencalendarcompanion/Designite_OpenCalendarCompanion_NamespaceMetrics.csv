@@ -1,0 +1,3 @@
+Project,Namespace,Ca types,Ce types
+OpenCalendarCompanion,OpenCalendarCompanion,OpenCalendarCompanion.Tests.CalendarCacheTests' OpenCalendarCompanion.Tests.OutlookClassicTests' OpenCalendarCompanion.Tests.MeetingLinkTests' OpenCalendarCompanion.Tests.RefusedRequestTraceTests' OpenCalendarCompanion.Tests.CategoryTests,Companion.DiagnosticLog' Companion.CompanionHttp' Companion.ITokenProvider' Companion.PagedRequests' Companion.CompanionApp' Companion.UserFacingException' Companion.FriendlyError' Companion.PopupForm
+OpenCalendarCompanion,System.Text.RegularExpressions.Generated,,

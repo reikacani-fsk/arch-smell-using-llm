@@ -1,0 +1,8 @@
+Project,Namespace,Ca types,Ce types
+TinyUa.Explorer,TinyUa.Explorer,,TinyUa.Explorer.ViewModels.AttributeRow' TinyUa.Explorer.ViewModels.SubscriptionRow' TinyUa.Explorer.ViewModels.MainViewModel' TinyUa.Explorer.ViewModels.TreeNodeViewModel
+TinyUa.Explorer,TinyUa.Explorer.Converters,,
+TinyUa.Explorer,TinyUa.Explorer.Services,TinyUa.Explorer.ViewModels.MainViewModel' TinyUa.Security.Tests.AuditToolRegressionTests,
+TinyUa.Explorer,TinyUa.Explorer.ViewModels,TinyUa.Explorer.MainWindow' TinyUa.Explorer.Views.SecuritySelectionDialog,TinyUa.Client.Subscriptions.Subscription' TinyUa.Core.Security.UserTokenType' TinyUa.Core.Types.NodeIdType' TinyUa.Core.Types.NodeId' TinyUa.Core.Types.NodeClass' TinyUa.Core.Types.VariantType' TinyUa.Client.UaClient' TinyUa.Client.ClientState' TinyUa.Client.UaClientOptions' TinyUa.Client.SecurityOptions' TinyUa.Client.UserIdentityOptions' TinyUa.Client.CertificateOptions' TinyUa.Client.Services.AttributeId' TinyUa.Explorer.Services.SecuritySettingsStore' TinyUa.Explorer.Views.SecuritySelectionDialog' TinyUa.Explorer.Services.SecuritySettingsStore' TinyUa.Core.Security.MessageSecurityMode' TinyUa.Client.Discovery.DiscoveredEndpoint' TinyUa.Client.Discovery.EndpointDiscoverer' TinyUa.Client.Services.BrowseResult
+TinyUa.Explorer,TinyUa.Explorer.Views,TinyUa.Explorer.ViewModels.MainViewModel,TinyUa.Explorer.ViewModels.SecuritySelectionViewModel
+TinyUa.Explorer,XamlGeneratedNamespace,,
+TinyUa.Explorer,CommunityToolkit.Mvvm.ComponentModel.__Internals,,

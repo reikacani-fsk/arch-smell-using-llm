@@ -1,0 +1,6 @@
+  Determining projects to restore...
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\tarasenko-by_wintor\src\Wintor.Core\Wintor.Core.csproj (in 1 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\tarasenko-by_wintor\tests\Wintor.Core.Tests\Wintor.Core.Tests.csproj (in 57 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\tarasenko-by_wintor\src\Wintor.Engine.MonoTorrent\Wintor.Engine.MonoTorrent.csproj (in 3,13 sec).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\tarasenko-by_wintor\tests\Wintor.Engine.MonoTorrent.Tests\Wintor.Engine.MonoTorrent.Tests.csproj (in 3,13 sec).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\tarasenko-by_wintor\src\Wintor.App\Wintor.App.csproj (in 41,17 sec).

@@ -1,0 +1,2 @@
+Smell,Project,Namespace,Class,File,Description
+Unnecessary Abstraction,Wintor.Core,Wintor.Core,EngineOptions,C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\tarasenko-by_wintor\src\Wintor.Core\EngineOptions.cs,The tool detected the smell in this class because the class contains only a few data members without any method implementation' that indicates that the abstraction might not be required. Following fields and properties are declared in this class: DataDirectory' ListenPort' MaxDownloadRate' MaxUploadRate
