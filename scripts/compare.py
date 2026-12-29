@@ -24,6 +24,7 @@ a false positive). An LLM instance matches a Designite instance when it is the s
                            and at least one participating class in common
   Dense Structure          always: Designite reports at most one per solution
   any other smell          the same project and namespace
+The LLM may shorten a component's name in its description, e.g. Core.Casting for MyApp.Core.Casting (see names()).
 Then, per variant and smell:
   tp         Designite's instances the LLM found (true positives)
   fp         the LLM's instances Designite does not have (false positives)
@@ -120,10 +121,20 @@ def designite_components(row):
     return {c.strip(" .") for c in row["Description"].split(":")[-1].split("'")} - {""}
 
 
+def names(namespace, known):
+    """The names a description can use for a namespace: the full one, and those without its first parts, e.g.
+    Core.Casting for MyApp.Core.Casting. A shortened name needs at least two parts (Casting alone can be any word) and
+    must fit no other namespace of the repo."""
+    parts = namespace.split(".")
+    shortened = [".".join(parts[i:]) for i in range(1, len(parts) - 1)]
+    return [namespace] + [s for s in shortened if sum(f".{n}".endswith(f".{s}") for n in known) == 1]
+
+
 def llm_components(row, known):
     """The namespaces the LLM names in its description, plus the namespace it reports the instance in. A namespace
     counts only as a whole name: OrionTV.App is not named by OrionTV.App.Views."""
-    named = {n for n in known if re.search(rf"(?<![\w.]){re.escape(n)}(?![\w]|\.\w)", row["Description"])}
+    named = {n for n in known if any(re.search(rf"(?<![\w.]){re.escape(name)}(?![\w]|\.\w)", row["Description"])
+                                     for name in names(n, known))}
     return named | {row["Namespace"]}
 
 
