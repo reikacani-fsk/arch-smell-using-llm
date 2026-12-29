@@ -1,3 +1,0 @@
-smell,project,namespace,description,llm_commit,present_at,present_before,gone_at,verdict
-Scattered Functionality,CPURacer.App,CPURacer.App,The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: CPURacer.Game' CPURacer.Overlay,4332fa7f66,yes,no,,confirmed
-Scattered Functionality,CPURacer.App,CPURacer.App,The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: CPURacer.Taskmgr' CPURacer.Overlay,23047d2a43,yes,no,,confirmed

@@ -1,2 +1,0 @@
-Project,Namespace,Ca types,Ce types
-CPURacer.App,CPURacer.App,,CPURacer.Taskmgr.TaskmgrWatcher' CPURacer.Taskmgr.TrackFollowMode' CPURacer.Taskmgr.TrackNativeApi' CPURacer.Capture.HeightField' CPURacer.Capture.HeightFieldExtractor' CPURacer.Capture.ScreenRoiCapture' CPURacer.Capture.TaskmgrWindowCapture' CPURacer.Overlay.NativeExternalOverlay' CPURacer.Overlay.OverlayWindow' CPURacer.Game.GameInput' CPURacer.Game.RaceSim' CPURacer.Localization.FigglePrompt' CPURacer.Localization.Locale' CPURacer.Localization.Strings

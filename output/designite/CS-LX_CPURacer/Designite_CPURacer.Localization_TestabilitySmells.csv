@@ -1,4 +1,0 @@
-Smell,Project,Namespace,Class,File,Description
-Global State,CPURacer.Localization,CPURacer.Localization,FigglePrompt,C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.Localization\FigglePrompt.cs,The tool detected the smell in this class because the class can be accessed as a `global` state.
-Global State,CPURacer.Localization,CPURacer.Localization,Locale,C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.Localization\Locale.cs,The tool detected the smell in this class because the class can be accessed as a `global` state.
-Global State,CPURacer.Localization,CPURacer.Localization,Strings,C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\CS-LX_CPURacer\src\CPURacer.Localization\Strings.cs,The tool detected the smell in this class because the class can be accessed as a `global` state.

@@ -3,21 +3,22 @@ export PATH="$PATH:/c/Program Files/GitHub CLI"
 # Screens new GitHub repos as candidates for architectural-smell analysis with Designite.
 # Usage:   bash scripts/screen.sh
 # Output:  data/screened.tsv  repos Designite can analyze (repo, namespaces, .csproj files, lines of C#, solution type,
-#                        test methods), most namespaces first
+#                        test methods, commits that change C# files), most namespaces first
 #          data/skipped.tsv   repos left out, with the reason (clone failed / Unity project / no .csproj /
 #                             duplicate project names / old-style .csproj / no .sln or .slnx / too large /
-#                             too few namespaces / no tests)
+#                             too few namespaces / too few tests / too few commits)
 
 # ---- settings: adjust these ----
 LANGUAGE="csharp"
 CREATED_AFTER="2026-07-01"   # set this to after your LLM's training data cutoff
 MIN_SIZE_KB=500
 MAX_SIZE_KB=20000
-LIMIT=100
+LIMIT=200
 MAX_LOC=30000                # at most ~420k tokens per LLM request (~14 tokens per line); also under Designite's free-edition limit of 50,000
 MIN_NAMESPACES=3             # architecture smells are between namespaces: too few give (almost) none
-MIN_TESTS=1                  # test methods ([Fact], [Test], [TestMethod] etc.): RQ3 runs them after a refactoring
-EXTRA_REPOS="rkacani/bookstore"   # always screened, besides the search results, and kept without tests: the testbed (testbed/README.md)
+MIN_TESTS=100                # test methods ([Fact], [Test], [TestMethod] etc.): RQ3 runs them after a refactoring
+MIN_COMMITS=10               # commits that change C# files: RQ2 looks for the commit in which each smell emerged
+EXTRA_REPOS="rkacani/bookstore"   # always screened, besides the search results, and kept with fewer tests: the testbed (testbed/README.md)
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 mkdir -p "$ROOT/data" && cd "$ROOT/data" || exit 1   # all files below are written to data/
@@ -42,7 +43,7 @@ while read -r repo; do
   i=$((i + 1))
   echo "[$i/$total] $repo"
   dir=$(mktemp -d)
-  if ! git clone -q --depth 1 --filter=blob:none --sparse "https://github.com/$repo" "$dir" </dev/null 2>/dev/null; then
+  if ! git clone -q --filter=blob:none --sparse "https://github.com/$repo" "$dir" </dev/null 2>/dev/null; then
     echo "    skipped: clone failed"
     printf '%s\tclone failed\n' "$repo" >> skipped.tsv
     rm -rf "$dir"
@@ -101,6 +102,7 @@ while read -r repo; do
   ns=$(grep -rhoE '^[[:space:]]*namespace[[:space:]]+[A-Za-z0-9_.]+' --include='*.cs' "$dir" | awk '{print $2}' | sort -u | wc -l)
   loc=$(find "$dir" -name '*.cs' -exec cat {} + | wc -l)
   tests=$(grep -rhE '^[[:space:]]*\[([A-Za-z]*Fact|[A-Za-z]*Theory|Test|TestCase|TestMethod|DataTestMethod)[](,]' --include='*.cs' "$dir" | wc -l)
+  commits=$(git -C "$dir" rev-list --count HEAD -- '*.cs')
   rm -rf "$dir"
   if [ "$loc" -gt "$MAX_LOC" ]; then
     echo "    skipped: too large ($loc lines of C#)"
@@ -113,15 +115,20 @@ while read -r repo; do
     continue
   fi
   if [ "$tests" -lt "$MIN_TESTS" ] && [[ " $EXTRA_REPOS " != *" $repo "* ]]; then
-    echo "    skipped: no tests"
-    printf '%s\tno tests\n' "$repo" >> skipped.tsv
+    echo "    skipped: too few tests ($tests)"
+    printf '%s\ttoo few tests (%d)\n' "$repo" "$tests" >> skipped.tsv
     continue
   fi
-  printf '%s\t%d\t%d\t%d\t%s\t%d\n' "$repo" "$ns" "$proj" "$loc" "$sol" "$tests" >> "$results"
+  if [ "$commits" -lt "$MIN_COMMITS" ]; then
+    echo "    skipped: too few commits ($commits)"
+    printf '%s\ttoo few commits (%d)\n' "$repo" "$commits" >> skipped.tsv
+    continue
+  fi
+  printf '%s\t%d\t%d\t%d\t%s\t%d\t%d\n' "$repo" "$ns" "$proj" "$loc" "$sol" "$tests" "$commits" >> "$results"
 done < candidates.txt
 
 # 3) Sort by number of namespaces and show the top 20
-{ printf 'repo\tnamespaces\tprojects\tloc\tsolution\ttests\n'; sort -t$'\t' -k2 -nr "$results"; } > screened.tsv
+{ printf 'repo\tnamespaces\tprojects\tloc\tsolution\ttests\tcommits\n'; sort -t$'\t' -k2 -nr "$results"; } > screened.tsv
 kept=$(wc -l < "$results" | tr -d ' ')
 skipped=$(wc -l < skipped.tsv | tr -d ' ')
 echo
