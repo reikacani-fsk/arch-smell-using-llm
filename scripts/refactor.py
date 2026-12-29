@@ -58,6 +58,11 @@ PARALLEL = 4                # how many repos run at the same time
 SLOTS = threading.Semaphore(PARALLEL)
 LOCK = threading.Lock()     # the repos run in parallel, but Designite and the generation of a .sln one at a time
 DOTNET_TIMEOUT = 20 * 60    # seconds per dotnet build or test
+# Options a repo needs for dotnet build and test, by its folder in repos/
+BUILD_OPTIONS = {
+    # its build checks for a C++ DLL that only the running app needs, not the compiler or tests; its CI skips this too
+    "liyafe1997_dlna-screen-cast": ["-p:ValidateDesktopDlnaCastNativeRuntime=false"],
+}
 TEST_PROJECT = re.compile(r"Microsoft\.NET\.Test\.Sdk|<IsTestProject>\s*true|xunit|nunit|mstest", re.I)
 # "  Failed A.B.Test [4 ms]" (VSTest) or "failed A.B.Test (4ms)" (Microsoft.Testing.Platform)
 FAILED_TEST = re.compile(r"^(?:  Failed (.+?)(?: \[[^]]*\])?(?=\n  Error Message:)|failed (.+) \([\w ]+\)$)", re.M)
@@ -144,11 +149,13 @@ def dotnet(worktree, command, sln):
     """Runs `dotnet build` or `dotnet test` on the C# projects of the solution. Returns (succeeded, output). They are
     given as a solution filter, since dotnet cannot build the others (e.g. C++). Options are environment variables,
     since the Microsoft.Testing.Platform test runner rejects MSBuild options; without node reuse no MSBuild process
-    stays behind and keeps files of the worktree open. The output is in English for run_tests()."""
+    stays behind and keeps files of the worktree open. The output is in English for run_tests(). Only BUILD_OPTIONS are
+    on the command line, since a .csproj overrides environment variables."""
     slnf = sln.with_name("refactor.slnf")
     slnf.write_text(json.dumps({"solution": {"path": sln.name, "projects": csprojs(sln)}}), encoding="utf-8")
     try:
-        done = subprocess.run(["dotnet", command, str(slnf)], cwd=worktree, capture_output=True, text=True,
+        options = BUILD_OPTIONS.get(worktree.name.removesuffix(".refactor"), [])
+        done = subprocess.run(["dotnet", command, str(slnf), *options], cwd=worktree, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=DOTNET_TIMEOUT,
                               env={**os.environ, "MSBUILDDISABLENODEREUSE": "1", "DOTNET_NOLOGO": "1",
                                    "DOTNET_CLI_UI_LANGUAGE": "en"})
