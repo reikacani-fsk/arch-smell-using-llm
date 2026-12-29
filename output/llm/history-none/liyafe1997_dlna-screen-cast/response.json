@@ -1,0 +1,154 @@
+{
+  "repo": "liyafe1997/dlna-screen-cast",
+  "commit": "38d127866cb8723ac99c8504d8c59185df00397d",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "prompt": "none",
+  "shots": 0,
+  "history": true,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 214369,
+    "output_tokens": 6302,
+    "output_tokens_details": {
+      "thinking_tokens": 3181
+    },
+    "server_tool_use": null,
+    "service_tier": "batch",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Abstractions",
+      "description": "Core.Abstractions and Core.Casting depend on each other. The service interfaces (ICastSession, IStaticMediaTestSession) expose CastSessionState, CastFailure and CastStopReason from Core.Casting, while LiveCastSession and StaticMediaTestSession in Core.Casting implement and consume interfaces from Core.Abstractions.",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Abstractions.ICastSession",
+        "DesktopDlnaCast.Core.Abstractions.IStaticMediaTestSession",
+        "DesktopDlnaCast.Core.Abstractions.IMediaCaptureSessionFactory",
+        "DesktopDlnaCast.Core.Casting.CastSessionState",
+        "DesktopDlnaCast.Core.Casting.CastFailure",
+        "DesktopDlnaCast.Core.Casting.CastStopReason",
+        "DesktopDlnaCast.Core.Casting.LiveCastSession",
+        "DesktopDlnaCast.Core.Casting.StaticMediaTestSession",
+        "DesktopDlnaCast.Core.Casting.UnavailableMediaCaptureSessionFactory"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Media.Interop",
+      "namespace": "DesktopDlnaCast.Media.Interop",
+      "description": "Media.Interop and Media.Interop.Native depend on each other. NativeMediaCaptureSession and its factory call NativeMethods and the native structures, while NativeMethods' DllImport and the ABI fields depend on NativeAbi in the parent namespace.",
+      "participating_classes": [
+        "DesktopDlnaCast.Media.Interop.NativeAbi",
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSession",
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSessionFactory",
+        "DesktopDlnaCast.Media.Interop.Native.NativeMethods",
+        "DesktopDlnaCast.Media.Interop.Native.NativeMediaSessionHandle",
+        "DesktopDlnaCast.Media.Interop.Native.NativeStreamConfiguration"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Upnp",
+      "namespace": "DesktopDlnaCast.Upnp.Description",
+      "description": "Upnp.Description and Upnp.Discovery depend on each other. DeviceDescriptionParser uses SsdpUsn from Discovery to normalize the UDN, while SsdpDiscoveryService uses IDeviceDescriptionClient and RendererDeviceDescription from Description.",
+      "participating_classes": [
+        "DesktopDlnaCast.Upnp.Description.DeviceDescriptionParser",
+        "DesktopDlnaCast.Upnp.Description.IDeviceDescriptionClient",
+        "DesktopDlnaCast.Upnp.Description.RendererDeviceDescription",
+        "DesktopDlnaCast.Upnp.Discovery.SsdpUsn",
+        "DesktopDlnaCast.Upnp.Discovery.SsdpDiscoveryService"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Abstractions",
+      "description": "Core.Abstractions is depended on by nearly every namespace (Upnp, Streaming, Media.Interop, App, tests), yet it depends on Core.Casting. Core.Casting is less stable: it has more outgoing dependencies and changed in 5 of 12 commits.",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Abstractions.ICastSession",
+        "DesktopDlnaCast.Core.Abstractions.IStaticMediaTestSession",
+        "DesktopDlnaCast.Core.Casting.CastSessionState",
+        "DesktopDlnaCast.Core.Casting.CastFailure",
+        "DesktopDlnaCast.Core.Casting.CastStopReason"
+      ]
+    },
+    {
+      "smell": "Ambiguous Interface",
+      "project": "DesktopDlnaCast.Upnp",
+      "namespace": "DesktopDlnaCast.Upnp.Soap",
+      "description": "UpnpSoapClient.InvokeAsync and SoapEnvelopeWriter.CreateAction are single generic entry points. They dispatch on a string action name with an untyped key/value argument bag and return raw XML, so the actual operations and their contracts are not visible in the interface.",
+      "participating_classes": [
+        "DesktopDlnaCast.Upnp.Soap.UpnpSoapClient",
+        "DesktopDlnaCast.Upnp.Soap.SoapEnvelopeWriter",
+        "DesktopDlnaCast.Upnp.Soap.SoapActionResponseParser"
+      ]
+    },
+    {
+      "smell": "Ambiguous Interface",
+      "project": "DesktopDlnaCast.MockRenderer",
+      "namespace": "DesktopDlnaCast.MockRenderer.Diagnostics",
+      "description": "MockRendererEventStore.Record(string type, params (string, string?)[] data) is a single stringly-typed method used for every event kind. Consumers must match event names and data keys by string, e.g. \"MediaValidationSucceeded\" and \"reason\".",
+      "participating_classes": [
+        "DesktopDlnaCast.MockRenderer.Diagnostics.MockRendererEventStore",
+        "DesktopDlnaCast.MockRenderer.Diagnostics.MockRendererEvent"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "DesktopDlnaCast.App",
+      "namespace": "DesktopDlnaCast.App.ViewModels",
+      "description": "MainViewModel concentrates many unrelated features: device discovery, renderer test and live casting, volume control with debounce, display enumeration and previews, settings load/save, output-profile/quality/GOP computation, and status localization. It changed in 10 of 12 commits.",
+      "participating_classes": [
+        "DesktopDlnaCast.App.ViewModels.MainViewModel",
+        "DesktopDlnaCast.App.ViewModels.CaptureDisplayViewModel",
+        "DesktopDlnaCast.App.ViewModels.VideoOutputProfileViewModel",
+        "DesktopDlnaCast.App.ViewModels.QualityOptionViewModel",
+        "DesktopDlnaCast.App.ViewModels.RendererDeviceViewModel"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "DesktopDlnaCast.MockRenderer",
+      "namespace": "DesktopDlnaCast.MockRenderer",
+      "description": "MockRendererHost bundles many distinct responsibilities in one type: HTTP hosting, device description XML generation, AVTransport and ConnectionManager SOAP dispatch, fault injection, media pulling, MPEG-TS/audio validation (nested AudioPayloadValidator), transport state management and header redaction.",
+      "participating_classes": [
+        "DesktopDlnaCast.MockRenderer.MockRendererHost",
+        "DesktopDlnaCast.MockRenderer.MockRendererOptions"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "DesktopDlnaCast.MockRenderer",
+      "namespace": "DesktopDlnaCast.MockRenderer",
+      "description": "Sensitive-data redaction is re-implemented in several components. MockRendererHost.IsSensitiveHeader duplicates HttpRequestHeaderSanitizer in Streaming.Diagnostics. Session-token redaction is done separately by DiagnosticRedactor in MockRenderer.Diagnostics, AppLogStore in App.Diagnostics, and a regex in NativeCastProbe.",
+      "participating_classes": [
+        "DesktopDlnaCast.MockRenderer.MockRendererHost",
+        "DesktopDlnaCast.MockRenderer.Diagnostics.DiagnosticRedactor",
+        "DesktopDlnaCast.Streaming.Diagnostics.HttpRequestHeaderSanitizer",
+        "DesktopDlnaCast.App.Diagnostics.AppLogStore"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "DesktopDlnaCast.App",
+      "namespace": "DesktopDlnaCast.App.ViewModels",
+      "description": "Output-dimension validation (even width/height, 2..7680 and 2..4320) is duplicated in several places: MainViewModel.AddCustomOutputProfile and ApplySettings, the MainWindow custom-resolution dialog, LiveCastSession.ValidateConfiguration in Core.Casting, and the ProbeOptions and CastProbeOptions parsers in the probe tools.",
+      "participating_classes": [
+        "DesktopDlnaCast.App.ViewModels.MainViewModel",
+        "DesktopDlnaCast.App.MainWindow",
+        "DesktopDlnaCast.Core.Casting.LiveCastSession",
+        "DesktopDlnaCast.NativeCaptureProbe.ProbeOptions",
+        "DesktopDlnaCast.NativeCastProbe.CastProbeOptions"
+      ]
+    }
+  ]
+}

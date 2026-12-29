@@ -1,0 +1,15 @@
+  Determining projects to restore...
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast.verify\src\DesktopDlnaCast.Streaming\DesktopDlnaCast.Streaming.csproj (in 227 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast.verify\tools\MockRenderer\DesktopDlnaCast.MockRenderer.csproj (in 227 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast.verify\tools\NativeCastProbe\DesktopDlnaCast.NativeCastProbe.csproj (in 418 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast.verify\tools\StreamProbe\DesktopDlnaCast.StreamProbe.csproj (in 493 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast.verify\src\DesktopDlnaCast.Media.Interop\DesktopDlnaCast.Media.Interop.csproj (in 493 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast.verify\src\DesktopDlnaCast.Core\DesktopDlnaCast.Core.csproj (in 498 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast.verify\tests\DesktopDlnaCast.Core.Tests\DesktopDlnaCast.Core.Tests.csproj (in 513 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast.verify\src\DesktopDlnaCast.Upnp\DesktopDlnaCast.Upnp.csproj (in 494 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast.verify\tools\NativeCaptureProbe\DesktopDlnaCast.NativeCaptureProbe.csproj (in 524 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast.verify\tests\DesktopDlnaCast.Upnp.Tests\DesktopDlnaCast.Upnp.Tests.csproj (in 514 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast.verify\tests\DesktopDlnaCast.Streaming.Tests\DesktopDlnaCast.Streaming.Tests.csproj (in 514 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast.verify\tests\DesktopDlnaCast.IntegrationTests\DesktopDlnaCast.IntegrationTests.csproj (in 579 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast.verify\tests\DesktopDlnaCast.Media.Interop.Tests\DesktopDlnaCast.Media.Interop.Tests.csproj (in 597 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast.verify\src\DesktopDlnaCast.App\DesktopDlnaCast.App.csproj (in 730 ms).

@@ -1,0 +1,177 @@
+{
+  "repo": "liyafe1997/dlna-screen-cast",
+  "commit": "38d127866cb8723ac99c8504d8c59185df00397d",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "prompt": "general",
+  "shots": 2,
+  "history": false,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 225972,
+    "output_tokens": 15280,
+    "output_tokens_details": {
+      "thinking_tokens": 11249
+    },
+    "server_tool_use": null,
+    "service_tier": "batch",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Abstractions",
+      "description": "Cycle DesktopDlnaCast.Core.Abstractions -> DesktopDlnaCast.Core.Casting -> DesktopDlnaCast.Core.Abstractions. IStaticMediaTestSession and ICastSession expose CastSessionState, CastFailure and CastStopReason from Casting, while LiveCastSession, StaticMediaTestSession and UnavailableMediaCaptureSessionFactory implement or consume the Abstractions interfaces.",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Abstractions.IStaticMediaTestSession",
+        "DesktopDlnaCast.Core.Abstractions.ICastSession",
+        "DesktopDlnaCast.Core.Casting.LiveCastSession",
+        "DesktopDlnaCast.Core.Casting.StaticMediaTestSession",
+        "DesktopDlnaCast.Core.Casting.UnavailableMediaCaptureSessionFactory"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Upnp",
+      "namespace": "DesktopDlnaCast.Upnp.Description",
+      "description": "Cycle DesktopDlnaCast.Upnp.Description -> DesktopDlnaCast.Upnp.Discovery -> DesktopDlnaCast.Upnp.Description. DeviceDescriptionParser uses SsdpUsn to validate the UDN, and SsdpDiscoveryService uses IDeviceDescriptionClient and RendererDeviceDescription.",
+      "participating_classes": [
+        "DesktopDlnaCast.Upnp.Description.DeviceDescriptionParser",
+        "DesktopDlnaCast.Upnp.Discovery.SsdpDiscoveryService"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Media.Interop",
+      "namespace": "DesktopDlnaCast.Media.Interop",
+      "description": "Cycle DesktopDlnaCast.Media.Interop -> DesktopDlnaCast.Media.Interop.Native -> DesktopDlnaCast.Media.Interop. NativeMediaCaptureSession and NativeMediaCaptureSessionFactory call NativeMethods and use the native structures, while NativeMethods takes its DllImport library name from NativeAbi in the parent namespace.",
+      "participating_classes": [
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSession",
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSessionFactory",
+        "DesktopDlnaCast.Media.Interop.Native.NativeMethods"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Abstractions",
+      "description": "DesktopDlnaCast.Core.Abstractions (I \u2248 14/53 \u2248 0.26: it uses 14 external types and about 39 types across all projects use it) depends on the less stable DesktopDlnaCast.Core.Casting (I \u2248 20/34 \u2248 0.59) through CastSessionState, CastFailure and CastStopReason.",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Casting.CastSessionState",
+        "DesktopDlnaCast.Core.Casting.CastFailure",
+        "DesktopDlnaCast.Core.Casting.CastStopReason"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "DesktopDlnaCast.Upnp",
+      "namespace": "DesktopDlnaCast.Upnp.Description",
+      "description": "DesktopDlnaCast.Upnp.Description (I \u2248 3/20 = 0.15) depends on two less stable components: DesktopDlnaCast.Upnp.Discovery (I \u2248 4/14 \u2248 0.29) through SsdpUsn, and DesktopDlnaCast.Upnp.Http (I = 1/4 = 0.25) through BoundedHttpContentReader.",
+      "participating_classes": [
+        "DesktopDlnaCast.Upnp.Discovery.SsdpUsn",
+        "DesktopDlnaCast.Upnp.Http.BoundedHttpContentReader"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "DesktopDlnaCast.Media.Interop",
+      "namespace": "DesktopDlnaCast.Media.Interop.Native",
+      "description": "DesktopDlnaCast.Media.Interop.Native (I = 1/4 = 0.25) depends on the much less stable DesktopDlnaCast.Media.Interop (I \u2248 20/26 \u2248 0.77) through NativeAbi.",
+      "participating_classes": [
+        "DesktopDlnaCast.Media.Interop.NativeAbi"
+      ]
+    },
+    {
+      "smell": "God Component",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Casting",
+      "description": "DesktopDlnaCast.Core.Casting has 14 types and about 1450 lines. It combines the state machine, both session orchestrators (LiveCastSession alone is about 750 lines), failure and exception types, options, audio profile selection and a fallback factory.",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Casting.AudioCastProfileSelector",
+        "DesktopDlnaCast.Core.Casting.CastFailureStage",
+        "DesktopDlnaCast.Core.Casting.CastFailure",
+        "DesktopDlnaCast.Core.Casting.CastSessionState",
+        "DesktopDlnaCast.Core.Casting.CastSessionStateChangedEventArgs",
+        "DesktopDlnaCast.Core.Casting.CastSessionStateMachine",
+        "DesktopDlnaCast.Core.Casting.CastStopReason",
+        "DesktopDlnaCast.Core.Casting.InvalidCastStateTransitionException",
+        "DesktopDlnaCast.Core.Casting.LiveCastOptions",
+        "DesktopDlnaCast.Core.Casting.LiveCastSession",
+        "DesktopDlnaCast.Core.Casting.RendererCommandException",
+        "DesktopDlnaCast.Core.Casting.StaticMediaTestOptions",
+        "DesktopDlnaCast.Core.Casting.StaticMediaTestSession",
+        "DesktopDlnaCast.Core.Casting.UnavailableMediaCaptureSessionFactory"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Models",
+      "description": "19 types fall into 10 groups that do not use each other: capture configuration and settings [MediaCaptureConfiguration, CaptureSourceKind, AspectRatioMode, AudioCastProfile, DisplayCaptureSource, LiveStreamPublishOptions, UserSettings, DisplayUserSettings], statistics [MediaSessionStatistics, AudioCaptureBackend], encoder diagnostics [MediaEncoderDiagnostics, MediaVideoProcessorBackend], publication [StreamPublication, StreamMode], [RendererDevice], [StreamClientRequest], [MediaStreamChunk], [DisplayPreviewFrame] and [QualityProfile].",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Models.CaptureSourceKind",
+        "DesktopDlnaCast.Core.Models.AspectRatioMode",
+        "DesktopDlnaCast.Core.Models.DisplayCaptureSource",
+        "DesktopDlnaCast.Core.Models.DisplayPreviewFrame",
+        "DesktopDlnaCast.Core.Models.MediaCaptureConfiguration",
+        "DesktopDlnaCast.Core.Models.MediaSessionStatistics",
+        "DesktopDlnaCast.Core.Models.AudioCaptureBackend",
+        "DesktopDlnaCast.Core.Models.MediaVideoProcessorBackend",
+        "DesktopDlnaCast.Core.Models.MediaEncoderDiagnostics",
+        "DesktopDlnaCast.Core.Models.RendererDevice",
+        "DesktopDlnaCast.Core.Models.StreamMode",
+        "DesktopDlnaCast.Core.Models.QualityProfile",
+        "DesktopDlnaCast.Core.Models.AudioCastProfile",
+        "DesktopDlnaCast.Core.Models.StreamPublication",
+        "DesktopDlnaCast.Core.Models.LiveStreamPublishOptions",
+        "DesktopDlnaCast.Core.Models.StreamClientRequest",
+        "DesktopDlnaCast.Core.Models.MediaStreamChunk",
+        "DesktopDlnaCast.Core.Models.UserSettings",
+        "DesktopDlnaCast.Core.Models.DisplayUserSettings"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "DesktopDlnaCast.Media.Interop",
+      "namespace": "DesktopDlnaCast.Media.Interop",
+      "description": "The component's types fall into 3 unrelated groups that do not use each other: the native capture/encode session [NativeAbi, NativeMediaCaptureSession, NativeMediaCaptureSessionFactory, NativeMediaException], monitor and window enumeration [WindowsDisplayCaptureSourceProvider], and GDI preview thumbnails [WindowsDisplayPreviewProvider].",
+      "participating_classes": [
+        "DesktopDlnaCast.Media.Interop.NativeAbi",
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSession",
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSessionFactory",
+        "DesktopDlnaCast.Media.Interop.NativeMediaException",
+        "DesktopDlnaCast.Media.Interop.WindowsDisplayCaptureSourceProvider",
+        "DesktopDlnaCast.Media.Interop.WindowsDisplayPreviewProvider"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Configuration",
+      "description": "The component's 3 types form 2 unrelated groups: network and XML limit options with their validation [DesktopDlnaCastOptions, DesktopDlnaCastOptionsValidator], and JSON persistence of user settings to disk [JsonUserSettingsStore].",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Configuration.DesktopDlnaCastOptions",
+        "DesktopDlnaCast.Core.Configuration.DesktopDlnaCastOptionsValidator",
+        "DesktopDlnaCast.Core.Configuration.JsonUserSettingsStore"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "DesktopDlnaCast.Upnp",
+      "namespace": "DesktopDlnaCast.Upnp.Control",
+      "description": "Invoking a UPnP SOAP service action and parsing its response is split across three components, DesktopDlnaCast.Upnp.Transport, DesktopDlnaCast.Upnp.Rendering and DesktopDlnaCast.Upnp.Capabilities, which all repeat the same InvokeAsync and SoapActionResponseParser pattern. DlnaRendererClient and RendererCapabilityProbe in DesktopDlnaCast.Upnp.Control use all three.",
+      "participating_classes": [
+        "DesktopDlnaCast.Upnp.Transport.AvTransportClient",
+        "DesktopDlnaCast.Upnp.Rendering.RenderingControlClient",
+        "DesktopDlnaCast.Upnp.Capabilities.ConnectionManagerClient"
+      ]
+    }
+  ]
+}

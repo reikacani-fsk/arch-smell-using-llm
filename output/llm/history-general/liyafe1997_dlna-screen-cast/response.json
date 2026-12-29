@@ -1,0 +1,106 @@
+{
+  "repo": "liyafe1997/dlna-screen-cast",
+  "commit": "38d127866cb8723ac99c8504d8c59185df00397d",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "prompt": "general",
+  "shots": 0,
+  "history": true,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 215021,
+    "output_tokens": 7090,
+    "output_tokens_details": {
+      "thinking_tokens": 4931
+    },
+    "server_tool_use": null,
+    "service_tier": "batch",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Abstractions",
+      "description": "DesktopDlnaCast.Core.Abstractions and DesktopDlnaCast.Core.Casting depend on each other. The session interfaces in Abstractions expose CastSessionState, CastFailure and CastStopReason from Casting, and the Casting session implementations depend on the Abstractions service interfaces.",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Abstractions.IStaticMediaTestSession",
+        "DesktopDlnaCast.Core.Abstractions.ICastSession",
+        "DesktopDlnaCast.Core.Casting.LiveCastSession",
+        "DesktopDlnaCast.Core.Casting.StaticMediaTestSession",
+        "DesktopDlnaCast.Core.Casting.UnavailableMediaCaptureSessionFactory"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Upnp",
+      "namespace": "DesktopDlnaCast.Upnp.Description",
+      "description": "DesktopDlnaCast.Upnp.Description and DesktopDlnaCast.Upnp.Discovery form a cycle. DeviceDescriptionParser uses Discovery.SsdpUsn to normalise UDNs, and SsdpDiscoveryService uses IDeviceDescriptionClient and RendererDeviceDescription from Description.",
+      "participating_classes": [
+        "DesktopDlnaCast.Upnp.Description.DeviceDescriptionParser",
+        "DesktopDlnaCast.Upnp.Discovery.SsdpDiscoveryService"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Media.Interop",
+      "namespace": "DesktopDlnaCast.Media.Interop",
+      "description": "DesktopDlnaCast.Media.Interop and DesktopDlnaCast.Media.Interop.Native depend on each other. The session and factory classes use the Native P/Invoke types and structures, while Native.NativeMethods uses NativeAbi.LibraryName from the parent namespace.",
+      "participating_classes": [
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSession",
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSessionFactory",
+        "DesktopDlnaCast.Media.Interop.Native.NativeMethods"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Abstractions",
+      "description": "Core.Abstractions is used by about 19 components and depends on 2 (I \u2248 0.10). It depends on DesktopDlnaCast.Core.Casting (I \u2248 0.20, Ce=2, Ca\u22488), which is less stable and is itself an implementation namespace.",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Casting.CastSessionState",
+        "DesktopDlnaCast.Core.Casting.CastFailure",
+        "DesktopDlnaCast.Core.Casting.CastStopReason"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "DesktopDlnaCast.Upnp",
+      "namespace": "DesktopDlnaCast.Upnp.Description",
+      "description": "Upnp.Description has I \u2248 0.18 (Ce=3, Ca\u224814). It depends on DesktopDlnaCast.Upnp.Discovery (I \u2248 0.43, Ce=3, Ca=4) and on DesktopDlnaCast.Upnp.Http (I \u2248 0.25, Ce=1, Ca=3), both less stable than itself.",
+      "participating_classes": [
+        "DesktopDlnaCast.Upnp.Discovery.SsdpUsn",
+        "DesktopDlnaCast.Upnp.Http.BoundedHttpContentReader"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Abstractions",
+      "description": "A single Services.cs holds 14 contracts for unrelated concerns whose types do not use each other. The groups are: SSDP discovery (IDlnaDiscoveryService); renderer control and capability probing (IDlnaRendererClient, IRendererCapabilityProbe); stream publishing (IStreamPublisher, ILiveStreamPublisher, INetworkInterfaceSelector, IStreamMetadataFactory); media capture (IMediaCaptureSession/Factory); display enumeration and preview (IDisplayCaptureSourceProvider, IDisplayPreviewProvider); persistence (IUserSettingsStore, ICompatibilityProfileStore); and cast sessions (ICastSession, IStaticMediaTestSession).",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Abstractions.IDlnaDiscoveryService",
+        "DesktopDlnaCast.Core.Abstractions.IDlnaRendererClient",
+        "DesktopDlnaCast.Core.Abstractions.IRendererCapabilityProbe",
+        "DesktopDlnaCast.Core.Abstractions.IStreamPublisher",
+        "DesktopDlnaCast.Core.Abstractions.ILiveStreamPublisher",
+        "DesktopDlnaCast.Core.Abstractions.IMediaCaptureSession",
+        "DesktopDlnaCast.Core.Abstractions.IMediaCaptureSessionFactory",
+        "DesktopDlnaCast.Core.Abstractions.IDisplayCaptureSourceProvider",
+        "DesktopDlnaCast.Core.Abstractions.IDisplayPreviewProvider",
+        "DesktopDlnaCast.Core.Abstractions.IUserSettingsStore",
+        "DesktopDlnaCast.Core.Abstractions.INetworkInterfaceSelector",
+        "DesktopDlnaCast.Core.Abstractions.IStreamMetadataFactory",
+        "DesktopDlnaCast.Core.Abstractions.ICompatibilityProfileStore",
+        "DesktopDlnaCast.Core.Abstractions.IStaticMediaTestSession",
+        "DesktopDlnaCast.Core.Abstractions.ICastSession"
+      ]
+    }
+  ]
+}

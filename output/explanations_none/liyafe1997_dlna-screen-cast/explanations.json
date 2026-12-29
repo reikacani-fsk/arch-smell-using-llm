@@ -1,0 +1,1873 @@
+{
+  "repo": "liyafe1997/dlna-screen-cast",
+  "commit": "38d127866cb8723ac99c8504d8c59185df00397d",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "prompt": "none",
+  "smells": [
+    {
+      "designite": {
+        "Smell": "Feature Concentration",
+        "Project": "DesktopDlnaCast.App",
+        "Namespace": "DesktopDlnaCast.App",
+        "Description": "The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [App' MainWindow' Program]' [DisplayPickerTemplateSelector]' [IMainWindow_Bindings]' [IMainWindow_BindingsScopeConnector]. LCC (Lack of Component Cohesion) = 0'67",
+        "Responsible classes": "DesktopDlnaCast.App.DisplayPickerTemplateSelector' DesktopDlnaCast.App.IMainWindow_Bindings' DesktopDlnaCast.App.IMainWindow_BindingsScopeConnector",
+        "Participating classes": "DesktopDlnaCast.App.App; DesktopDlnaCast.App.DisplayPickerTemplateSelector; DesktopDlnaCast.App.MainWindow; DesktopDlnaCast.App.Program; DesktopDlnaCast.App.IMainWindow_Bindings; DesktopDlnaCast.App.IMainWindow_BindingsScopeConnector"
+      },
+      "files": [
+        "src/DesktopDlnaCast.App/App.xaml.cs",
+        "src/DesktopDlnaCast.App/DisplayPickerTemplateSelector.cs",
+        "src/DesktopDlnaCast.App/MainWindow.xaml.cs",
+        "tools/MockRenderer/Program.cs",
+        "tools/NativeCaptureProbe/Program.cs",
+        "tools/NativeCastProbe/Program.cs",
+        "tools/StreamProbe/Program.cs"
+      ],
+      "answer": {
+        "smell_id": 1,
+        "emerged_in": "9d13cbe4c9",
+        "how": "In 9d13cbe4c9 (\"Show preview of display\"), DisplayPickerTemplateSelector.cs was added to the DesktopDlnaCast.App namespace. It is a DataTemplateSelector that uses only WinUI types. MainWindow.xaml uses it as a StaticResource, but the C# code of App, MainWindow and Program never references it, so it formed an independent class set and split the component's features. Caveat: IMainWindow_Bindings and IMainWindow_BindingsScopeConnector are not in the repository. They look like classes the XAML compiler generates for MainWindow's x:Bind bindings, which are already in the first commit. If the tool had also counted them back then, the smell would trace to d825c6b1b8. I could not check this from the source history.",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "First commit. Added App (App.xaml.cs), MainWindow (MainWindow.xaml.cs, whose XAML already uses x:Bind) and the tools' Program classes (MockRenderer, NativeCaptureProbe, NativeCastProbe, StreamProbe), which make up the main [App, MainWindow, Program] set."
+          },
+          {
+            "commit": "9d13cbe4c9",
+            "change": "Added DisplayPickerTemplateSelector in namespace DesktopDlnaCast.App. It is referenced only from MainWindow.xaml as the display ComboBox's ItemTemplateSelector, not from any C# class, so it is a second, unrelated class set. The smell emerges here. The file was not changed again up to 38d127866c."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Cyclic Dependency",
+        "Project": "DesktopDlnaCast.Core",
+        "Namespace": "DesktopDlnaCast.Core.Abstractions",
+        "Description": "The tool detected the smell in this component because this component participates in a cyclic dependency. The participating components in the cycle are: DesktopDlnaCast.Core.Abstractions' DesktopDlnaCast.Core.Casting",
+        "Responsible classes": "DesktopDlnaCast.Core.Abstractions.IStaticMediaTestSession' DesktopDlnaCast.Core.Casting.AudioCastProfileSelector' DesktopDlnaCast.Core.Casting.LiveCastSession",
+        "Participating classes": "DesktopDlnaCast.Core.Abstractions.IStaticMediaTestSession; DesktopDlnaCast.Core.Casting.AudioCastProfileSelector; DesktopDlnaCast.Core.Casting.LiveCastSession"
+      },
+      "files": [
+        "src/DesktopDlnaCast.Core/Abstractions/Services.cs",
+        "src/DesktopDlnaCast.Core/Casting/AudioCastProfileSelector.cs",
+        "src/DesktopDlnaCast.Core/Casting/LiveCastSession.cs"
+      ],
+      "answer": {
+        "smell_id": 1,
+        "emerged_in": "d825c6b1b8",
+        "how": "The cycle was already there in the initial import. Services.cs in Abstractions has `using DesktopDlnaCast.Core.Casting` because IStaticMediaTestSession and ICastSession expose CastSessionState, CastFailure and CastStopReason. In the other direction, LiveCastSession, StaticMediaTestSession and UnavailableMediaCaptureSessionFactory in Casting use Abstractions interfaces (ICastSession, ILiveStreamPublisher, IMediaCaptureSessionFactory, IDlnaRendererClient, ...).",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "Initial import adds Services.cs, whose IStaticMediaTestSession and ICastSession depend on Casting's CastSessionState, CastFailure and CastStopReason. It also adds LiveCastSession (implements ICastSession and takes several Abstractions interfaces) and StaticMediaTestSession, so Abstractions and Casting depend on each other from the start."
+          },
+          {
+            "commit": "17c23aa7cd",
+            "change": "'Add audio only support' adds AudioCastProfileSelector to Casting. LiveCastSession now calls it after asking IRendererCapabilityProbe for sink protocol info, and IStreamMetadataFactory gains CreateAudioItem. This strengthens the coupling between the two namespaces in the cycle."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Feature Concentration",
+        "Project": "DesktopDlnaCast.Core",
+        "Namespace": "DesktopDlnaCast.Core.Abstractions",
+        "Description": "The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [IDlnaDiscoveryService]' [IDlnaRendererClient]' [IRendererCapabilityProbe]' [IStreamPublisher]' [ILiveStreamPublisher]' [IMediaCaptureSession' IMediaCaptureSessionFactory]' [IDisplayCaptureSourceProvider]' [IDisplayPreviewProvider]' [IUserSettingsStore]' [INetworkInterfaceSelector]' [IStreamMetadataFactory]' [ICompatibilityProfileStore]' [IStaticMediaTestSession]' [ICastSession]. LCC (Lack of Component Cohesion) = 0'93",
+        "Responsible classes": "DesktopDlnaCast.Core.Abstractions.IDlnaDiscoveryService' DesktopDlnaCast.Core.Abstractions.IDlnaRendererClient' DesktopDlnaCast.Core.Abstractions.IRendererCapabilityProbe' DesktopDlnaCast.Core.Abstractions.IStreamPublisher' DesktopDlnaCast.Core.Abstractions.ILiveStreamPublisher' DesktopDlnaCast.Core.Abstractions.IDisplayCaptureSourceProvider' DesktopDlnaCast.Core.Abstractions.IDisplayPreviewProvider' DesktopDlnaCast.Core.Abstractions.IUserSettingsStore' DesktopDlnaCast.Core.Abstractions.INetworkInterfaceSelector' DesktopDlnaCast.Core.Abstractions.IStreamMetadataFactory' DesktopDlnaCast.Core.Abstractions.ICompatibilityProfileStore' DesktopDlnaCast.Core.Abstractions.IStaticMediaTestSession' DesktopDlnaCast.Core.Abstractions.ICastSession",
+        "Participating classes": "DesktopDlnaCast.Core.Abstractions.IDlnaDiscoveryService; DesktopDlnaCast.Core.Abstractions.IDlnaRendererClient; DesktopDlnaCast.Core.Abstractions.IRendererCapabilityProbe; DesktopDlnaCast.Core.Abstractions.IStreamPublisher; DesktopDlnaCast.Core.Abstractions.ILiveStreamPublisher; DesktopDlnaCast.Core.Abstractions.IMediaCaptureSession; DesktopDlnaCast.Core.Abstractions.IMediaCaptureSessionFactory; DesktopDlnaCast.Core.Abstractions.IDisplayCaptureSourceProvider; DesktopDlnaCast.Core.Abstractions.IDisplayPreviewProvider; DesktopDlnaCast.Core.Abstractions.IUserSettingsStore; DesktopDlnaCast.Core.Abstractions.INetworkInterfaceSelector; DesktopDlnaCast.Core.Abstractions.IStreamMetadataFactory; DesktopDlnaCast.Core.Abstractions.ICompatibilityProfileStore; DesktopDlnaCast.Core.Abstractions.IStaticMediaTestSession; DesktopDlnaCast.Core.Abstractions.ICastSession"
+      },
+      "files": [
+        "src/DesktopDlnaCast.Core/Abstractions/Services.cs"
+      ],
+      "answer": {
+        "smell_id": 2,
+        "emerged_in": "d825c6b1b8",
+        "how": "The initial import put about a dozen unrelated service interfaces into the single Services.cs file of the Abstractions namespace: discovery, renderer client, capability probe, publishers, capture session/factory, display source provider, settings store, network selector, metadata factory, compatibility store, static test session and cast session. None of them reference each other, except IMediaCaptureSessionFactory, which returns IMediaCaptureSession, so the namespace already had low cohesion.",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "Initial import creates Abstractions/Services.cs with 13 mostly independent interfaces (all listed ones except IDisplayPreviewProvider)."
+          },
+          {
+            "commit": "17c23aa7cd",
+            "change": "Adds CreateAudioItem to IStreamMetadataFactory, so one more audio-specific responsibility goes into the namespace."
+          },
+          {
+            "commit": "9d13cbe4c9",
+            "change": "'Show preview of display' adds IDisplayPreviewProvider, another independent interface. This makes the 14th unrelated set."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Unstable Dependency",
+        "Project": "DesktopDlnaCast.Core",
+        "Namespace": "DesktopDlnaCast.Core.Abstractions",
+        "Description": "The tool detected the smell in this component because this component depends on other components that are less stable than itself. This component depends on following less stable component(s): DesktopDlnaCast.Core.Casting",
+        "Responsible classes": "DesktopDlnaCast.Core.Abstractions.CastSessionState' DesktopDlnaCast.Core.Abstractions.CastStopReason",
+        "Participating classes": "DesktopDlnaCast.Core.Abstractions.CastSessionState; DesktopDlnaCast.Core.Abstractions.CastStopReason"
+      },
+      "files": [
+        "src/DesktopDlnaCast.Core/Casting/CastSessionState.cs",
+        "src/DesktopDlnaCast.Core/Casting/CastStopReason.cs"
+      ],
+      "answer": {
+        "smell_id": 3,
+        "emerged_in": "d825c6b1b8",
+        "how": "In the initial import, Abstractions (Services.cs) imports the Casting namespace to use the CastSessionState and CastStopReason enums, plus CastFailure, in its session interfaces. Casting itself depends on Abstractions and Models and is used by DependencyInjection, so it is less stable than Abstractions. Abstractions is used by Casting, Configuration and DependencyInjection. The same namespace-level dependency structure is unchanged at the analyzed version.",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "Initial import adds CastSessionState.cs and CastStopReason.cs in Casting. It also adds Services.cs, where ICastSession and IStaticMediaTestSession expose these types, so the stable Abstractions namespace depends on the less stable Casting namespace."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Feature Concentration",
+        "Project": "DesktopDlnaCast.Core",
+        "Namespace": "DesktopDlnaCast.Core.Models",
+        "Description": "The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [CaptureSourceKind]' [AspectRatioMode]' [AudioCaptureBackend]' [MediaVideoProcessorBackend]' [StreamMode]' [QualityProfile]' [AudioCastProfile]. LCC (Lack of Component Cohesion) = 1",
+        "Responsible classes": "DesktopDlnaCast.Core.Models.AspectRatioMode' DesktopDlnaCast.Core.Models.AudioCaptureBackend' DesktopDlnaCast.Core.Models.MediaVideoProcessorBackend' DesktopDlnaCast.Core.Models.StreamMode' DesktopDlnaCast.Core.Models.QualityProfile' DesktopDlnaCast.Core.Models.AudioCastProfile",
+        "Participating classes": "DesktopDlnaCast.Core.Models.CaptureSourceKind; DesktopDlnaCast.Core.Models.AspectRatioMode; DesktopDlnaCast.Core.Models.AudioCaptureBackend; DesktopDlnaCast.Core.Models.MediaVideoProcessorBackend; DesktopDlnaCast.Core.Models.StreamMode; DesktopDlnaCast.Core.Models.QualityProfile; DesktopDlnaCast.Core.Models.AudioCastProfile"
+      },
+      "files": [
+        "src/DesktopDlnaCast.Core/Models/MediaCaptureModels.cs",
+        "src/DesktopDlnaCast.Core/Models/StreamingModels.cs"
+      ],
+      "answer": {
+        "smell_id": 4,
+        "emerged_in": "d825c6b1b8",
+        "how": "The initial import's Models namespace already held four unrelated enums: CaptureSourceKind and MediaVideoProcessorBackend in MediaCaptureModels.cs, StreamMode and QualityProfile in StreamingModels.cs. None of them reference each other, so the namespace had no cohesion among them (LCC = 1) from the start. The namespace's records do not appear among the participants at all.",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "Initial import adds MediaCaptureModels.cs (CaptureSourceKind, MediaVideoProcessorBackend) and StreamingModels.cs (StreamMode, QualityProfile), four independent enums."
+          },
+          {
+            "commit": "17c23aa7cd",
+            "change": "'Add audio only support' adds the independent AudioCastProfile enum to StreamingModels.cs."
+          },
+          {
+            "commit": "f40898566c",
+            "change": "'Add aspect ratio and custom resolution options' adds the independent AspectRatioMode enum to MediaCaptureModels.cs."
+          },
+          {
+            "commit": "e455da10ce",
+            "change": "'Improve auto mute experience' adds the independent AudioCaptureBackend enum to MediaCaptureModels.cs, which brings the count to seven unrelated sets."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Feature Concentration",
+        "Project": "DesktopDlnaCast.Core.Tests",
+        "Namespace": "DesktopDlnaCast.Core.Tests.Casting",
+        "Description": "The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [AudioCastProfileSelectorTests]' [CastSessionStateMachineTests]' [LiveCastSessionTests' FakeMediaSession' FakeMediaSessionFactory' FakeLivePublisher' FakeRendererClient' FakeCapabilityProbe' FakeMetadataFactory' StaticMediaTestSessionTests' FakeStreamPublisher]' [ListSearchExtensions]. LCC (Lack of Component Cohesion) = 0'33",
+        "Responsible classes": "DesktopDlnaCast.Core.Tests.Casting.AudioCastProfileSelectorTests' DesktopDlnaCast.Core.Tests.Casting.CastSessionStateMachineTests' DesktopDlnaCast.Core.Tests.Casting.ListSearchExtensions",
+        "Participating classes": "DesktopDlnaCast.Core.Tests.Casting.AudioCastProfileSelectorTests; DesktopDlnaCast.Core.Tests.Casting.CastSessionStateMachineTests; DesktopDlnaCast.Core.Tests.Casting.LiveCastSessionTests; DesktopDlnaCast.Core.Tests.Casting.FakeMediaSession; DesktopDlnaCast.Core.Tests.Casting.FakeMediaSessionFactory; DesktopDlnaCast.Core.Tests.Casting.FakeLivePublisher; DesktopDlnaCast.Core.Tests.Casting.FakeRendererClient; DesktopDlnaCast.Core.Tests.Casting.FakeCapabilityProbe; DesktopDlnaCast.Core.Tests.Casting.FakeMetadataFactory; DesktopDlnaCast.Core.Tests.Casting.ListSearchExtensions; DesktopDlnaCast.Core.Tests.Casting.StaticMediaTestSessionTests; DesktopDlnaCast.Core.Tests.Casting.FakeStreamPublisher"
+      },
+      "files": [
+        "tests/DesktopDlnaCast.Core.Tests/Casting/AudioCastProfileSelectorTests.cs",
+        "tests/DesktopDlnaCast.Core.Tests/Casting/CastSessionStateMachineTests.cs",
+        "tests/DesktopDlnaCast.Core.Tests/Casting/LiveCastSessionTests.cs",
+        "tests/DesktopDlnaCast.Core.Tests/Casting/StaticMediaTestSessionTests.cs"
+      ],
+      "answer": {
+        "smell_id": 1,
+        "emerged_in": "d825c6b1b8",
+        "how": "The smell was already there in the initial import d825c6b1b8, which created the Casting test namespace with classes that share no dependencies: CastSessionStateMachineTests; LiveCastSessionTests together with its private fakes, linked to StaticMediaTestSessionTests through fakes with the same names (FakeCapabilityProbe, FakeMetadataFactory, FakeRendererClient); and the standalone helper ListSearchExtensions, declared in LiveCastSessionTests.cs. That already makes at least three independent sets of classes in one component. A later commit made it worse by adding a fourth unrelated set.",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "Initial import added CastSessionStateMachineTests.cs, LiveCastSessionTests.cs (with FakeMediaSession, FakeMediaSessionFactory, FakeLivePublisher, FakeRendererClient, FakeCapabilityProbe, FakeMetadataFactory and the internal static ListSearchExtensions) and StaticMediaTestSessionTests.cs (with its own FakeCapabilityProbe, FakeMetadataFactory, FakeStreamPublisher and FakeRendererClient). This gave the component several independent sets of classes from the start."
+          },
+          {
+            "commit": "17c23aa7cd",
+            "change": "'Add audio only support' added AudioCastProfileSelectorTests.cs, a standalone test class unrelated to the other test classes, so the component got a fourth independent set. It also added CreateAudioItem to both FakeMetadataFactory classes and audio-only tests to LiveCastSessionTests."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Scattered Functionality",
+        "Project": "DesktopDlnaCast.IntegrationTests",
+        "Namespace": "DesktopDlnaCast.IntegrationTests.MockRenderer",
+        "Description": "The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: DesktopDlnaCast.MockRenderer' DesktopDlnaCast.Streaming.Publishing' DesktopDlnaCast.Upnp.Transport' DesktopDlnaCast.MockRenderer.Diagnostics",
+        "Responsible classes": "DesktopDlnaCast.MockRenderer.MockRendererHost' DesktopDlnaCast.Streaming.Publishing.StaticTestClipPublisher' DesktopDlnaCast.Upnp.Transport.AvTransportClient' DesktopDlnaCast.MockRenderer.Diagnostics.MockRendererEventStore' DesktopDlnaCast.Streaming.Publishing.ContinuousMpegTsPublisher",
+        "Participating classes": "DesktopDlnaCast.MockRenderer.MockRendererHost; DesktopDlnaCast.Streaming.Publishing.StaticTestClipPublisher; DesktopDlnaCast.Upnp.Transport.AvTransportClient; DesktopDlnaCast.MockRenderer.Diagnostics.MockRendererEventStore; DesktopDlnaCast.Streaming.Publishing.ContinuousMpegTsPublisher"
+      },
+      "files": [
+        "src/DesktopDlnaCast.Streaming/Publishing/ContinuousMpegTsPublisher.cs",
+        "src/DesktopDlnaCast.Streaming/Publishing/StaticTestClipPublisher.cs",
+        "src/DesktopDlnaCast.Upnp/Transport/AvTransportClient.cs",
+        "tools/MockRenderer/Diagnostics/MockRendererEventStore.cs",
+        "tools/MockRenderer/MockRendererHost.cs"
+      ],
+      "answer": {
+        "smell_id": 1,
+        "emerged_in": "d825c6b1b8",
+        "how": "The smell was already there in the initial import (\"First commit\"). That commit added tests/DesktopDlnaCast.IntegrationTests/MockRenderer/StaticMediaDlnaFlowTests.cs, and its end-to-end tests drive MockRendererHost, StaticTestClipPublisher, ContinuousMpegTsPublisher, AvTransportClient and the MockRendererEventStore (mockRenderer.Events, WaitForEventAsync) all together. So from the start one concern, the DLNA cast flow against the mock renderer, was spread across the MockRenderer, MockRenderer.Diagnostics, Streaming.Publishing and Upnp.Transport components. No later commit removed it.",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "Initial import. It adds the five participating classes (tools/MockRenderer/MockRendererHost.cs, tools/MockRenderer/Diagnostics/MockRendererEventStore.cs, StaticTestClipPublisher.cs, ContinuousMpegTsPublisher.cs, AvTransportClient.cs). It also adds StaticMediaDlnaFlowTests in the IntegrationTests.MockRenderer namespace, whose tests and helpers (CreateTransportClientAsync, CreatePublisher, CreateLivePublisher, WaitForEventAsync) combine all of them, so the smell is present from this commit on."
+          },
+          {
+            "commit": "17c23aa7cd",
+            "change": "\"Add audio only support\" makes the smell worse. It adds the test ContinuousPublisherFeedsDeclaredMp3AudioToMockRenderer, which again uses MockRendererHost (new RequireAudio/RequireVideo options), AvTransportClient, ContinuousMpegTsPublisher and the renderer event store. In the same commit MockRendererHost.cs (+97 lines), MockRendererOptions.cs and ContinuousMpegTsPublisher.cs (+44 lines) grow."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Cyclic Dependency",
+        "Project": "DesktopDlnaCast.Media.Interop",
+        "Namespace": "DesktopDlnaCast.Media.Interop",
+        "Description": "The tool detected the smell in this component because this component participates in a cyclic dependency. The participating components in the cycle are: DesktopDlnaCast.Media.Interop' DesktopDlnaCast.Media.Interop.Native",
+        "Responsible classes": "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSession' DesktopDlnaCast.Media.Interop.Native.NativeMethods",
+        "Participating classes": "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSession; DesktopDlnaCast.Media.Interop.Native.NativeMethods"
+      },
+      "files": [
+        "src/DesktopDlnaCast.Media.Interop/Native/NativeMethods.cs",
+        "src/DesktopDlnaCast.Media.Interop/NativeMediaCaptureSession.cs"
+      ],
+      "answer": {
+        "smell_id": 1,
+        "emerged_in": "d825c6b1b8",
+        "how": "The cycle was already there in the initial import, which added both namespaces together. NativeMediaCaptureSession (and NativeMediaCaptureSessionFactory) in DesktopDlnaCast.Media.Interop call NativeMethods in the .Native sub-namespace. NativeMethods in turn uses NativeAbi.LibraryName, and NativeAbi is declared in the parent namespace DesktopDlnaCast.Media.Interop, in every [DllImport] attribute. So each namespace depends on the other.",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "Initial import adds NativeAbi (namespace DesktopDlnaCast.Media.Interop), NativeMethods/NativeMediaSessionHandle (namespace .Native) whose DllImports reference NativeAbi.LibraryName, and NativeMediaCaptureSession/Factory, which use NativeMethods and NativeResult from .Native. This closes the cycle."
+          },
+          {
+            "commit": "17c23aa7cd",
+            "change": "Adds the AudioOnly/AudioProfile fields to the native structures and bumps NativeAbi.Version. Both sides of the cycle keep their dependencies on each other."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Feature Concentration",
+        "Project": "DesktopDlnaCast.Media.Interop",
+        "Namespace": "DesktopDlnaCast.Media.Interop",
+        "Description": "The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [NativeAbi' NativeMediaCaptureSession' NativeMediaCaptureSessionFactory' NativeMediaException]' [WindowsDisplayCaptureSourceProvider' MonitorInfo' NativeRectangle]' [WindowsDisplayPreviewProvider' BitmapInfo' BitmapInfoHeader]. LCC (Lack of Component Cohesion) = 0'3",
+        "Responsible classes": "DesktopDlnaCast.Media.Interop.WindowsDisplayCaptureSourceProvider' DesktopDlnaCast.Media.Interop.MonitorInfo' DesktopDlnaCast.Media.Interop.NativeRectangle' DesktopDlnaCast.Media.Interop.WindowsDisplayPreviewProvider' DesktopDlnaCast.Media.Interop.BitmapInfo' DesktopDlnaCast.Media.Interop.BitmapInfoHeader",
+        "Participating classes": "DesktopDlnaCast.Media.Interop.NativeAbi; DesktopDlnaCast.Media.Interop.NativeMediaCaptureSession; DesktopDlnaCast.Media.Interop.NativeMediaCaptureSessionFactory; DesktopDlnaCast.Media.Interop.NativeMediaException; DesktopDlnaCast.Media.Interop.WindowsDisplayCaptureSourceProvider; DesktopDlnaCast.Media.Interop.MonitorInfo; DesktopDlnaCast.Media.Interop.NativeRectangle; DesktopDlnaCast.Media.Interop.WindowsDisplayPreviewProvider; DesktopDlnaCast.Media.Interop.BitmapInfo; DesktopDlnaCast.Media.Interop.BitmapInfoHeader"
+      },
+      "files": [
+        "src/DesktopDlnaCast.Media.Interop/NativeAbi.cs",
+        "src/DesktopDlnaCast.Media.Interop/NativeMediaCaptureSession.cs",
+        "src/DesktopDlnaCast.Media.Interop/NativeMediaCaptureSessionFactory.cs",
+        "src/DesktopDlnaCast.Media.Interop/NativeMediaException.cs",
+        "src/DesktopDlnaCast.Media.Interop/WindowsDisplayCaptureSourceProvider.cs",
+        "src/DesktopDlnaCast.Media.Interop/WindowsDisplayPreviewProvider.cs"
+      ],
+      "answer": {
+        "smell_id": 2,
+        "emerged_in": "d825c6b1b8",
+        "how": "The initial import already put two unrelated groups of classes in the DesktopDlnaCast.Media.Interop namespace: the native capture-session wrapper (NativeAbi, NativeMediaCaptureSession, NativeMediaCaptureSessionFactory, NativeMediaException) and the user32 monitor enumeration (WindowsDisplayCaptureSourceProvider with its private MonitorInfo/NativeRectangle structs). Neither group references the other. My evidence is weak on one point: I could not check Designite's threshold. If the tool only flags a ratio of about 0.3 (three independent groups over ten classes, the reported LCC), the first two groups (2 over 7, about 0.29) may have fallen just below it, and the smell would instead have emerged in 9d13cbe4c9.",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "Adds the native session group (NativeAbi, NativeMediaCaptureSession, NativeMediaCaptureSessionFactory, NativeMediaException) and, unconnected to it, WindowsDisplayCaptureSourceProvider with its MonitorInfo/NativeRectangle structs, all in the same namespace."
+          },
+          {
+            "commit": "9d13cbe4c9",
+            "change": "'Show preview of display' adds WindowsDisplayPreviewProvider with private BitmapInfo/BitmapInfoHeader structs (GDI screenshot preview). It is a third group, independent of the other two, which raises LCC to 0.3."
+          },
+          {
+            "commit": "9970d62fb5",
+            "change": "'Add window-only casting feature' gives WindowsDisplayCaptureSourceProvider window enumeration (EnumWindows, GetWindowRect with NativeRectangle, DWM checks) and WindowsDisplayPreviewProvider window-DC preview. This adds responsibilities to the separate groups without connecting them."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Unstable Dependency",
+        "Project": "DesktopDlnaCast.Media.Interop",
+        "Namespace": "DesktopDlnaCast.Media.Interop.Native",
+        "Description": "The tool detected the smell in this component because this component depends on other components that are less stable than itself. This component depends on following less stable component(s): DesktopDlnaCast.Media.Interop",
+        "Responsible classes": "DesktopDlnaCast.Media.Interop.Native.NativeAbi",
+        "Participating classes": "DesktopDlnaCast.Media.Interop.Native.NativeAbi"
+      },
+      "files": [
+        "src/DesktopDlnaCast.Media.Interop/NativeAbi.cs"
+      ],
+      "answer": {
+        "smell_id": 3,
+        "emerged_in": "d825c6b1b8",
+        "how": "The dependency was already in the initial import: every DllImport in NativeMethods in the .Native namespace references NativeAbi.LibraryName, and NativeAbi lives in the parent DesktopDlnaCast.Media.Interop namespace. That parent namespace has more outgoing dependencies (Core.Abstractions, Core.Models, .Native) than incoming ones, so it is less stable than .Native, which depends on it.",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "Adds NativeAbi in DesktopDlnaCast.Media.Interop and NativeMethods in .Native, which uses NativeAbi.LibraryName. The Interop namespace itself depends on Core.Abstractions, Core.Models and .Native, so .Native ends up depending on a less stable component."
+          },
+          {
+            "commit": "17c23aa7cd",
+            "change": "Changes NativeAbi.Version from 4 to 6 and extends the native structures. The dependency of .Native on NativeAbi stays."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Scattered Functionality",
+        "Project": "DesktopDlnaCast.MockRenderer",
+        "Namespace": "DesktopDlnaCast.MockRenderer",
+        "Description": "The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: DesktopDlnaCast.MockRenderer.Discovery' DesktopDlnaCast.MockRenderer.Diagnostics",
+        "Responsible classes": "DesktopDlnaCast.MockRenderer.Discovery.MockSsdpResponder' DesktopDlnaCast.MockRenderer.Diagnostics.MockRendererEventStore",
+        "Participating classes": "DesktopDlnaCast.MockRenderer.Discovery.MockSsdpResponder; DesktopDlnaCast.MockRenderer.Diagnostics.MockRendererEventStore"
+      },
+      "files": [
+        "tools/MockRenderer/Diagnostics/MockRendererEventStore.cs",
+        "tools/MockRenderer/Discovery/MockSsdpResponder.cs"
+      ],
+      "answer": {
+        "smell_id": 1,
+        "emerged_in": "d825c6b1b8",
+        "how": "The smell was already present in the initial import. The commit added both MockSsdpResponder (Discovery) and MockRendererEventStore (Diagnostics), and MockSsdpResponder takes a MockRendererEventStore and records SsdpReady and SsdpSearchReceived events in it, so one concern is split across the Discovery and Diagnostics namespaces. No later commit changed either file.",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "Initial import added tools/MockRenderer/Discovery/MockSsdpResponder.cs and tools/MockRenderer/Diagnostics/MockRendererEventStore.cs. The SSDP responder depends on the event store to record discovery events. git_log shows no later change to either file."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Scattered Functionality",
+        "Project": "DesktopDlnaCast.MockRenderer",
+        "Namespace": "DesktopDlnaCast.MockRenderer",
+        "Description": "The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: DesktopDlnaCast.MockRenderer.Soap' DesktopDlnaCast.MockRenderer.Diagnostics",
+        "Responsible classes": "DesktopDlnaCast.MockRenderer.Soap.MockSoapCodec' DesktopDlnaCast.MockRenderer.Diagnostics.MockRendererEventStore",
+        "Participating classes": "DesktopDlnaCast.MockRenderer.Soap.MockSoapCodec; DesktopDlnaCast.MockRenderer.Diagnostics.MockRendererEventStore"
+      },
+      "files": [
+        "tools/MockRenderer/Diagnostics/MockRendererEventStore.cs",
+        "tools/MockRenderer/Soap/MockSoapCodec.cs"
+      ],
+      "answer": {
+        "smell_id": 2,
+        "emerged_in": "d825c6b1b8",
+        "how": "The smell was already present in the initial import. The commit added both the static MockSoapCodec (SOAP request parsing and building responses and faults) and MockRendererEventStore. Both are bounded message-handling helpers of the mock renderer, placed in separate Soap and Diagnostics namespaces. Neither file changed afterwards, so the scattering dates from that commit.",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "Initial import added tools/MockRenderer/Soap/MockSoapCodec.cs and tools/MockRenderer/Diagnostics/MockRendererEventStore.cs. git_log shows no later change to either file."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Scattered Functionality",
+        "Project": "DesktopDlnaCast.MockRenderer",
+        "Namespace": "DesktopDlnaCast.MockRenderer",
+        "Description": "The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: DesktopDlnaCast.MockRenderer.Diagnostics' DesktopDlnaCast.Streaming.Validation",
+        "Responsible classes": "DesktopDlnaCast.MockRenderer.Diagnostics.MockRendererEventStore' DesktopDlnaCast.Streaming.Validation.MpegTsInspector",
+        "Participating classes": "DesktopDlnaCast.MockRenderer.Diagnostics.MockRendererEventStore; DesktopDlnaCast.Streaming.Validation.MpegTsInspector"
+      },
+      "files": [
+        "src/DesktopDlnaCast.Streaming/Validation/MpegTsInspector.cs",
+        "tools/MockRenderer/Diagnostics/MockRendererEventStore.cs"
+      ],
+      "answer": {
+        "smell_id": 3,
+        "emerged_in": "d825c6b1b8",
+        "how": "The smell was already present in the initial import. The commit added both MockRendererEventStore in the MockRenderer tool and MpegTsInspector (MPEG-TS stream validation) in DesktopDlnaCast.Streaming, so the concern was already spread across the two components. MockRendererEventStore never changed later. MpegTsInspector got only a small change in 17c23aa7cd (an optional requireVideo parameter in Complete for audio-only streams), and that change did not create the scattering.",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "Initial import added src/DesktopDlnaCast.Streaming/Validation/MpegTsInspector.cs and tools/MockRenderer/Diagnostics/MockRendererEventStore.cs."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Cyclic Dependency",
+        "Project": "DesktopDlnaCast.Upnp",
+        "Namespace": "DesktopDlnaCast.Upnp.Description",
+        "Description": "The tool detected the smell in this component because this component participates in a cyclic dependency. The participating components in the cycle are: DesktopDlnaCast.Upnp.Description' DesktopDlnaCast.Upnp.Discovery",
+        "Responsible classes": "DesktopDlnaCast.Upnp.Description.DeviceDescriptionClient' DesktopDlnaCast.Upnp.Description.DeviceDescriptionParser' DesktopDlnaCast.Upnp.Discovery.SsdpDiscoveryService",
+        "Participating classes": "DesktopDlnaCast.Upnp.Description.DeviceDescriptionClient; DesktopDlnaCast.Upnp.Description.DeviceDescriptionParser; DesktopDlnaCast.Upnp.Discovery.SsdpDiscoveryService"
+      },
+      "files": [
+        "src/DesktopDlnaCast.Upnp/Description/DeviceDescriptionClient.cs",
+        "src/DesktopDlnaCast.Upnp/Description/DeviceDescriptionParser.cs",
+        "src/DesktopDlnaCast.Upnp/Discovery/SsdpDiscoveryService.cs"
+      ],
+      "answer": {
+        "smell_id": 1,
+        "emerged_in": "d825c6b1b8",
+        "how": "The smell was already there in the first commit, which added the whole DesktopDlnaCast.Upnp project in one import. In that commit, DeviceDescriptionParser (Description) uses Discovery.SsdpUsn.TryGetUdn to normalise the UDN, and SsdpDiscoveryService (Discovery) takes an IDeviceDescriptionClient and uses RendererDeviceDescription from Description, so the two namespaces depend on each other.",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "Initial import added DeviceDescriptionClient, DeviceDescriptionParser (which imports DesktopDlnaCast.Upnp.Discovery and calls SsdpUsn.TryGetUdn) and SsdpDiscoveryService (which imports DesktopDlnaCast.Upnp.Description and uses IDeviceDescriptionClient/RendererDeviceDescription). This closed the Description<->Discovery cycle. No later commit changed these files."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Unstable Dependency",
+        "Project": "DesktopDlnaCast.Upnp",
+        "Namespace": "DesktopDlnaCast.Upnp.Description",
+        "Description": "The tool detected the smell in this component because this component depends on other components that are less stable than itself. This component depends on following less stable component(s): DesktopDlnaCast.Upnp.Http",
+        "Responsible classes": "DesktopDlnaCast.Upnp.Description.BoundedHttpContentReader",
+        "Participating classes": "DesktopDlnaCast.Upnp.Description.BoundedHttpContentReader"
+      },
+      "files": [
+        "src/DesktopDlnaCast.Upnp/Http/BoundedHttpContentReader.cs"
+      ],
+      "answer": {
+        "smell_id": 2,
+        "emerged_in": "d825c6b1b8",
+        "how": "The smell was already there in the first commit, which imported the whole Upnp project at once. In it, DeviceDescriptionClient in Description imports DesktopDlnaCast.Upnp.Http and calls BoundedHttpContentReader.ReadAsync. Description is used by many namespaces (Control, Capabilities, Soap, Rendering, Transport, Discovery), so it is more stable than the small Http namespace it depends on.",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "Initial import added Http/BoundedHttpContentReader and DeviceDescriptionClient, which reads description bodies through BoundedHttpContentReader.ReadAsync. Many other Upnp namespaces depend on Description. Neither the Http, Description nor Discovery files changed after this; the only later Upnp change (17c23aa7cd) touched just Metadata."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Unstable Dependency",
+        "Project": "DesktopDlnaCast.Upnp",
+        "Namespace": "DesktopDlnaCast.Upnp.Soap",
+        "Description": "The tool detected the smell in this component because this component depends on other components that are less stable than itself. This component depends on following less stable component(s): DesktopDlnaCast.Upnp.Http",
+        "Responsible classes": "DesktopDlnaCast.Upnp.Soap.BoundedHttpContentReader",
+        "Participating classes": "DesktopDlnaCast.Upnp.Soap.BoundedHttpContentReader"
+      },
+      "files": [
+        "src/DesktopDlnaCast.Upnp/Http/BoundedHttpContentReader.cs"
+      ],
+      "answer": {
+        "smell_id": 3,
+        "emerged_in": "d825c6b1b8",
+        "how": "The smell was already there in the first commit, which imported the whole Upnp project at once. In it, UpnpSoapClient in Soap imports DesktopDlnaCast.Upnp.Http and calls BoundedHttpContentReader.ReadAsync to read SOAP responses. Soap is used by Capabilities, Control, Rendering and Transport, so it is more stable than the Http namespace it depends on.",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "Initial import added Http/BoundedHttpContentReader and Soap/UpnpSoapClient, which reads response bodies through BoundedHttpContentReader.ReadAsync. Capabilities, Control, Rendering and Transport depend on Soap. These files were not changed by any later commit."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Feature Concentration",
+        "Project": "DesktopDlnaCast.Upnp.Tests",
+        "Namespace": "DesktopDlnaCast.Upnp.Tests.Discovery",
+        "Description": "The tool detected the smell in this component because the component realizes more than one architectural concern/feature. Independent sets of related classes within this component are: [LanAddressPolicyTests]' [SsdpDiscoveryServiceTests' TestInterfaceProvider' TestSearchTransport' TestDescriptionClient]' [SsdpResponseParserTests]' [UdpSsdpSearchTransportTests]. LCC (Lack of Component Cohesion) = 0'57",
+        "Responsible classes": "DesktopDlnaCast.Upnp.Tests.Discovery.LanAddressPolicyTests' DesktopDlnaCast.Upnp.Tests.Discovery.SsdpResponseParserTests' DesktopDlnaCast.Upnp.Tests.Discovery.UdpSsdpSearchTransportTests",
+        "Participating classes": "DesktopDlnaCast.Upnp.Tests.Discovery.LanAddressPolicyTests; DesktopDlnaCast.Upnp.Tests.Discovery.SsdpDiscoveryServiceTests; DesktopDlnaCast.Upnp.Tests.Discovery.TestInterfaceProvider; DesktopDlnaCast.Upnp.Tests.Discovery.TestSearchTransport; DesktopDlnaCast.Upnp.Tests.Discovery.TestDescriptionClient; DesktopDlnaCast.Upnp.Tests.Discovery.SsdpResponseParserTests; DesktopDlnaCast.Upnp.Tests.Discovery.UdpSsdpSearchTransportTests"
+      },
+      "files": [
+        "tests/DesktopDlnaCast.Upnp.Tests/Discovery/LanAddressPolicyTests.cs",
+        "tests/DesktopDlnaCast.Upnp.Tests/Discovery/SsdpDiscoveryServiceTests.cs",
+        "tests/DesktopDlnaCast.Upnp.Tests/Discovery/SsdpResponseParserTests.cs",
+        "tests/DesktopDlnaCast.Upnp.Tests/Discovery/UdpSsdpSearchTransportTests.cs"
+      ],
+      "answer": {
+        "smell_id": 1,
+        "emerged_in": "d825c6b1b8",
+        "how": "The smell was already there in the initial import d825c6b1b8. That commit added all four Discovery test files together: LanAddressPolicyTests, SsdpDiscoveryServiceTests (with its TestInterfaceProvider, TestSearchTransport and TestDescriptionClient doubles), SsdpResponseParserTests and UdpSsdpSearchTransportTests. Each of these tests a different production class and none of them depends on another, so the namespace splits into four unrelated groups (LCC 0.57).",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "Initial import added tests/DesktopDlnaCast.Upnp.Tests/Discovery with the four separate test classes and the doubles that SsdpDiscoveryServiceTests uses. The smell was present from the start. No later commit up to 38d127866c changed these files."
+          }
+        ]
+      },
+      "unknown_commits": []
+    },
+    {
+      "designite": {
+        "Smell": "Scattered Functionality",
+        "Project": "DesktopDlnaCast.Upnp.Tests",
+        "Namespace": "DesktopDlnaCast.Upnp.Tests.Rendering",
+        "Description": "The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: DesktopDlnaCast.Upnp.Tests.Soap' DesktopDlnaCast.Upnp.Rendering",
+        "Responsible classes": "DesktopDlnaCast.Upnp.Tests.Soap.UpnpSoapClientTests' DesktopDlnaCast.Upnp.Rendering.RenderingControlClient",
+        "Participating classes": "DesktopDlnaCast.Upnp.Tests.Soap.UpnpSoapClientTests; DesktopDlnaCast.Upnp.Rendering.RenderingControlClient"
+      },
+      "files": [
+        "src/DesktopDlnaCast.Upnp/Rendering/RenderingControlClient.cs",
+        "tests/DesktopDlnaCast.Upnp.Tests/Soap/UpnpSoapClientTests.cs"
+      ],
+      "answer": {
+        "smell_id": 2,
+        "emerged_in": "d825c6b1b8",
+        "how": "The smell was already there in the initial import d825c6b1b8. In that commit RenderingControlClient (Rendering) calls UpnpSoapClient.InvokeAsync and uses SoapActionResponseParser to send the GetVolume/SetVolume actions, and UpnpSoapClientTests (Tests.Soap) exercises the same UpnpSoapClient.InvokeAsync. So the SOAP-invocation concern is split across the Rendering and Tests.Soap components.",
+        "timeline": [
+          {
+            "commit": "d825c6b1b8",
+            "change": "Initial import added RenderingControlClient, which is built on UpnpSoapClient and SoapActionResponseParser, and UpnpSoapClientTests, which tests UpnpSoapClient.InvokeAsync. Neither file changed afterwards. The only later Upnp change, in 17c23aa7cd, touched only the Metadata classes."
+          }
+        ]
+      },
+      "unknown_commits": []
+    }
+  ],
+  "sessions": [
+    {
+      "project": "DesktopDlnaCast.App",
+      "prompt": "prompts/DesktopDlnaCast.App.md",
+      "steps": [
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": ""
+              },
+              "result_chars": 1648,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/DesktopDlnaCast.App/DisplayPickerTemplateSelector.cs"
+              },
+              "result_chars": 46,
+              "error": false
+            },
+            {
+              "tool": "list_files",
+              "input": {
+                "commit": "d825c6b1b8",
+                "path": ""
+              },
+              "result_chars": 13908,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "38d127866c",
+                "pattern": "IMainWindow_Bindings|namespace DesktopDlnaCast.App|class Program",
+                "path": ""
+              },
+              "result_chars": 1538,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d825c6b1b8",
+                "pattern": "x:Bind",
+                "path": "src/DesktopDlnaCast.App/MainWindow.xaml"
+              },
+              "result_chars": 2939,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "9d13cbe4c9",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 1645,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "d825c6b1b8",
+                "path": "src/DesktopDlnaCast.App/MainWindow.xaml.cs",
+                "start_line": 1
+              },
+              "result_chars": 1779,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "9d13cbe4c9",
+                "path": "src/DesktopDlnaCast.App/MainWindow.xaml.cs",
+                "start_line": 1
+              },
+              "result_chars": 609,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "9d13cbe4c9",
+                "path": "src/DesktopDlnaCast.App/DisplayPickerTemplateSelector.cs",
+                "start_line": 1
+              },
+              "result_chars": 593,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/DesktopDlnaCast.App/MainWindow.xaml"
+              },
+              "result_chars": 420,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "9d13cbe4c9",
+                "pattern": "DisplayPickerTemplateSelector|x:Bind",
+                "path": "src/DesktopDlnaCast.App/MainWindow.xaml"
+              },
+              "result_chars": 4234,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "submit_explanations"
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input_tokens": 16,
+        "output_tokens": 3489,
+        "cache_creation_input_tokens": 22056,
+        "cache_read_input_tokens": 67184
+      },
+      "context": {
+        "cleared_from_step": null,
+        "cleared_tool_uses": 0,
+        "cleared_input_tokens": 0,
+        "submit_requested_from_step": null
+      }
+    },
+    {
+      "project": "DesktopDlnaCast.Core",
+      "prompt": "prompts/DesktopDlnaCast.Core.md",
+      "steps": [
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/DesktopDlnaCast.Core"
+              },
+              "result_chars": 382,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "list_files",
+              "input": {
+                "commit": "38d127866c",
+                "path": "src/DesktopDlnaCast.Core"
+              },
+              "result_chars": 1360,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "38d127866c",
+                "path": "src/DesktopDlnaCast.Core/Abstractions/Services.cs",
+                "start_line": 1
+              },
+              "result_chars": 5450,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/DesktopDlnaCast.Core/Abstractions/Services.cs"
+              },
+              "result_chars": 126,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "d825c6b1b8",
+                "path": "src/DesktopDlnaCast.Core/Abstractions/Services.cs",
+                "start_line": 1
+              },
+              "result_chars": 5139,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "list_files",
+              "input": {
+                "commit": "d825c6b1b8",
+                "path": "src/DesktopDlnaCast.Core"
+              },
+              "result_chars": 1299,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/DesktopDlnaCast.Core/Casting/AudioCastProfileSelector.cs"
+              },
+              "result_chars": 45,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "38d127866c",
+                "path": "src/DesktopDlnaCast.Core/Casting/AudioCastProfileSelector.cs",
+                "start_line": 1
+              },
+              "result_chars": 3197,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d825c6b1b8",
+                "pattern": "using DesktopDlnaCast.Core.Abstractions|IDlna|IMediaCapture|ILiveStream",
+                "path": "src/DesktopDlnaCast.Core/Casting"
+              },
+              "result_chars": 1440,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "17c23aa7cd",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 7688,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "17c23aa7cd",
+                "pattern": "AudioCastProfileSelector|IRendererCapabilityProbe|IStreamMetadataFactory",
+                "path": "src/DesktopDlnaCast.Core/Casting/LiveCastSession.cs"
+              },
+              "result_chars": 337,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d825c6b1b8",
+                "pattern": "IRendererCapabilityProbe|IStreamMetadataFactory|ICastSession",
+                "path": "src/DesktopDlnaCast.Core/Casting/LiveCastSession.cs"
+              },
+              "result_chars": 306,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d825c6b1b8",
+                "pattern": "^using DesktopDlnaCast",
+                "path": "src/DesktopDlnaCast.Core"
+              },
+              "result_chars": 1358,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "38d127866c",
+                "pattern": "^using DesktopDlnaCast",
+                "path": "src/DesktopDlnaCast.Core"
+              },
+              "result_chars": 1456,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d825c6b1b8",
+                "pattern": "^public",
+                "path": "src/DesktopDlnaCast.Core/Models"
+              },
+              "result_chars": 1480,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "38d127866c",
+                "pattern": "^public",
+                "path": "src/DesktopDlnaCast.Core/Models"
+              },
+              "result_chars": 1754,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/DesktopDlnaCast.Core/Models"
+              },
+              "result_chars": 382,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "17c23aa7cd",
+                "pattern": "^public enum",
+                "path": "src/DesktopDlnaCast.Core/Models"
+              },
+              "result_chars": 422,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "f40898566c",
+                "pattern": "^public enum",
+                "path": "src/DesktopDlnaCast.Core/Models"
+              },
+              "result_chars": 506,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "1505a605c6",
+                "pattern": "^public enum",
+                "path": "src/DesktopDlnaCast.Core/Models"
+              },
+              "result_chars": 506,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "e455da10ce",
+                "pattern": "^public enum",
+                "path": "src/DesktopDlnaCast.Core/Models"
+              },
+              "result_chars": 595,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "9d13cbe4c9",
+                "path": "src/DesktopDlnaCast.Core/Abstractions/Services.cs",
+                "start_line": 1
+              },
+              "result_chars": 676,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "17c23aa7cd",
+                "path": "src/DesktopDlnaCast.Core/Abstractions/Services.cs",
+                "start_line": 1
+              },
+              "result_chars": 563,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "submit_explanations"
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input_tokens": 28,
+        "output_tokens": 5947,
+        "cache_creation_input_tokens": 23951,
+        "cache_read_input_tokens": 184637
+      },
+      "context": {
+        "cleared_from_step": null,
+        "cleared_tool_uses": 0,
+        "cleared_input_tokens": 0,
+        "submit_requested_from_step": null
+      }
+    },
+    {
+      "project": "DesktopDlnaCast.Core.Tests",
+      "prompt": "prompts/DesktopDlnaCast.Core.Tests.md",
+      "steps": [
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tests/DesktopDlnaCast.Core.Tests/Casting"
+              },
+              "result_chars": 120,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "d825c6b1b8",
+                "path": "tests/DesktopDlnaCast.Core.Tests",
+                "start_line": 1
+              },
+              "result_chars": 19865,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "17c23aa7cd",
+                "path": "tests/DesktopDlnaCast.Core.Tests/Casting",
+                "start_line": 1
+              },
+              "result_chars": 7832,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "1505a605c6",
+                "path": "tests/DesktopDlnaCast.Core.Tests/Casting",
+                "start_line": 1
+              },
+              "result_chars": 4370,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d825c6b1b8",
+                "pattern": "class |IndexOf",
+                "path": "tests/DesktopDlnaCast.Core.Tests/Casting"
+              },
+              "result_chars": 2258,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "submit_explanations"
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input_tokens": 10,
+        "output_tokens": 1626,
+        "cache_creation_input_tokens": 16681,
+        "cache_read_input_tokens": 26757
+      },
+      "context": {
+        "cleared_from_step": null,
+        "cleared_tool_uses": 0,
+        "cleared_input_tokens": 0,
+        "submit_requested_from_step": null
+      }
+    },
+    {
+      "project": "DesktopDlnaCast.IntegrationTests",
+      "prompt": "prompts/DesktopDlnaCast.IntegrationTests.md",
+      "steps": [
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": ""
+              },
+              "result_chars": 1648,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tools/MockRenderer"
+              },
+              "result_chars": 80,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/DesktopDlnaCast.Streaming/Publishing"
+              },
+              "result_chars": 80,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/DesktopDlnaCast.Upnp/Transport/AvTransportClient.cs"
+              },
+              "result_chars": 35,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "17c23aa7cd",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 7688,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "17c23aa7cd",
+                "path": "tests/DesktopDlnaCast.IntegrationTests/MockRenderer/StaticMediaDlnaFlowTests.cs",
+                "start_line": 1
+              },
+              "result_chars": 2845,
+              "error": false
+            },
+            {
+              "tool": "list_files",
+              "input": {
+                "commit": "d825c6b1b8",
+                "path": "tests/DesktopDlnaCast.IntegrationTests"
+              },
+              "result_chars": 395,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d825c6b1b8",
+                "pattern": "ContinuousMpegTsPublisher|StaticTestClipPublisher|MockRendererEventStore|AvTransportClient|MockRendererHost|\\.Events",
+                "path": "tests/DesktopDlnaCast.IntegrationTests/MockRenderer"
+              },
+              "result_chars": 6991,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tests/DesktopDlnaCast.IntegrationTests"
+              },
+              "result_chars": 80,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "submit_explanations"
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input_tokens": 16,
+        "output_tokens": 2176,
+        "cache_creation_input_tokens": 11478,
+        "cache_read_input_tokens": 45033
+      },
+      "context": {
+        "cleared_from_step": null,
+        "cleared_tool_uses": 0,
+        "cleared_input_tokens": 0,
+        "submit_requested_from_step": null
+      }
+    },
+    {
+      "project": "DesktopDlnaCast.Media.Interop",
+      "prompt": "prompts/DesktopDlnaCast.Media.Interop.md",
+      "steps": [
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/DesktopDlnaCast.Media.Interop"
+              },
+              "result_chars": 300,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "list_files",
+              "input": {
+                "commit": "d825c6b1b8",
+                "path": "src/DesktopDlnaCast.Media.Interop"
+              },
+              "result_chars": 785,
+              "error": false
+            },
+            {
+              "tool": "list_files",
+              "input": {
+                "commit": "38d127866c",
+                "path": "src/DesktopDlnaCast.Media.Interop"
+              },
+              "result_chars": 852,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "d825c6b1b8",
+                "path": "src/DesktopDlnaCast.Media.Interop/NativeAbi.cs",
+                "start_line": 1
+              },
+              "result_chars": 236,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "d825c6b1b8",
+                "path": "src/DesktopDlnaCast.Media.Interop/Native/NativeMethods.cs",
+                "start_line": 1
+              },
+              "result_chars": 2497,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d825c6b1b8",
+                "pattern": "Native\\.|NativeMethods|NativeAbi",
+                "path": "src/DesktopDlnaCast.Media.Interop"
+              },
+              "result_chars": 2844,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/DesktopDlnaCast.Media.Interop/Native"
+              },
+              "result_chars": 200,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/DesktopDlnaCast.Media.Interop/NativeAbi.cs"
+              },
+              "result_chars": 200,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d825c6b1b8",
+                "pattern": "^using",
+                "path": "src/DesktopDlnaCast.Media.Interop"
+              },
+              "result_chars": 2347,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "d825c6b1b8",
+                "path": "src/DesktopDlnaCast.Media.Interop/WindowsDisplayCaptureSourceProvider.cs",
+                "start_line": 1
+              },
+              "result_chars": 4056,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "9d13cbe4c9",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 1645,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "17c23aa7cd",
+                "path": "src/DesktopDlnaCast.Media.Interop",
+                "start_line": 1
+              },
+              "result_chars": 1961,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "9970d62fb5",
+                "path": "src/DesktopDlnaCast.Media.Interop",
+                "start_line": 1
+              },
+              "result_chars": 9706,
+              "error": false
+            },
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "9d13cbe4c9",
+                "pattern": "struct|class|Native|WindowsDisplayCaptureSourceProvider",
+                "path": "src/DesktopDlnaCast.Media.Interop/WindowsDisplayPreviewProvider.cs"
+              },
+              "result_chars": 361,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d825c6b1b8",
+                "pattern": "NativeMediaException",
+                "path": "src/DesktopDlnaCast.Media.Interop"
+              },
+              "result_chars": 708,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "submit_explanations"
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input_tokens": 24,
+        "output_tokens": 6516,
+        "cache_creation_input_tokens": 19504,
+        "cache_read_input_tokens": 98621
+      },
+      "context": {
+        "cleared_from_step": null,
+        "cleared_tool_uses": 0,
+        "cleared_input_tokens": 0,
+        "submit_requested_from_step": null
+      }
+    },
+    {
+      "project": "DesktopDlnaCast.MockRenderer",
+      "prompt": "prompts/DesktopDlnaCast.MockRenderer.md",
+      "steps": [
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tools/MockRenderer"
+              },
+              "result_chars": 80,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/DesktopDlnaCast.Streaming/Validation/MpegTsInspector.cs"
+              },
+              "result_chars": 80,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": ""
+              },
+              "result_chars": 1648,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "17c23aa7cd",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 7688,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "38d127866c",
+                "path": "tools/MockRenderer/Diagnostics/MockRendererEventStore.cs",
+                "start_line": 1
+              },
+              "result_chars": 1535,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "38d127866c",
+                "path": "tools/MockRenderer/Discovery/MockSsdpResponder.cs",
+                "start_line": 1
+              },
+              "result_chars": 5579,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "38d127866c",
+                "path": "tools/MockRenderer/Soap/MockSoapCodec.cs",
+                "start_line": 1
+              },
+              "result_chars": 5830,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tools/MockRenderer/Diagnostics"
+              },
+              "result_chars": 35,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tools/MockRenderer/Discovery/MockSsdpResponder.cs"
+              },
+              "result_chars": 35,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tools/MockRenderer/Soap/MockSoapCodec.cs"
+              },
+              "result_chars": 35,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "17c23aa7cd",
+                "path": "src/DesktopDlnaCast.Streaming/Validation/MpegTsInspector.cs",
+                "start_line": 1
+              },
+              "result_chars": 1505,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "38d127866c",
+                "path": "src/DesktopDlnaCast.Streaming/Validation/MpegTsInspector.cs",
+                "start_line": 1
+              },
+              "result_chars": 12955,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "Designite does not say which shared concern links these classes, so I can only tie each smell to the commits that added and changed its classes. All three point to the first commit.",
+          "calls": [
+            {
+              "tool": "submit_explanations"
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input_tokens": 14,
+        "output_tokens": 2488,
+        "cache_creation_input_tokens": 17510,
+        "cache_read_input_tokens": 44749
+      },
+      "context": {
+        "cleared_from_step": null,
+        "cleared_tool_uses": 0,
+        "cleared_input_tokens": 0,
+        "submit_requested_from_step": null
+      }
+    },
+    {
+      "project": "DesktopDlnaCast.Upnp",
+      "prompt": "prompts/DesktopDlnaCast.Upnp.md",
+      "steps": [
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/DesktopDlnaCast.Upnp"
+              },
+              "result_chars": 80,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "17c23aa7cd",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 7688,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": ""
+              },
+              "result_chars": 1648,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/DesktopDlnaCast.Upnp/Http/BoundedHttpContentReader.cs"
+              },
+              "result_chars": 35,
+              "error": false
+            },
+            {
+              "tool": "list_files",
+              "input": {
+                "commit": "38d127866c",
+                "path": "src/DesktopDlnaCast.Upnp"
+              },
+              "result_chars": 2449,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "38d127866c",
+                "path": "src/DesktopDlnaCast.Upnp/Http/BoundedHttpContentReader.cs",
+                "start_line": 1
+              },
+              "result_chars": 2139,
+              "error": false
+            },
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "17c23aa7cd",
+                "path": "src/DesktopDlnaCast.Upnp",
+                "start_line": 1
+              },
+              "result_chars": 3020,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "grep",
+              "input": {
+                "commit": "d825c6b1b8",
+                "pattern": "using DesktopDlnaCast|BoundedHttpContentReader|SsdpDiscoveryService|Ssdp|DeviceDescription",
+                "path": "src/DesktopDlnaCast.Upnp"
+              },
+              "result_chars": 11454,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "submit_explanations"
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input_tokens": 14,
+        "output_tokens": 2158,
+        "cache_creation_input_tokens": 16444,
+        "cache_read_input_tokens": 38753
+      },
+      "context": {
+        "cleared_from_step": null,
+        "cleared_tool_uses": 0,
+        "cleared_input_tokens": 0,
+        "submit_requested_from_step": null
+      }
+    },
+    {
+      "project": "DesktopDlnaCast.Upnp.Tests",
+      "prompt": "prompts/DesktopDlnaCast.Upnp.Tests.md",
+      "steps": [
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tests/DesktopDlnaCast.Upnp.Tests/Discovery"
+              },
+              "result_chars": 35,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tests/DesktopDlnaCast.Upnp.Tests/Soap/UpnpSoapClientTests.cs"
+              },
+              "result_chars": 35,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/DesktopDlnaCast.Upnp/Rendering/RenderingControlClient.cs"
+              },
+              "result_chars": 35,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": ""
+              },
+              "result_chars": 1648,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "src/DesktopDlnaCast.Upnp"
+              },
+              "result_chars": 80,
+              "error": false
+            },
+            {
+              "tool": "git_log",
+              "input": {
+                "path": "tests/DesktopDlnaCast.Upnp.Tests"
+              },
+              "result_chars": 80,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "git_show",
+              "input": {
+                "commit": "17c23aa7cd",
+                "path": "",
+                "start_line": 1
+              },
+              "result_chars": 7688,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "d825c6b1b8",
+                "path": "src/DesktopDlnaCast.Upnp/Rendering/RenderingControlClient.cs",
+                "start_line": 1
+              },
+              "result_chars": 2125,
+              "error": false
+            },
+            {
+              "tool": "read_file",
+              "input": {
+                "commit": "d825c6b1b8",
+                "path": "tests/DesktopDlnaCast.Upnp.Tests/Soap/UpnpSoapClientTests.cs",
+                "start_line": 1
+              },
+              "result_chars": 4643,
+              "error": false
+            },
+            {
+              "tool": "list_files",
+              "input": {
+                "commit": "d825c6b1b8",
+                "path": "tests/DesktopDlnaCast.Upnp.Tests/Discovery"
+              },
+              "result_chars": 284,
+              "error": false
+            }
+          ]
+        },
+        {
+          "text": "",
+          "calls": [
+            {
+              "tool": "submit_explanations"
+            }
+          ]
+        }
+      ],
+      "usage": {
+        "input_tokens": 14,
+        "output_tokens": 1785,
+        "cache_creation_input_tokens": 9727,
+        "cache_read_input_tokens": 28304
+      },
+      "context": {
+        "cleared_from_step": null,
+        "cleared_tool_uses": 0,
+        "cleared_input_tokens": 0,
+        "submit_requested_from_step": null
+      }
+    }
+  ]
+}

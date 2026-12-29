@@ -1,0 +1,149 @@
+{
+  "repo": "liyafe1997/dlna-screen-cast",
+  "commit": "38d127866cb8723ac99c8504d8c59185df00397d",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "prompt": "none",
+  "shots": 1,
+  "history": false,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 217206,
+    "output_tokens": 9431,
+    "output_tokens_details": {
+      "thinking_tokens": 6270
+    },
+    "server_tool_use": null,
+    "service_tier": "batch",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Abstractions",
+      "description": "Cycle DesktopDlnaCast.Core.Abstractions <-> DesktopDlnaCast.Core.Casting. IStaticMediaTestSession and ICastSession expose CastSessionState, CastFailure and CastStopReason from Casting, and LiveCastSession, StaticMediaTestSession and UnavailableMediaCaptureSessionFactory implement or consume the Abstractions interfaces.",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Abstractions.IStaticMediaTestSession",
+        "DesktopDlnaCast.Core.Abstractions.ICastSession",
+        "DesktopDlnaCast.Core.Casting.CastSessionState",
+        "DesktopDlnaCast.Core.Casting.CastFailure",
+        "DesktopDlnaCast.Core.Casting.CastStopReason",
+        "DesktopDlnaCast.Core.Casting.LiveCastSession",
+        "DesktopDlnaCast.Core.Casting.StaticMediaTestSession",
+        "DesktopDlnaCast.Core.Casting.UnavailableMediaCaptureSessionFactory"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Upnp",
+      "namespace": "DesktopDlnaCast.Upnp.Description",
+      "description": "Cycle DesktopDlnaCast.Upnp.Description <-> DesktopDlnaCast.Upnp.Discovery. DeviceDescriptionParser uses SsdpUsn.TryGetUdn from Discovery, while SsdpDiscoveryService depends on IDeviceDescriptionClient and RendererDeviceDescription from Description.",
+      "participating_classes": [
+        "DesktopDlnaCast.Upnp.Description.DeviceDescriptionParser",
+        "DesktopDlnaCast.Upnp.Description.IDeviceDescriptionClient",
+        "DesktopDlnaCast.Upnp.Description.RendererDeviceDescription",
+        "DesktopDlnaCast.Upnp.Discovery.SsdpUsn",
+        "DesktopDlnaCast.Upnp.Discovery.SsdpDiscoveryService"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Media.Interop",
+      "namespace": "DesktopDlnaCast.Media.Interop",
+      "description": "Cycle DesktopDlnaCast.Media.Interop <-> DesktopDlnaCast.Media.Interop.Native. NativeMediaCaptureSession and NativeMediaCaptureSessionFactory call NativeMethods and use the native structures, while NativeMethods' DllImport attributes reference NativeAbi.LibraryName in the parent namespace.",
+      "participating_classes": [
+        "DesktopDlnaCast.Media.Interop.NativeAbi",
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSession",
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSessionFactory",
+        "DesktopDlnaCast.Media.Interop.Native.NativeMethods",
+        "DesktopDlnaCast.Media.Interop.Native.NativeMediaSessionHandle",
+        "DesktopDlnaCast.Media.Interop.Native.NativeResult"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Abstractions",
+      "description": "Core.Abstractions is used by nearly every other component (App, Upnp, Streaming, Media.Interop, the DI modules and the tests) and is therefore very stable. It nevertheless depends on the less stable Core.Casting, whose session classes have many outgoing dependencies, through the CastSessionState, CastFailure and CastStopReason types.",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Abstractions.IStaticMediaTestSession",
+        "DesktopDlnaCast.Core.Abstractions.ICastSession",
+        "DesktopDlnaCast.Core.Casting.CastSessionState",
+        "DesktopDlnaCast.Core.Casting.CastFailure",
+        "DesktopDlnaCast.Core.Casting.CastStopReason"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "DesktopDlnaCast.Upnp",
+      "namespace": "DesktopDlnaCast.Upnp.Description",
+      "description": "Upnp.Description is depended on by Control, Capabilities, Soap, Rendering, Transport, Discovery and many tests, and has few outgoing dependencies, so it is highly stable. It depends on the less stable Upnp.Discovery, which depends on Core.Abstractions, Core.Models and Description, through SsdpUsn.",
+      "participating_classes": [
+        "DesktopDlnaCast.Upnp.Description.DeviceDescriptionParser",
+        "DesktopDlnaCast.Upnp.Discovery.SsdpUsn"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "DesktopDlnaCast.Media.Interop",
+      "namespace": "DesktopDlnaCast.Media.Interop.Native",
+      "description": "Media.Interop.Native has a single outgoing dependency (NativeAbi) and is used by the interop session classes and the ABI tests, so it is stable. It depends on the much less stable DesktopDlnaCast.Media.Interop namespace, which has many outgoing dependencies on Native and on Core abstractions and models.",
+      "participating_classes": [
+        "DesktopDlnaCast.Media.Interop.Native.NativeMethods",
+        "DesktopDlnaCast.Media.Interop.NativeAbi"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Abstractions",
+      "description": "A single file declares 15 interfaces for unrelated concerns that do not use each other: SSDP discovery, renderer transport control, capability probing, static and live stream publishing, native media capture, display enumeration and preview, user-settings persistence, network interface selection, DIDL metadata, compatibility profiles and cast sessions.",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Abstractions.IDlnaDiscoveryService",
+        "DesktopDlnaCast.Core.Abstractions.IDlnaRendererClient",
+        "DesktopDlnaCast.Core.Abstractions.IRendererCapabilityProbe",
+        "DesktopDlnaCast.Core.Abstractions.IStreamPublisher",
+        "DesktopDlnaCast.Core.Abstractions.ILiveStreamPublisher",
+        "DesktopDlnaCast.Core.Abstractions.IMediaCaptureSession",
+        "DesktopDlnaCast.Core.Abstractions.IMediaCaptureSessionFactory",
+        "DesktopDlnaCast.Core.Abstractions.IDisplayCaptureSourceProvider",
+        "DesktopDlnaCast.Core.Abstractions.IDisplayPreviewProvider",
+        "DesktopDlnaCast.Core.Abstractions.IUserSettingsStore",
+        "DesktopDlnaCast.Core.Abstractions.INetworkInterfaceSelector",
+        "DesktopDlnaCast.Core.Abstractions.IStreamMetadataFactory",
+        "DesktopDlnaCast.Core.Abstractions.ICompatibilityProfileStore",
+        "DesktopDlnaCast.Core.Abstractions.IStaticMediaTestSession",
+        "DesktopDlnaCast.Core.Abstractions.ICastSession"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Configuration",
+      "description": "The namespace holds two disconnected features. DesktopDlnaCastOptions and DesktopDlnaCastOptionsValidator handle host network options, while JsonUserSettingsStore persists UI user settings to a JSON file; neither group uses the other.",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Configuration.DesktopDlnaCastOptions",
+        "DesktopDlnaCast.Core.Configuration.DesktopDlnaCastOptionsValidator",
+        "DesktopDlnaCast.Core.Configuration.JsonUserSettingsStore"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "DesktopDlnaCast.App",
+      "namespace": "DesktopDlnaCast.App",
+      "description": "Output-resolution validation (even width and height within 2-7680 by 2-4320) is implemented separately in MainWindow.OutputProfilePicker_SelectionChanged, in MainViewModel.AddCustomOutputProfile and ApplySettings (DesktopDlnaCast.App.ViewModels), and in LiveCastSession.ValidateConfiguration (DesktopDlnaCast.Core.Casting). MainWindow uses both of those components.",
+      "participating_classes": [
+        "DesktopDlnaCast.App.MainWindow",
+        "DesktopDlnaCast.App.ViewModels.MainViewModel",
+        "DesktopDlnaCast.Core.Casting.LiveCastSession"
+      ]
+    }
+  ]
+}

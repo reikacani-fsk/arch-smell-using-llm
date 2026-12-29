@@ -1,0 +1,255 @@
+{
+  "repo": "liyafe1997/dlna-screen-cast",
+  "commit": "38d127866cb8723ac99c8504d8c59185df00397d",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "prompt": "exact",
+  "shots": 0,
+  "history": true,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 215723,
+    "output_tokens": 37602,
+    "output_tokens_details": {
+      "thinking_tokens": 31832
+    },
+    "server_tool_use": null,
+    "service_tier": "batch",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Abstractions",
+      "description": "DesktopDlnaCast.Core.Abstractions and DesktopDlnaCast.Core.Casting depend on each other. The session interfaces use CastSessionState and CastStopReason, and the casting sessions implement and consume the abstraction interfaces.",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Abstractions.IStaticMediaTestSession",
+        "DesktopDlnaCast.Core.Abstractions.ICastSession",
+        "DesktopDlnaCast.Core.Casting.LiveCastSession",
+        "DesktopDlnaCast.Core.Casting.StaticMediaTestSession",
+        "DesktopDlnaCast.Core.Casting.UnavailableMediaCaptureSessionFactory"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Upnp",
+      "namespace": "DesktopDlnaCast.Upnp.Description",
+      "description": "DesktopDlnaCast.Upnp.Description and DesktopDlnaCast.Upnp.Discovery form a cycle. DeviceDescriptionParser uses SsdpUsn, and SsdpDiscoveryService uses IDeviceDescriptionClient.",
+      "participating_classes": [
+        "DesktopDlnaCast.Upnp.Description.DeviceDescriptionParser",
+        "DesktopDlnaCast.Upnp.Discovery.SsdpDiscoveryService"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "DesktopDlnaCast.Media.Interop",
+      "namespace": "DesktopDlnaCast.Media.Interop",
+      "description": "DesktopDlnaCast.Media.Interop and DesktopDlnaCast.Media.Interop.Native form a cycle. The session classes use the native P/Invoke types, and NativeMethods uses NativeAbi.",
+      "participating_classes": [
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSession",
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSessionFactory",
+        "DesktopDlnaCast.Media.Interop.Native.NativeMethods"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Abstractions",
+      "description": "DesktopDlnaCast.Core.Abstractions (I = 2/39 = 0.05) depends on the less stable DesktopDlnaCast.Core.Casting (I = 11/25 = 0.44).",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Casting.CastSessionState",
+        "DesktopDlnaCast.Core.Casting.CastStopReason"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "DesktopDlnaCast.Upnp",
+      "namespace": "DesktopDlnaCast.Upnp.Soap",
+      "description": "DesktopDlnaCast.Upnp.Soap (I = 1/13 = 0.08) depends on the less stable DesktopDlnaCast.Upnp.Http (I = 1/4 = 0.25).",
+      "participating_classes": [
+        "DesktopDlnaCast.Upnp.Http.BoundedHttpContentReader"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "DesktopDlnaCast.Upnp",
+      "namespace": "DesktopDlnaCast.Upnp.Description",
+      "description": "DesktopDlnaCast.Upnp.Description (I = 2/10 = 0.2) depends on the less stable DesktopDlnaCast.Upnp.Http (I = 0.25).",
+      "participating_classes": [
+        "DesktopDlnaCast.Upnp.Http.BoundedHttpContentReader"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "DesktopDlnaCast.Upnp",
+      "namespace": "DesktopDlnaCast.Upnp.Discovery",
+      "description": "DesktopDlnaCast.Upnp.Discovery (I = 2/12 = 0.17) depends on the less stable DesktopDlnaCast.Upnp.Description (I = 0.2).",
+      "participating_classes": [
+        "DesktopDlnaCast.Upnp.Description.IDeviceDescriptionClient"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "DesktopDlnaCast.Media.Interop",
+      "namespace": "DesktopDlnaCast.Media.Interop.Native",
+      "description": "DesktopDlnaCast.Media.Interop.Native (I = 1/4 = 0.25) depends on the less stable DesktopDlnaCast.Media.Interop (I = 14/20 = 0.7).",
+      "participating_classes": [
+        "DesktopDlnaCast.Media.Interop.NativeAbi"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Abstractions",
+      "description": "There are 15 interfaces in 14 groups, so LCC = 0.93. Only IMediaCaptureSessionFactory and IMediaCaptureSession are related; every other interface is a group of its own.",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Abstractions.IDlnaDiscoveryService",
+        "DesktopDlnaCast.Core.Abstractions.IDlnaRendererClient",
+        "DesktopDlnaCast.Core.Abstractions.IRendererCapabilityProbe",
+        "DesktopDlnaCast.Core.Abstractions.IStreamPublisher",
+        "DesktopDlnaCast.Core.Abstractions.ILiveStreamPublisher",
+        "DesktopDlnaCast.Core.Abstractions.IMediaCaptureSession",
+        "DesktopDlnaCast.Core.Abstractions.IMediaCaptureSessionFactory",
+        "DesktopDlnaCast.Core.Abstractions.IDisplayCaptureSourceProvider",
+        "DesktopDlnaCast.Core.Abstractions.IDisplayPreviewProvider",
+        "DesktopDlnaCast.Core.Abstractions.IUserSettingsStore",
+        "DesktopDlnaCast.Core.Abstractions.INetworkInterfaceSelector",
+        "DesktopDlnaCast.Core.Abstractions.IStreamMetadataFactory",
+        "DesktopDlnaCast.Core.Abstractions.ICompatibilityProfileStore",
+        "DesktopDlnaCast.Core.Abstractions.IStaticMediaTestSession",
+        "DesktopDlnaCast.Core.Abstractions.ICastSession"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "DesktopDlnaCast.Core",
+      "namespace": "DesktopDlnaCast.Core.Models",
+      "description": "The 7 enums do not depend on each other, which gives 7 groups and LCC = 1.0. The records in this namespace are not types.",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Models.CaptureSourceKind",
+        "DesktopDlnaCast.Core.Models.AspectRatioMode",
+        "DesktopDlnaCast.Core.Models.AudioCaptureBackend",
+        "DesktopDlnaCast.Core.Models.MediaVideoProcessorBackend",
+        "DesktopDlnaCast.Core.Models.StreamMode",
+        "DesktopDlnaCast.Core.Models.QualityProfile",
+        "DesktopDlnaCast.Core.Models.AudioCastProfile"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "DesktopDlnaCast.Media.Interop",
+      "namespace": "DesktopDlnaCast.Media.Interop",
+      "description": "There are 10 types in 3 groups, so LCC = 0.3. The groups are {NativeAbi, NativeMediaCaptureSession, NativeMediaCaptureSessionFactory, NativeMediaException}, {WindowsDisplayCaptureSourceProvider, MonitorInfo, NativeRectangle} and {WindowsDisplayPreviewProvider, BitmapInfo, BitmapInfoHeader}.",
+      "participating_classes": [
+        "DesktopDlnaCast.Media.Interop.NativeAbi",
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSession",
+        "DesktopDlnaCast.Media.Interop.NativeMediaCaptureSessionFactory",
+        "DesktopDlnaCast.Media.Interop.NativeMediaException",
+        "DesktopDlnaCast.Media.Interop.WindowsDisplayCaptureSourceProvider",
+        "DesktopDlnaCast.Media.Interop.WindowsDisplayCaptureSourceProvider.MonitorInfo",
+        "DesktopDlnaCast.Media.Interop.WindowsDisplayCaptureSourceProvider.NativeRectangle",
+        "DesktopDlnaCast.Media.Interop.WindowsDisplayPreviewProvider",
+        "DesktopDlnaCast.Media.Interop.WindowsDisplayPreviewProvider.BitmapInfo",
+        "DesktopDlnaCast.Media.Interop.WindowsDisplayPreviewProvider.BitmapInfoHeader"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "DesktopDlnaCast.Core.Tests",
+      "namespace": "DesktopDlnaCast.Core.Tests.Casting",
+      "description": "There are 15 types in 5 groups, so LCC = 0.33. The groups are AudioCastProfileSelectorTests, CastSessionStateMachineTests, LiveCastSessionTests with its 6 fakes, ListSearchExtensions, and StaticMediaTestSessionTests with its 4 fakes.",
+      "participating_classes": [
+        "DesktopDlnaCast.Core.Tests.Casting.AudioCastProfileSelectorTests",
+        "DesktopDlnaCast.Core.Tests.Casting.CastSessionStateMachineTests",
+        "DesktopDlnaCast.Core.Tests.Casting.LiveCastSessionTests",
+        "DesktopDlnaCast.Core.Tests.Casting.LiveCastSessionTests.FakeMediaSession",
+        "DesktopDlnaCast.Core.Tests.Casting.LiveCastSessionTests.FakeMediaSessionFactory",
+        "DesktopDlnaCast.Core.Tests.Casting.LiveCastSessionTests.FakeLivePublisher",
+        "DesktopDlnaCast.Core.Tests.Casting.LiveCastSessionTests.FakeRendererClient",
+        "DesktopDlnaCast.Core.Tests.Casting.LiveCastSessionTests.FakeCapabilityProbe",
+        "DesktopDlnaCast.Core.Tests.Casting.LiveCastSessionTests.FakeMetadataFactory",
+        "DesktopDlnaCast.Core.Tests.Casting.ListSearchExtensions",
+        "DesktopDlnaCast.Core.Tests.Casting.StaticMediaTestSessionTests",
+        "DesktopDlnaCast.Core.Tests.Casting.StaticMediaTestSessionTests.FakeCapabilityProbe",
+        "DesktopDlnaCast.Core.Tests.Casting.StaticMediaTestSessionTests.FakeMetadataFactory",
+        "DesktopDlnaCast.Core.Tests.Casting.StaticMediaTestSessionTests.FakeStreamPublisher",
+        "DesktopDlnaCast.Core.Tests.Casting.StaticMediaTestSessionTests.FakeRendererClient"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "DesktopDlnaCast.Upnp.Tests",
+      "namespace": "DesktopDlnaCast.Upnp.Tests.Discovery",
+      "description": "There are 7 types in 4 groups, so LCC = 0.57. The groups are LanAddressPolicyTests, SsdpDiscoveryServiceTests with its 3 test doubles, SsdpResponseParserTests and UdpSsdpSearchTransportTests.",
+      "participating_classes": [
+        "DesktopDlnaCast.Upnp.Tests.Discovery.LanAddressPolicyTests",
+        "DesktopDlnaCast.Upnp.Tests.Discovery.SsdpDiscoveryServiceTests",
+        "DesktopDlnaCast.Upnp.Tests.Discovery.SsdpDiscoveryServiceTests.TestInterfaceProvider",
+        "DesktopDlnaCast.Upnp.Tests.Discovery.SsdpDiscoveryServiceTests.TestSearchTransport",
+        "DesktopDlnaCast.Upnp.Tests.Discovery.SsdpDiscoveryServiceTests.TestDescriptionClient",
+        "DesktopDlnaCast.Upnp.Tests.Discovery.SsdpResponseParserTests",
+        "DesktopDlnaCast.Upnp.Tests.Discovery.UdpSsdpSearchTransportTests"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "DesktopDlnaCast.Upnp.Tests",
+      "namespace": "DesktopDlnaCast.Upnp.Tests.Rendering",
+      "description": "Three test methods of RenderingControlClientTests each call exactly DesktopDlnaCast.Upnp.Tests.Soap and DesktopDlnaCast.Upnp.Rendering: GetVolumeReadsCurrentVolume, GetVolumeRejectsNonNumericCurrentVolume and SetVolumeSendsMasterChannelAndDesiredVolume.",
+      "participating_classes": [
+        "DesktopDlnaCast.Upnp.Tests.Soap.UpnpSoapClientTests",
+        "DesktopDlnaCast.Upnp.Rendering.RenderingControlClient"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "DesktopDlnaCast.IntegrationTests",
+      "namespace": "DesktopDlnaCast.IntegrationTests.MockRenderer",
+      "description": "Five test methods of StaticMediaDlnaFlowTests each call exactly the same components: DesktopDlnaCast.MockRenderer, DesktopDlnaCast.MockRenderer.Diagnostics, DesktopDlnaCast.Streaming.Publishing and DesktopDlnaCast.Upnp.Transport. The methods are HeadPull, InjectedMidstreamDisconnect and the three ContinuousPublisher tests.",
+      "participating_classes": [
+        "DesktopDlnaCast.MockRenderer.MockRendererHost",
+        "DesktopDlnaCast.MockRenderer.Diagnostics.MockRendererEventStore",
+        "DesktopDlnaCast.Streaming.Publishing.StaticTestClipPublisher",
+        "DesktopDlnaCast.Streaming.Publishing.ContinuousMpegTsPublisher",
+        "DesktopDlnaCast.Upnp.Transport.AvTransportClient"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "DesktopDlnaCast.MockRenderer",
+      "namespace": "DesktopDlnaCast.MockRenderer",
+      "description": "MockRendererHost.StartAsync and MockRendererHost.DisposeAsync each call exactly DesktopDlnaCast.MockRenderer.Discovery and DesktopDlnaCast.MockRenderer.Diagnostics.",
+      "participating_classes": [
+        "DesktopDlnaCast.MockRenderer.Discovery.MockSsdpResponder",
+        "DesktopDlnaCast.MockRenderer.Diagnostics.MockRendererEventStore"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "DesktopDlnaCast.MockRenderer",
+      "namespace": "DesktopDlnaCast.MockRenderer",
+      "description": "MockRendererHost.HandleAvTransportAsync and HandleConnectionManagerAsync each call exactly DesktopDlnaCast.MockRenderer.Soap and DesktopDlnaCast.MockRenderer.Diagnostics.",
+      "participating_classes": [
+        "DesktopDlnaCast.MockRenderer.Soap.MockSoapCodec",
+        "DesktopDlnaCast.MockRenderer.Diagnostics.MockRendererEventStore"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "DesktopDlnaCast.MockRenderer",
+      "namespace": "DesktopDlnaCast.MockRenderer",
+      "description": "MockRendererHost.PullMediaAsync and RecordMediaValidation each call exactly DesktopDlnaCast.Streaming.Validation and DesktopDlnaCast.MockRenderer.Diagnostics.",
+      "participating_classes": [
+        "DesktopDlnaCast.Streaming.Validation.MpegTsInspector",
+        "DesktopDlnaCast.MockRenderer.Diagnostics.MockRendererEventStore"
+      ]
+    }
+  ]
+}
