@@ -1,0 +1,384 @@
+diff --git a/src/DesktopDlnaCast.Core/Abstractions/Services.cs b/src/DesktopDlnaCast.Core/Abstractions/Services.cs
+index da8bfd4..04c7651 100644
+--- a/src/DesktopDlnaCast.Core/Abstractions/Services.cs
++++ b/src/DesktopDlnaCast.Core/Abstractions/Services.cs
+@@ -1,4 +1,3 @@
+-using DesktopDlnaCast.Core.Casting;
+ using DesktopDlnaCast.Core.Models;
+ 
+ namespace DesktopDlnaCast.Core.Abstractions;
+@@ -122,32 +121,3 @@ public interface ICompatibilityProfileStore
+ {
+     Task<string?> GetRendererOverrideAsync(string rendererKey, CancellationToken cancellationToken);
+ }
+-
+-public interface IStaticMediaTestSession : IAsyncDisposable
+-{
+-    CastSessionState State { get; }
+-
+-    CastFailure? Failure { get; }
+-
+-    Task StartAsync(RendererDevice renderer, CancellationToken cancellationToken);
+-
+-    Task StopAsync(CancellationToken cancellationToken);
+-}
+-
+-public interface ICastSession : IAsyncDisposable
+-{
+-    CastSessionState State { get; }
+-
+-    CastFailure? Failure { get; }
+-
+-    CastStopReason StopReason { get; }
+-
+-    MediaEncoderDiagnostics? EncoderDiagnostics { get; }
+-
+-    Task StartAsync(
+-        RendererDevice renderer,
+-        MediaCaptureConfiguration configuration,
+-        CancellationToken cancellationToken);
+-
+-    Task StopAsync(CancellationToken cancellationToken);
+-}
+diff --git a/src/DesktopDlnaCast.Core/Casting/ICastSession.cs b/src/DesktopDlnaCast.Core/Casting/ICastSession.cs
+new file mode 100644
+index 0000000..ed7475f
+--- /dev/null
++++ b/src/DesktopDlnaCast.Core/Casting/ICastSession.cs
+@@ -0,0 +1,21 @@
++using DesktopDlnaCast.Core.Models;
++
++namespace DesktopDlnaCast.Core.Casting;
++
++public interface ICastSession : IAsyncDisposable
++{
++    CastSessionState State { get; }
++
++    CastFailure? Failure { get; }
++
++    CastStopReason StopReason { get; }
++
++    MediaEncoderDiagnostics? EncoderDiagnostics { get; }
++
++    Task StartAsync(
++        RendererDevice renderer,
++        MediaCaptureConfiguration configuration,
++        CancellationToken cancellationToken);
++
++    Task StopAsync(CancellationToken cancellationToken);
++}
+diff --git a/src/DesktopDlnaCast.Core/Casting/IStaticMediaTestSession.cs b/src/DesktopDlnaCast.Core/Casting/IStaticMediaTestSession.cs
+new file mode 100644
+index 0000000..3018075
+--- /dev/null
++++ b/src/DesktopDlnaCast.Core/Casting/IStaticMediaTestSession.cs
+@@ -0,0 +1,14 @@
++using DesktopDlnaCast.Core.Models;
++
++namespace DesktopDlnaCast.Core.Casting;
++
++public interface IStaticMediaTestSession : IAsyncDisposable
++{
++    CastSessionState State { get; }
++
++    CastFailure? Failure { get; }
++
++    Task StartAsync(RendererDevice renderer, CancellationToken cancellationToken);
++
++    Task StopAsync(CancellationToken cancellationToken);
++}
+diff --git a/src/DesktopDlnaCast.Media.Interop/NativeAbi.cs b/src/DesktopDlnaCast.Media.Interop/Native/NativeAbi.cs
+similarity index 74%
+rename from src/DesktopDlnaCast.Media.Interop/NativeAbi.cs
+rename to src/DesktopDlnaCast.Media.Interop/Native/NativeAbi.cs
+index ff6e76e..a49ee75 100644
+--- a/src/DesktopDlnaCast.Media.Interop/NativeAbi.cs
++++ b/src/DesktopDlnaCast.Media.Interop/Native/NativeAbi.cs
+@@ -1,4 +1,4 @@
+-namespace DesktopDlnaCast.Media.Interop;
++namespace DesktopDlnaCast.Media.Interop.Native;
+ 
+ public static class NativeAbi
+ {
+diff --git a/src/DesktopDlnaCast.Upnp/DependencyInjection/UpnpServiceCollectionExtensions.cs b/src/DesktopDlnaCast.Upnp/DependencyInjection/UpnpServiceCollectionExtensions.cs
+index fbc8baf..9d8830a 100644
+--- a/src/DesktopDlnaCast.Upnp/DependencyInjection/UpnpServiceCollectionExtensions.cs
++++ b/src/DesktopDlnaCast.Upnp/DependencyInjection/UpnpServiceCollectionExtensions.cs
+@@ -1,4 +1,5 @@
+ using DesktopDlnaCast.Core.Abstractions;
++using DesktopDlnaCast.Core.Configuration;
+ using DesktopDlnaCast.Upnp.Capabilities;
+ using DesktopDlnaCast.Upnp.Control;
+ using DesktopDlnaCast.Upnp.Description;
+@@ -26,7 +27,8 @@ public static class UpnpServiceCollectionExtensions
+         services
+             .AddOptions<SsdpDiscoveryOptions>()
+             .Bind(configuration.GetSection(SsdpDiscoveryOptions.SectionName));
+-        services.AddSingleton<UpnpHttpTransport>();
++        services.AddSingleton(provider => new UpnpHttpTransport(
++            provider.GetRequiredService<IOptions<DesktopDlnaCastOptions>>().Value.NetworkTimeout));
+         services.AddSingleton<IDeviceDescriptionClient>(provider =>
+             new DeviceDescriptionClient(provider.GetRequiredService<UpnpHttpTransport>().Client));
+         services.AddSingleton<UpnpSoapClient>(provider =>
+diff --git a/src/DesktopDlnaCast.Upnp/Description/DeviceDescriptionParser.cs b/src/DesktopDlnaCast.Upnp/Description/DeviceDescriptionParser.cs
+index 605142b..a36e24e 100644
+--- a/src/DesktopDlnaCast.Upnp/Description/DeviceDescriptionParser.cs
++++ b/src/DesktopDlnaCast.Upnp/Description/DeviceDescriptionParser.cs
+@@ -1,6 +1,5 @@
+ using System.Xml;
+ using System.Xml.Linq;
+-using DesktopDlnaCast.Upnp.Discovery;
+ using DesktopDlnaCast.Upnp.Services;
+ 
+ namespace DesktopDlnaCast.Upnp.Description;
+diff --git a/src/DesktopDlnaCast.Upnp/Discovery/SsdpUsn.cs b/src/DesktopDlnaCast.Upnp/Description/SsdpUsn.cs
+similarity index 95%
+rename from src/DesktopDlnaCast.Upnp/Discovery/SsdpUsn.cs
+rename to src/DesktopDlnaCast.Upnp/Description/SsdpUsn.cs
+index 69ed82e..4d41500 100644
+--- a/src/DesktopDlnaCast.Upnp/Discovery/SsdpUsn.cs
++++ b/src/DesktopDlnaCast.Upnp/Description/SsdpUsn.cs
+@@ -1,4 +1,4 @@
+-namespace DesktopDlnaCast.Upnp.Discovery;
++namespace DesktopDlnaCast.Upnp.Description;
+ 
+ public static class SsdpUsn
+ {
+diff --git a/src/DesktopDlnaCast.Upnp/Discovery/SsdpResponseParser.cs b/src/DesktopDlnaCast.Upnp/Discovery/SsdpResponseParser.cs
+index 9102507..e78d1dc 100644
+--- a/src/DesktopDlnaCast.Upnp/Discovery/SsdpResponseParser.cs
++++ b/src/DesktopDlnaCast.Upnp/Discovery/SsdpResponseParser.cs
+@@ -1,4 +1,5 @@
+ using System.Text;
++using DesktopDlnaCast.Upnp.Description;
+ 
+ namespace DesktopDlnaCast.Upnp.Discovery;
+ 
+diff --git a/src/DesktopDlnaCast.Upnp/Http/UpnpHttpTransport.cs b/src/DesktopDlnaCast.Upnp/Http/UpnpHttpTransport.cs
+index 3b6ba6f..4f94eae 100644
+--- a/src/DesktopDlnaCast.Upnp/Http/UpnpHttpTransport.cs
++++ b/src/DesktopDlnaCast.Upnp/Http/UpnpHttpTransport.cs
+@@ -1,6 +1,4 @@
+ using System.Net;
+-using DesktopDlnaCast.Core.Configuration;
+-using Microsoft.Extensions.Options;
+ 
+ namespace DesktopDlnaCast.Upnp.Http;
+ 
+@@ -8,14 +6,13 @@ public sealed class UpnpHttpTransport : IDisposable
+ {
+     private readonly SocketsHttpHandler handler;
+ 
+-    public UpnpHttpTransport(IOptions<DesktopDlnaCastOptions> options)
++    public UpnpHttpTransport(TimeSpan connectTimeout)
+     {
+-        ArgumentNullException.ThrowIfNull(options);
+         handler = new()
+         {
+             AllowAutoRedirect = false,
+             AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+-            ConnectTimeout = options.Value.NetworkTimeout,
++            ConnectTimeout = connectTimeout,
+             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+             UseCookies = false,
+         };
+diff --git a/tests/DesktopDlnaCast.Upnp.Tests/Capabilities/ConnectionManagerClientTests.cs b/tests/DesktopDlnaCast.Upnp.Tests/Capabilities/ConnectionManagerClientTests.cs
+index 84faf4e..8b43c58 100644
+--- a/tests/DesktopDlnaCast.Upnp.Tests/Capabilities/ConnectionManagerClientTests.cs
++++ b/tests/DesktopDlnaCast.Upnp.Tests/Capabilities/ConnectionManagerClientTests.cs
+@@ -3,7 +3,6 @@ using DesktopDlnaCast.Upnp.Capabilities;
+ using DesktopDlnaCast.Upnp.Description;
+ using DesktopDlnaCast.Upnp.Services;
+ using DesktopDlnaCast.Upnp.Soap;
+-using DesktopDlnaCast.Upnp.Tests.Soap;
+ using Xunit;
+ 
+ namespace DesktopDlnaCast.Upnp.Tests.Capabilities;
+@@ -22,9 +21,9 @@ public sealed class ConnectionManagerClientTests
+         const string content =
+             "<Source></Source><Sink>http-get:*:video/mpeg:DLNA.ORG_PN=MPEG_TS_HD_NA_ISO</Sink>";
+         using HttpClient httpClient = new(new TestHttpMessageHandler((_, _) =>
+-            Task.FromResult(UpnpSoapClientTests.CreateResponse(
++            Task.FromResult(TestHttpMessageHandler.CreateResponse(
+                 HttpStatusCode.OK,
+-                UpnpSoapClientTests.CreateActionResponse("GetProtocolInfo", serviceType, content)))));
++                TestHttpMessageHandler.CreateActionResponse("GetProtocolInfo", serviceType, content)))));
+         ConnectionManagerClient client = new(new UpnpSoapClient(httpClient));
+ 
+         IReadOnlyList<ProtocolInfoEntry> entries = await client.GetSinkProtocolInfoAsync(
+diff --git a/tests/DesktopDlnaCast.Upnp.Tests/Discovery/SsdpResponseParserTests.cs b/tests/DesktopDlnaCast.Upnp.Tests/Discovery/SsdpResponseParserTests.cs
+index 9820363..660b445 100644
+--- a/tests/DesktopDlnaCast.Upnp.Tests/Discovery/SsdpResponseParserTests.cs
++++ b/tests/DesktopDlnaCast.Upnp.Tests/Discovery/SsdpResponseParserTests.cs
+@@ -1,4 +1,5 @@
+ using System.Text;
++using DesktopDlnaCast.Upnp.Description;
+ using DesktopDlnaCast.Upnp.Discovery;
+ using Xunit;
+ 
+diff --git a/tests/DesktopDlnaCast.Upnp.Tests/Rendering/RenderingControlClientTests.cs b/tests/DesktopDlnaCast.Upnp.Tests/Rendering/RenderingControlClientTests.cs
+index 644ffc0..8af2999 100644
+--- a/tests/DesktopDlnaCast.Upnp.Tests/Rendering/RenderingControlClientTests.cs
++++ b/tests/DesktopDlnaCast.Upnp.Tests/Rendering/RenderingControlClientTests.cs
+@@ -4,7 +4,6 @@ using DesktopDlnaCast.Upnp.Description;
+ using DesktopDlnaCast.Upnp.Rendering;
+ using DesktopDlnaCast.Upnp.Services;
+ using DesktopDlnaCast.Upnp.Soap;
+-using DesktopDlnaCast.Upnp.Tests.Soap;
+ using Xunit;
+ 
+ namespace DesktopDlnaCast.Upnp.Tests.Rendering;
+@@ -22,9 +21,9 @@ public sealed class RenderingControlClientTests
+     public async Task GetVolumeReadsCurrentVolume()
+     {
+         using HttpClient httpClient = new(new TestHttpMessageHandler((_, _) =>
+-            Task.FromResult(UpnpSoapClientTests.CreateResponse(
++            Task.FromResult(TestHttpMessageHandler.CreateResponse(
+                 HttpStatusCode.OK,
+-                UpnpSoapClientTests.CreateActionResponse(
++                TestHttpMessageHandler.CreateActionResponse(
+                     "GetVolume",
+                     ServiceType,
+                     "<CurrentVolume>37</CurrentVolume>")))));
+@@ -39,9 +38,9 @@ public sealed class RenderingControlClientTests
+     public async Task GetVolumeRejectsNonNumericCurrentVolume()
+     {
+         using HttpClient httpClient = new(new TestHttpMessageHandler((_, _) =>
+-            Task.FromResult(UpnpSoapClientTests.CreateResponse(
++            Task.FromResult(TestHttpMessageHandler.CreateResponse(
+                 HttpStatusCode.OK,
+-                UpnpSoapClientTests.CreateActionResponse(
++                TestHttpMessageHandler.CreateActionResponse(
+                     "GetVolume",
+                     ServiceType,
+                     "<CurrentVolume>loud</CurrentVolume>")))));
+@@ -58,9 +57,9 @@ public sealed class RenderingControlClientTests
+         using HttpClient httpClient = new(new TestHttpMessageHandler(async (request, cancellationToken) =>
+         {
+             observedBody = await request.Content!.ReadAsStringAsync(cancellationToken);
+-            return UpnpSoapClientTests.CreateResponse(
++            return TestHttpMessageHandler.CreateResponse(
+                 HttpStatusCode.OK,
+-                UpnpSoapClientTests.CreateActionResponse("SetVolume", ServiceType));
++                TestHttpMessageHandler.CreateActionResponse("SetVolume", ServiceType));
+         }));
+         RenderingControlClient client = new(new UpnpSoapClient(httpClient));
+ 
+diff --git a/tests/DesktopDlnaCast.Upnp.Tests/Soap/UpnpSoapClientTests.cs b/tests/DesktopDlnaCast.Upnp.Tests/Soap/UpnpSoapClientTests.cs
+index a178065..54612e7 100644
+--- a/tests/DesktopDlnaCast.Upnp.Tests/Soap/UpnpSoapClientTests.cs
++++ b/tests/DesktopDlnaCast.Upnp.Tests/Soap/UpnpSoapClientTests.cs
+@@ -1,8 +1,6 @@
+ using System.Net;
+-using System.Text;
+ using System.Xml.Linq;
+ using DesktopDlnaCast.Upnp.Description;
+-using DesktopDlnaCast.Upnp.Services;
+ using DesktopDlnaCast.Upnp.Soap;
+ using Xunit;
+ 
+@@ -25,7 +23,9 @@ public sealed class UpnpSoapClientTests
+         {
+             observedSoapAction = Assert.Single(request.Headers.GetValues("SOAPAction"));
+             observedBody = await request.Content!.ReadAsStringAsync(cancellationToken);
+-            return CreateResponse(HttpStatusCode.OK, CreateActionResponse("Play", AvTransport3.ServiceType));
++            return TestHttpMessageHandler.CreateResponse(
++                HttpStatusCode.OK,
++                TestHttpMessageHandler.CreateActionResponse("Play", AvTransport3.ServiceType));
+         }));
+         UpnpSoapClient client = new(httpClient);
+ 
+@@ -50,7 +50,7 @@ public sealed class UpnpSoapClientTests
+             "<errorDescription>Illegal MIME-type</errorDescription></UPnPError>" +
+             "</detail></s:Fault></s:Body></s:Envelope>";
+         using HttpClient httpClient = new(new TestHttpMessageHandler((_, _) =>
+-            Task.FromResult(CreateResponse(HttpStatusCode.InternalServerError, faultXml))));
++            Task.FromResult(TestHttpMessageHandler.CreateResponse(HttpStatusCode.InternalServerError, faultXml))));
+         UpnpSoapClient client = new(httpClient);
+ 
+         UpnpSoapException exception = await Assert.ThrowsAsync<UpnpSoapException>(() =>
+@@ -77,16 +77,5 @@ public sealed class UpnpSoapClientTests
+ 
+         Assert.IsType<InvalidDataException>(exception.InnerException);
+     }
+-
+-    internal static HttpResponseMessage CreateResponse(HttpStatusCode statusCode, string body) =>
+-        new(statusCode)
+-        {
+-            Content = new StringContent(body, Encoding.UTF8, "text/xml"),
+-        };
+-
+-    internal static string CreateActionResponse(string action, UpnpServiceType serviceType, string content = "") =>
+-        $"<s:Envelope xmlns:s='http://schemas.xmlsoap.org/soap/envelope/'><s:Body>" +
+-        $"<u:{action}Response xmlns:u='{serviceType}'>{content}</u:{action}Response>" +
+-        "</s:Body></s:Envelope>";
+ }
+ 
+diff --git a/tests/DesktopDlnaCast.Upnp.Tests/TestHttpMessageHandler.cs b/tests/DesktopDlnaCast.Upnp.Tests/TestHttpMessageHandler.cs
+index 5fa01cc..288bd21 100644
+--- a/tests/DesktopDlnaCast.Upnp.Tests/TestHttpMessageHandler.cs
++++ b/tests/DesktopDlnaCast.Upnp.Tests/TestHttpMessageHandler.cs
+@@ -1,12 +1,26 @@
++using System.Net;
++using System.Text;
++using DesktopDlnaCast.Upnp.Services;
++
+ namespace DesktopDlnaCast.Upnp.Tests;
+ 
+ internal sealed class TestHttpMessageHandler(
+     Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> callback)
+     : HttpMessageHandler
+ {
++    internal static HttpResponseMessage CreateResponse(HttpStatusCode statusCode, string body) =>
++        new(statusCode)
++        {
++            Content = new StringContent(body, Encoding.UTF8, "text/xml"),
++        };
++
++    internal static string CreateActionResponse(string action, UpnpServiceType serviceType, string content = "") =>
++        $"<s:Envelope xmlns:s='http://schemas.xmlsoap.org/soap/envelope/'><s:Body>" +
++        $"<u:{action}Response xmlns:u='{serviceType}'>{content}</u:{action}Response>" +
++        "</s:Body></s:Envelope>";
++
+     protected override Task<HttpResponseMessage> SendAsync(
+         HttpRequestMessage request,
+         CancellationToken cancellationToken) =>
+         callback(request, cancellationToken);
+ }
+-
+diff --git a/tests/DesktopDlnaCast.Upnp.Tests/Transport/AvTransportClientTests.cs b/tests/DesktopDlnaCast.Upnp.Tests/Transport/AvTransportClientTests.cs
+index f37c98e..7c9e6c5 100644
+--- a/tests/DesktopDlnaCast.Upnp.Tests/Transport/AvTransportClientTests.cs
++++ b/tests/DesktopDlnaCast.Upnp.Tests/Transport/AvTransportClientTests.cs
+@@ -2,7 +2,6 @@ using System.Net;
+ using DesktopDlnaCast.Upnp.Description;
+ using DesktopDlnaCast.Upnp.Services;
+ using DesktopDlnaCast.Upnp.Soap;
+-using DesktopDlnaCast.Upnp.Tests.Soap;
+ using DesktopDlnaCast.Upnp.Transport;
+ using Xunit;
+ 
+@@ -25,9 +24,9 @@ public sealed class AvTransportClientTests
+             "<CurrentTransportStatus>OK</CurrentTransportStatus>" +
+             "<CurrentSpeed>1</CurrentSpeed>";
+         using HttpClient httpClient = new(new TestHttpMessageHandler((_, _) =>
+-            Task.FromResult(UpnpSoapClientTests.CreateResponse(
++            Task.FromResult(TestHttpMessageHandler.CreateResponse(
+                 HttpStatusCode.OK,
+-                UpnpSoapClientTests.CreateActionResponse("GetTransportInfo", ServiceType, content)))));
++                TestHttpMessageHandler.CreateActionResponse("GetTransportInfo", ServiceType, content)))));
+         AvTransportClient client = new(new UpnpSoapClient(httpClient));
+ 
+         RendererTransportInfo info = await client.GetTransportInfoAsync(Service, CancellationToken.None);
+diff --git a/tools/NativeCastProbe/Program.cs b/tools/NativeCastProbe/Program.cs
+index b255970..25d14b7 100644
+--- a/tools/NativeCastProbe/Program.cs
++++ b/tools/NativeCastProbe/Program.cs
+@@ -4,7 +4,6 @@ using System.Net;
+ using System.Runtime.InteropServices;
+ using System.Text.Json;
+ using System.Text.RegularExpressions;
+-using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Casting;
+ using DesktopDlnaCast.Core.DependencyInjection;
+ using DesktopDlnaCast.Core.Models;
