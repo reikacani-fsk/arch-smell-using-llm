@@ -1,0 +1,18 @@
+Designite Console (Version 5.3.0.0)
+(c) 2026 Designite. All rights reserved.
+Analyzing projects...
+Analyzing projects - Done.
+Exporting results in CSV files...
+Exporting results in CSV files - Done.
+--------Analysis summary--------
+Solution path: C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\liyafe1997_dlna-screen-cast.verify\DesktopDlnaCast.sln
+Total namespaces: 67	Total classes: 185
+Total methods: 692	Total lines of code: 13259
+Total architecture smells: 18
+Total design smells: 100
+Total implementation smells: 710
+Total testability smells: 35
+Total test smells: 0
+Total duplication: 0,78%
+--------------------------------
+Processing complete.
