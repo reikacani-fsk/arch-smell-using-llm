@@ -1,0 +1,1198 @@
+diff --git a/src/DesktopDlnaCast.App/App.xaml.cs b/src/DesktopDlnaCast.App/App.xaml.cs
+index edee17a..8b267e1 100644
+--- a/src/DesktopDlnaCast.App/App.xaml.cs
++++ b/src/DesktopDlnaCast.App/App.xaml.cs
+@@ -1,6 +1,5 @@
+ using DesktopDlnaCast.App.Diagnostics;
+ using DesktopDlnaCast.App.ViewModels;
+-using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Configuration;
+ using DesktopDlnaCast.Core.DependencyInjection;
+ using DesktopDlnaCast.Media.Interop.DependencyInjection;
+diff --git a/src/DesktopDlnaCast.App/MainWindow.xaml b/src/DesktopDlnaCast.App/MainWindow.xaml
+index a5e0be0..fe48676 100644
+--- a/src/DesktopDlnaCast.App/MainWindow.xaml
++++ b/src/DesktopDlnaCast.App/MainWindow.xaml
+@@ -4,6 +4,7 @@
+     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+     xmlns:local="using:DesktopDlnaCast.App"
++    xmlns:selectors="using:DesktopDlnaCast.App.TemplateSelectors"
+     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+     mc:Ignorable="d">
+   <Window.SystemBackdrop>
+@@ -64,11 +65,11 @@
+               TextWrapping="Wrap" />
+         </StackPanel>
+       </DataTemplate>
+-      <local:DisplayPickerTemplateSelector
++      <selectors:DisplayPickerTemplateSelector
+           x:Key="DisplayPickerTemplateSelector"
+           SelectionTemplate="{StaticResource DisplaySelectionTemplate}"
+           DropDownTemplate="{StaticResource DisplayDropDownTemplate}" />
+-      <local:DisplayPickerTemplateSelector
++      <selectors:DisplayPickerTemplateSelector
+           x:Key="AspectRatioTemplateSelector"
+           SelectionTemplate="{StaticResource AspectRatioSelectionTemplate}"
+           DropDownTemplate="{StaticResource AspectRatioDropDownTemplate}" />
+diff --git a/src/DesktopDlnaCast.App/DisplayPickerTemplateSelector.cs b/src/DesktopDlnaCast.App/TemplateSelectors/DisplayPickerTemplateSelector.cs
+similarity index 90%
+rename from src/DesktopDlnaCast.App/DisplayPickerTemplateSelector.cs
+rename to src/DesktopDlnaCast.App/TemplateSelectors/DisplayPickerTemplateSelector.cs
+index dd2b066..6019b29 100644
+--- a/src/DesktopDlnaCast.App/DisplayPickerTemplateSelector.cs
++++ b/src/DesktopDlnaCast.App/TemplateSelectors/DisplayPickerTemplateSelector.cs
+@@ -1,7 +1,7 @@
+ using Microsoft.UI.Xaml;
+ using Microsoft.UI.Xaml.Controls;
+ 
+-namespace DesktopDlnaCast.App;
++namespace DesktopDlnaCast.App.TemplateSelectors;
+ 
+ public sealed class DisplayPickerTemplateSelector : DataTemplateSelector
+ {
+diff --git a/src/DesktopDlnaCast.App/ViewModels/MainViewModel.cs b/src/DesktopDlnaCast.App/ViewModels/MainViewModel.cs
+index 7fca525..df61ce6 100644
+--- a/src/DesktopDlnaCast.App/ViewModels/MainViewModel.cs
++++ b/src/DesktopDlnaCast.App/ViewModels/MainViewModel.cs
+@@ -7,6 +7,7 @@ using System.Windows.Input;
+ using DesktopDlnaCast.App.Commands;
+ using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Casting;
++using DesktopDlnaCast.Core.Configuration;
+ using DesktopDlnaCast.Core.Models;
+ using Microsoft.Extensions.Logging;
+ using Microsoft.UI.Dispatching;
+diff --git a/src/DesktopDlnaCast.Core/Abstractions/Services.cs b/src/DesktopDlnaCast.Core/Abstractions/Services.cs
+index da8bfd4..66a96d6 100644
+--- a/src/DesktopDlnaCast.Core/Abstractions/Services.cs
++++ b/src/DesktopDlnaCast.Core/Abstractions/Services.cs
+@@ -1,4 +1,3 @@
+-using DesktopDlnaCast.Core.Casting;
+ using DesktopDlnaCast.Core.Models;
+ 
+ namespace DesktopDlnaCast.Core.Abstractions;
+@@ -8,83 +7,6 @@ public interface IDlnaDiscoveryService
+     IAsyncEnumerable<RendererDevice> DiscoverAsync(CancellationToken cancellationToken);
+ }
+ 
+-public interface IDlnaRendererClient
+-{
+-    Task SetTransportUriAsync(
+-        RendererDevice renderer,
+-        Uri streamUri,
+-        string metadata,
+-        CancellationToken cancellationToken);
+-
+-    Task PlayAsync(RendererDevice renderer, CancellationToken cancellationToken);
+-
+-    Task StopAsync(RendererDevice renderer, CancellationToken cancellationToken);
+-
+-    Task<string> GetTransportStateAsync(RendererDevice renderer, CancellationToken cancellationToken);
+-
+-    Task<int?> GetVolumeAsync(RendererDevice renderer, CancellationToken cancellationToken);
+-
+-    Task SetVolumeAsync(RendererDevice renderer, int volume, CancellationToken cancellationToken);
+-}
+-
+-public interface IRendererCapabilityProbe
+-{
+-    Task<IReadOnlyList<string>> GetSinkProtocolInfoAsync(
+-        RendererDevice renderer,
+-        CancellationToken cancellationToken);
+-}
+-
+-public interface IStreamPublisher : IAsyncDisposable
+-{
+-    Task<StreamPublication> StartAsync(RendererDevice renderer, CancellationToken cancellationToken);
+-
+-    Task StopAsync(CancellationToken cancellationToken);
+-
+-    Task<StreamClientRequest> WaitForClientRequestAsync(
+-        TimeSpan timeout,
+-        CancellationToken cancellationToken);
+-}
+-
+-public interface ILiveStreamPublisher : IAsyncDisposable
+-{
+-    Task<StreamPublication> StartAsync(
+-        RendererDevice renderer,
+-        LiveStreamPublishOptions publishOptions,
+-        CancellationToken cancellationToken);
+-
+-    ValueTask PublishAsync(MediaStreamChunk chunk, CancellationToken cancellationToken);
+-
+-    Task WaitForStartPointAsync(TimeSpan timeout, CancellationToken cancellationToken);
+-
+-    void Complete(Exception? completionException = null);
+-
+-    Task StopAsync(CancellationToken cancellationToken);
+-
+-    Task<StreamClientRequest> WaitForClientRequestAsync(
+-        TimeSpan timeout,
+-        CancellationToken cancellationToken);
+-}
+-
+-public interface IMediaCaptureSession : IAsyncDisposable
+-{
+-    Task StartAsync(CancellationToken cancellationToken);
+-
+-    IAsyncEnumerable<MediaStreamChunk> ReadAllAsync(CancellationToken cancellationToken);
+-
+-    MediaSessionStatistics GetStatistics();
+-
+-    MediaEncoderDiagnostics GetEncoderDiagnostics();
+-
+-    Task StopAsync(CancellationToken cancellationToken);
+-}
+-
+-public interface IMediaCaptureSessionFactory
+-{
+-    Task<IMediaCaptureSession> CreateAsync(
+-        MediaCaptureConfiguration configuration,
+-        CancellationToken cancellationToken);
+-}
+-
+ public interface IDisplayCaptureSourceProvider
+ {
+     IReadOnlyList<DisplayCaptureSource> GetDisplays();
+@@ -97,13 +19,6 @@ public interface IDisplayPreviewProvider
+         CancellationToken cancellationToken);
+ }
+ 
+-public interface IUserSettingsStore
+-{
+-    Task<UserSettings> LoadAsync(CancellationToken cancellationToken);
+-
+-    Task SaveAsync(UserSettings settings, CancellationToken cancellationToken);
+-}
+-
+ public interface INetworkInterfaceSelector
+ {
+     Task<System.Net.IPAddress> SelectLocalAddressAsync(
+@@ -111,43 +26,7 @@ public interface INetworkInterfaceSelector
+         CancellationToken cancellationToken);
+ }
+ 
+-public interface IStreamMetadataFactory
+-{
+-    string CreateVideoItem(string title, StreamPublication publication);
+-
+-    string CreateAudioItem(string title, StreamPublication publication);
+-}
+-
+ public interface ICompatibilityProfileStore
+ {
+     Task<string?> GetRendererOverrideAsync(string rendererKey, CancellationToken cancellationToken);
+ }
+-
+-public interface IStaticMediaTestSession : IAsyncDisposable
+-{
+-    CastSessionState State { get; }
+-
+-    CastFailure? Failure { get; }
+-
+-    Task StartAsync(RendererDevice renderer, CancellationToken cancellationToken);
+-
+-    Task StopAsync(CancellationToken cancellationToken);
+-}
+-
+-public interface ICastSession : IAsyncDisposable
+-{
+-    CastSessionState State { get; }
+-
+-    CastFailure? Failure { get; }
+-
+-    CastStopReason StopReason { get; }
+-
+-    MediaEncoderDiagnostics? EncoderDiagnostics { get; }
+-
+-    Task StartAsync(
+-        RendererDevice renderer,
+-        MediaCaptureConfiguration configuration,
+-        CancellationToken cancellationToken);
+-
+-    Task StopAsync(CancellationToken cancellationToken);
+-}
+diff --git a/src/DesktopDlnaCast.Core/Casting/AudioCastProfileSelector.cs b/src/DesktopDlnaCast.Core/Casting/AudioCastProfileSelector.cs
+index 92ad605..34aef71 100644
+--- a/src/DesktopDlnaCast.Core/Casting/AudioCastProfileSelector.cs
++++ b/src/DesktopDlnaCast.Core/Casting/AudioCastProfileSelector.cs
+@@ -1,4 +1,4 @@
+-using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ 
+ namespace DesktopDlnaCast.Core.Casting;
+ 
+diff --git a/src/DesktopDlnaCast.Core/Casting/CastSessionContracts.cs b/src/DesktopDlnaCast.Core/Casting/CastSessionContracts.cs
+new file mode 100644
+index 0000000..4dec5cf
+--- /dev/null
++++ b/src/DesktopDlnaCast.Core/Casting/CastSessionContracts.cs
+@@ -0,0 +1,32 @@
++using DesktopDlnaCast.Core.Models;
++
++namespace DesktopDlnaCast.Core.Casting;
++
++public interface IStaticMediaTestSession : IAsyncDisposable
++{
++    CastSessionState State { get; }
++
++    CastFailure? Failure { get; }
++
++    Task StartAsync(RendererDevice renderer, CancellationToken cancellationToken);
++
++    Task StopAsync(CancellationToken cancellationToken);
++}
++
++public interface ICastSession : IAsyncDisposable
++{
++    CastSessionState State { get; }
++
++    CastFailure? Failure { get; }
++
++    CastStopReason StopReason { get; }
++
++    MediaEncoderDiagnostics? EncoderDiagnostics { get; }
++
++    Task StartAsync(
++        RendererDevice renderer,
++        MediaCaptureConfiguration configuration,
++        CancellationToken cancellationToken);
++
++    Task StopAsync(CancellationToken cancellationToken);
++}
+diff --git a/src/DesktopDlnaCast.Core/Casting/CastingPorts.cs b/src/DesktopDlnaCast.Core/Casting/CastingPorts.cs
+new file mode 100644
+index 0000000..27f9529
+--- /dev/null
++++ b/src/DesktopDlnaCast.Core/Casting/CastingPorts.cs
+@@ -0,0 +1,90 @@
++using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
++
++namespace DesktopDlnaCast.Core.Casting;
++
++// The ports that the cast sessions of this namespace drive. They are owned by the
++// casting orchestration and implemented by the UPnP, streaming and media adapters.
++public interface IDlnaRendererClient
++{
++    Task SetTransportUriAsync(
++        RendererDevice renderer,
++        Uri streamUri,
++        string metadata,
++        CancellationToken cancellationToken);
++
++    Task PlayAsync(RendererDevice renderer, CancellationToken cancellationToken);
++
++    Task StopAsync(RendererDevice renderer, CancellationToken cancellationToken);
++
++    Task<string> GetTransportStateAsync(RendererDevice renderer, CancellationToken cancellationToken);
++
++    Task<int?> GetVolumeAsync(RendererDevice renderer, CancellationToken cancellationToken);
++
++    Task SetVolumeAsync(RendererDevice renderer, int volume, CancellationToken cancellationToken);
++}
++
++public interface IRendererCapabilityProbe
++{
++    Task<IReadOnlyList<string>> GetSinkProtocolInfoAsync(
++        RendererDevice renderer,
++        CancellationToken cancellationToken);
++}
++
++public interface IStreamPublisher : IAsyncDisposable
++{
++    Task<StreamPublication> StartAsync(RendererDevice renderer, CancellationToken cancellationToken);
++
++    Task StopAsync(CancellationToken cancellationToken);
++
++    Task<StreamClientRequest> WaitForClientRequestAsync(
++        TimeSpan timeout,
++        CancellationToken cancellationToken);
++}
++
++public interface ILiveStreamPublisher : IAsyncDisposable
++{
++    Task<StreamPublication> StartAsync(
++        RendererDevice renderer,
++        LiveStreamPublishOptions publishOptions,
++        CancellationToken cancellationToken);
++
++    ValueTask PublishAsync(MediaStreamChunk chunk, CancellationToken cancellationToken);
++
++    Task WaitForStartPointAsync(TimeSpan timeout, CancellationToken cancellationToken);
++
++    void Complete(Exception? completionException = null);
++
++    Task StopAsync(CancellationToken cancellationToken);
++
++    Task<StreamClientRequest> WaitForClientRequestAsync(
++        TimeSpan timeout,
++        CancellationToken cancellationToken);
++}
++
++public interface IMediaCaptureSession : IAsyncDisposable
++{
++    Task StartAsync(CancellationToken cancellationToken);
++
++    IAsyncEnumerable<MediaStreamChunk> ReadAllAsync(CancellationToken cancellationToken);
++
++    MediaSessionStatistics GetStatistics();
++
++    MediaEncoderDiagnostics GetEncoderDiagnostics();
++
++    Task StopAsync(CancellationToken cancellationToken);
++}
++
++public interface IMediaCaptureSessionFactory
++{
++    Task<IMediaCaptureSession> CreateAsync(
++        MediaCaptureConfiguration configuration,
++        CancellationToken cancellationToken);
++}
++
++public interface IStreamMetadataFactory
++{
++    string CreateVideoItem(string title, StreamPublication publication);
++
++    string CreateAudioItem(string title, StreamPublication publication);
++}
+diff --git a/src/DesktopDlnaCast.Core/Casting/LiveCastSession.cs b/src/DesktopDlnaCast.Core/Casting/LiveCastSession.cs
+index 07132e1..9b20a8a 100644
+--- a/src/DesktopDlnaCast.Core/Casting/LiveCastSession.cs
++++ b/src/DesktopDlnaCast.Core/Casting/LiveCastSession.cs
+@@ -1,5 +1,5 @@
+-using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ using Microsoft.Extensions.Logging;
+ 
+ namespace DesktopDlnaCast.Core.Casting;
+diff --git a/src/DesktopDlnaCast.Core/Casting/StaticMediaTestSession.cs b/src/DesktopDlnaCast.Core/Casting/StaticMediaTestSession.cs
+index 1f13140..6ac2dc2 100644
+--- a/src/DesktopDlnaCast.Core/Casting/StaticMediaTestSession.cs
++++ b/src/DesktopDlnaCast.Core/Casting/StaticMediaTestSession.cs
+@@ -1,6 +1,6 @@
+ using System.Net;
+-using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ using Microsoft.Extensions.Logging;
+ 
+ namespace DesktopDlnaCast.Core.Casting;
+diff --git a/src/DesktopDlnaCast.Core/Casting/UnavailableMediaCaptureSessionFactory.cs b/src/DesktopDlnaCast.Core/Casting/UnavailableMediaCaptureSessionFactory.cs
+index ab05017..85e004f 100644
+--- a/src/DesktopDlnaCast.Core/Casting/UnavailableMediaCaptureSessionFactory.cs
++++ b/src/DesktopDlnaCast.Core/Casting/UnavailableMediaCaptureSessionFactory.cs
+@@ -1,4 +1,3 @@
+-using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Models;
+ 
+ namespace DesktopDlnaCast.Core.Casting;
+diff --git a/src/DesktopDlnaCast.Core/Configuration/IUserSettingsStore.cs b/src/DesktopDlnaCast.Core/Configuration/IUserSettingsStore.cs
+new file mode 100644
+index 0000000..a9f3f20
+--- /dev/null
++++ b/src/DesktopDlnaCast.Core/Configuration/IUserSettingsStore.cs
+@@ -0,0 +1,10 @@
++using DesktopDlnaCast.Core.Models;
++
++namespace DesktopDlnaCast.Core.Configuration;
++
++public interface IUserSettingsStore
++{
++    Task<UserSettings> LoadAsync(CancellationToken cancellationToken);
++
++    Task SaveAsync(UserSettings settings, CancellationToken cancellationToken);
++}
+diff --git a/src/DesktopDlnaCast.Core/Configuration/JsonUserSettingsStore.cs b/src/DesktopDlnaCast.Core/Configuration/JsonUserSettingsStore.cs
+index 3f9fa44..84fe9a5 100644
+--- a/src/DesktopDlnaCast.Core/Configuration/JsonUserSettingsStore.cs
++++ b/src/DesktopDlnaCast.Core/Configuration/JsonUserSettingsStore.cs
+@@ -1,5 +1,4 @@
+ using System.Text.Json;
+-using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Models;
+ using Microsoft.Extensions.Logging;
+ 
+diff --git a/src/DesktopDlnaCast.Core/DependencyInjection/CoreServiceCollectionExtensions.cs b/src/DesktopDlnaCast.Core/DependencyInjection/CoreServiceCollectionExtensions.cs
+index ed2f3aa..899c0a2 100644
+--- a/src/DesktopDlnaCast.Core/DependencyInjection/CoreServiceCollectionExtensions.cs
++++ b/src/DesktopDlnaCast.Core/DependencyInjection/CoreServiceCollectionExtensions.cs
+@@ -1,4 +1,3 @@
+-using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Casting;
+ using DesktopDlnaCast.Core.Configuration;
+ using Microsoft.Extensions.Configuration;
+diff --git a/src/DesktopDlnaCast.Core/Models/MediaCaptureModels.cs b/src/DesktopDlnaCast.Core/Models/MediaCaptureModels.cs
+index d8164ba..4a10ffb 100644
+--- a/src/DesktopDlnaCast.Core/Models/MediaCaptureModels.cs
++++ b/src/DesktopDlnaCast.Core/Models/MediaCaptureModels.cs
+@@ -1,3 +1,5 @@
++using DesktopDlnaCast.Core.Models.Streaming;
++
+ namespace DesktopDlnaCast.Core.Models;
+ 
+ public enum CaptureSourceKind
+diff --git a/src/DesktopDlnaCast.Core/Models/StreamingModels.cs b/src/DesktopDlnaCast.Core/Models/Streaming/StreamingModels.cs
+similarity index 94%
+rename from src/DesktopDlnaCast.Core/Models/StreamingModels.cs
+rename to src/DesktopDlnaCast.Core/Models/Streaming/StreamingModels.cs
+index c5bb883..32b8d97 100644
+--- a/src/DesktopDlnaCast.Core/Models/StreamingModels.cs
++++ b/src/DesktopDlnaCast.Core/Models/Streaming/StreamingModels.cs
+@@ -1,6 +1,6 @@
+ using System.Net;
+ 
+-namespace DesktopDlnaCast.Core.Models;
++namespace DesktopDlnaCast.Core.Models.Streaming;
+ 
+ public enum StreamMode
+ {
+diff --git a/src/DesktopDlnaCast.Media.Interop/DependencyInjection/MediaInteropServiceCollectionExtensions.cs b/src/DesktopDlnaCast.Media.Interop/DependencyInjection/MediaInteropServiceCollectionExtensions.cs
+index 3fb98c8..999ed8c 100644
+--- a/src/DesktopDlnaCast.Media.Interop/DependencyInjection/MediaInteropServiceCollectionExtensions.cs
++++ b/src/DesktopDlnaCast.Media.Interop/DependencyInjection/MediaInteropServiceCollectionExtensions.cs
+@@ -1,4 +1,7 @@
+ using DesktopDlnaCast.Core.Abstractions;
++using DesktopDlnaCast.Core.Casting;
++using DesktopDlnaCast.Media.Interop.Displays;
++using DesktopDlnaCast.Media.Interop.Previews;
+ using Microsoft.Extensions.DependencyInjection;
+ using Microsoft.Extensions.DependencyInjection.Extensions;
+ 
+diff --git a/src/DesktopDlnaCast.Media.Interop/WindowsDisplayCaptureSourceProvider.cs b/src/DesktopDlnaCast.Media.Interop/Displays/WindowsDisplayCaptureSourceProvider.cs
+similarity index 99%
+rename from src/DesktopDlnaCast.Media.Interop/WindowsDisplayCaptureSourceProvider.cs
+rename to src/DesktopDlnaCast.Media.Interop/Displays/WindowsDisplayCaptureSourceProvider.cs
+index c478427..a412699 100644
+--- a/src/DesktopDlnaCast.Media.Interop/WindowsDisplayCaptureSourceProvider.cs
++++ b/src/DesktopDlnaCast.Media.Interop/Displays/WindowsDisplayCaptureSourceProvider.cs
+@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
+ using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Models;
+ 
+-namespace DesktopDlnaCast.Media.Interop;
++namespace DesktopDlnaCast.Media.Interop.Displays;
+ 
+ public sealed partial class WindowsDisplayCaptureSourceProvider : IDisplayCaptureSourceProvider
+ {
+diff --git a/src/DesktopDlnaCast.Media.Interop/NativeAbi.cs b/src/DesktopDlnaCast.Media.Interop/Native/NativeAbi.cs
+similarity index 74%
+rename from src/DesktopDlnaCast.Media.Interop/NativeAbi.cs
+rename to src/DesktopDlnaCast.Media.Interop/Native/NativeAbi.cs
+index ff6e76e..a49ee75 100644
+--- a/src/DesktopDlnaCast.Media.Interop/NativeAbi.cs
++++ b/src/DesktopDlnaCast.Media.Interop/Native/NativeAbi.cs
+@@ -1,4 +1,4 @@
+-namespace DesktopDlnaCast.Media.Interop;
++namespace DesktopDlnaCast.Media.Interop.Native;
+ 
+ public static class NativeAbi
+ {
+diff --git a/src/DesktopDlnaCast.Media.Interop/NativeMediaCaptureSession.cs b/src/DesktopDlnaCast.Media.Interop/NativeMediaCaptureSession.cs
+index 6804224..b7dc3ff 100644
+--- a/src/DesktopDlnaCast.Media.Interop/NativeMediaCaptureSession.cs
++++ b/src/DesktopDlnaCast.Media.Interop/NativeMediaCaptureSession.cs
+@@ -1,8 +1,9 @@
+ using System.Runtime.CompilerServices;
+ using System.Runtime.InteropServices;
+ using System.Text;
+-using DesktopDlnaCast.Core.Abstractions;
++using DesktopDlnaCast.Core.Casting;
+ using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ using DesktopDlnaCast.Media.Interop.Native;
+ 
+ namespace DesktopDlnaCast.Media.Interop;
+diff --git a/src/DesktopDlnaCast.Media.Interop/NativeMediaCaptureSessionFactory.cs b/src/DesktopDlnaCast.Media.Interop/NativeMediaCaptureSessionFactory.cs
+index 8833df3..8304295 100644
+--- a/src/DesktopDlnaCast.Media.Interop/NativeMediaCaptureSessionFactory.cs
++++ b/src/DesktopDlnaCast.Media.Interop/NativeMediaCaptureSessionFactory.cs
+@@ -1,6 +1,7 @@
+ using System.Runtime.InteropServices;
+-using DesktopDlnaCast.Core.Abstractions;
++using DesktopDlnaCast.Core.Casting;
+ using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ using DesktopDlnaCast.Media.Interop.Native;
+ 
+ namespace DesktopDlnaCast.Media.Interop;
+diff --git a/src/DesktopDlnaCast.Media.Interop/WindowsDisplayPreviewProvider.cs b/src/DesktopDlnaCast.Media.Interop/Previews/WindowsDisplayPreviewProvider.cs
+similarity index 99%
+rename from src/DesktopDlnaCast.Media.Interop/WindowsDisplayPreviewProvider.cs
+rename to src/DesktopDlnaCast.Media.Interop/Previews/WindowsDisplayPreviewProvider.cs
+index a014c00..df71612 100644
+--- a/src/DesktopDlnaCast.Media.Interop/WindowsDisplayPreviewProvider.cs
++++ b/src/DesktopDlnaCast.Media.Interop/Previews/WindowsDisplayPreviewProvider.cs
+@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
+ using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Models;
+ 
+-namespace DesktopDlnaCast.Media.Interop;
++namespace DesktopDlnaCast.Media.Interop.Previews;
+ 
+ public sealed partial class WindowsDisplayPreviewProvider : IDisplayPreviewProvider
+ {
+diff --git a/src/DesktopDlnaCast.Streaming/Buffering/LiveStreamBuffer.cs b/src/DesktopDlnaCast.Streaming/Buffering/LiveStreamBuffer.cs
+index bfd2ac9..ac6862f 100644
+--- a/src/DesktopDlnaCast.Streaming/Buffering/LiveStreamBuffer.cs
++++ b/src/DesktopDlnaCast.Streaming/Buffering/LiveStreamBuffer.cs
+@@ -1,5 +1,5 @@
+ using System.Threading.Channels;
+-using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ 
+ namespace DesktopDlnaCast.Streaming.Buffering;
+ 
+diff --git a/src/DesktopDlnaCast.Streaming/Buffering/LiveStreamSubscription.cs b/src/DesktopDlnaCast.Streaming/Buffering/LiveStreamSubscription.cs
+index 710dc64..fea2c41 100644
+--- a/src/DesktopDlnaCast.Streaming/Buffering/LiveStreamSubscription.cs
++++ b/src/DesktopDlnaCast.Streaming/Buffering/LiveStreamSubscription.cs
+@@ -1,6 +1,6 @@
+ using System.Runtime.CompilerServices;
+ using System.Threading.Channels;
+-using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ 
+ namespace DesktopDlnaCast.Streaming.Buffering;
+ 
+diff --git a/src/DesktopDlnaCast.Streaming/DependencyInjection/StreamingServiceCollectionExtensions.cs b/src/DesktopDlnaCast.Streaming/DependencyInjection/StreamingServiceCollectionExtensions.cs
+index 00aac36..b7690fd 100644
+--- a/src/DesktopDlnaCast.Streaming/DependencyInjection/StreamingServiceCollectionExtensions.cs
++++ b/src/DesktopDlnaCast.Streaming/DependencyInjection/StreamingServiceCollectionExtensions.cs
+@@ -1,4 +1,5 @@
+ using DesktopDlnaCast.Core.Abstractions;
++using DesktopDlnaCast.Core.Casting;
+ using DesktopDlnaCast.Streaming.Configuration;
+ using DesktopDlnaCast.Streaming.Network;
+ using DesktopDlnaCast.Streaming.Publishing;
+diff --git a/src/DesktopDlnaCast.Streaming/Publishing/ContinuousMpegTsPublisher.cs b/src/DesktopDlnaCast.Streaming/Publishing/ContinuousMpegTsPublisher.cs
+index 8c13260..70aaf17 100644
+--- a/src/DesktopDlnaCast.Streaming/Publishing/ContinuousMpegTsPublisher.cs
++++ b/src/DesktopDlnaCast.Streaming/Publishing/ContinuousMpegTsPublisher.cs
+@@ -1,6 +1,8 @@
+ using System.Net;
+ using DesktopDlnaCast.Core.Abstractions;
++using DesktopDlnaCast.Core.Casting;
+ using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ using DesktopDlnaCast.Streaming.Buffering;
+ using DesktopDlnaCast.Streaming.Configuration;
+ using DesktopDlnaCast.Streaming.Diagnostics;
+diff --git a/src/DesktopDlnaCast.Streaming/Publishing/StaticTestClipPublisher.cs b/src/DesktopDlnaCast.Streaming/Publishing/StaticTestClipPublisher.cs
+index 7912c65..bec7b13 100644
+--- a/src/DesktopDlnaCast.Streaming/Publishing/StaticTestClipPublisher.cs
++++ b/src/DesktopDlnaCast.Streaming/Publishing/StaticTestClipPublisher.cs
+@@ -1,7 +1,9 @@
+ using System.Net;
+ using System.Reflection;
+ using DesktopDlnaCast.Core.Abstractions;
++using DesktopDlnaCast.Core.Casting;
+ using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ using DesktopDlnaCast.Streaming.Configuration;
+ using DesktopDlnaCast.Streaming.Diagnostics;
+ using DesktopDlnaCast.Streaming.Security;
+diff --git a/src/DesktopDlnaCast.Upnp/Control/DlnaRendererClient.cs b/src/DesktopDlnaCast.Upnp/Control/DlnaRendererClient.cs
+index c20b3b3..ed1a671 100644
+--- a/src/DesktopDlnaCast.Upnp/Control/DlnaRendererClient.cs
++++ b/src/DesktopDlnaCast.Upnp/Control/DlnaRendererClient.cs
+@@ -1,4 +1,3 @@
+-using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Casting;
+ using DesktopDlnaCast.Core.Models;
+ using DesktopDlnaCast.Upnp.Rendering;
+diff --git a/src/DesktopDlnaCast.Upnp/Control/RendererCapabilityProbe.cs b/src/DesktopDlnaCast.Upnp/Control/RendererCapabilityProbe.cs
+index af4b02a..4c66320 100644
+--- a/src/DesktopDlnaCast.Upnp/Control/RendererCapabilityProbe.cs
++++ b/src/DesktopDlnaCast.Upnp/Control/RendererCapabilityProbe.cs
+@@ -1,4 +1,4 @@
+-using DesktopDlnaCast.Core.Abstractions;
++using DesktopDlnaCast.Core.Casting;
+ using DesktopDlnaCast.Core.Models;
+ using DesktopDlnaCast.Upnp.Capabilities;
+ 
+diff --git a/src/DesktopDlnaCast.Upnp/DependencyInjection/UpnpServiceCollectionExtensions.cs b/src/DesktopDlnaCast.Upnp/DependencyInjection/UpnpServiceCollectionExtensions.cs
+index fbc8baf..c52c338 100644
+--- a/src/DesktopDlnaCast.Upnp/DependencyInjection/UpnpServiceCollectionExtensions.cs
++++ b/src/DesktopDlnaCast.Upnp/DependencyInjection/UpnpServiceCollectionExtensions.cs
+@@ -1,4 +1,6 @@
+ using DesktopDlnaCast.Core.Abstractions;
++using DesktopDlnaCast.Core.Casting;
++using DesktopDlnaCast.Core.Configuration;
+ using DesktopDlnaCast.Upnp.Capabilities;
+ using DesktopDlnaCast.Upnp.Control;
+ using DesktopDlnaCast.Upnp.Description;
+@@ -26,7 +28,8 @@ public static class UpnpServiceCollectionExtensions
+         services
+             .AddOptions<SsdpDiscoveryOptions>()
+             .Bind(configuration.GetSection(SsdpDiscoveryOptions.SectionName));
+-        services.AddSingleton<UpnpHttpTransport>();
++        services.AddSingleton(provider => new UpnpHttpTransport(
++            provider.GetRequiredService<IOptions<DesktopDlnaCastOptions>>().Value.NetworkTimeout));
+         services.AddSingleton<IDeviceDescriptionClient>(provider =>
+             new DeviceDescriptionClient(provider.GetRequiredService<UpnpHttpTransport>().Client));
+         services.AddSingleton<UpnpSoapClient>(provider =>
+diff --git a/src/DesktopDlnaCast.Upnp/Description/DeviceDescriptionParser.cs b/src/DesktopDlnaCast.Upnp/Description/DeviceDescriptionParser.cs
+index 605142b..a36e24e 100644
+--- a/src/DesktopDlnaCast.Upnp/Description/DeviceDescriptionParser.cs
++++ b/src/DesktopDlnaCast.Upnp/Description/DeviceDescriptionParser.cs
+@@ -1,6 +1,5 @@
+ using System.Xml;
+ using System.Xml.Linq;
+-using DesktopDlnaCast.Upnp.Discovery;
+ using DesktopDlnaCast.Upnp.Services;
+ 
+ namespace DesktopDlnaCast.Upnp.Description;
+diff --git a/src/DesktopDlnaCast.Upnp/Discovery/SsdpUsn.cs b/src/DesktopDlnaCast.Upnp/Description/SsdpUsn.cs
+similarity index 95%
+rename from src/DesktopDlnaCast.Upnp/Discovery/SsdpUsn.cs
+rename to src/DesktopDlnaCast.Upnp/Description/SsdpUsn.cs
+index 69ed82e..4d41500 100644
+--- a/src/DesktopDlnaCast.Upnp/Discovery/SsdpUsn.cs
++++ b/src/DesktopDlnaCast.Upnp/Description/SsdpUsn.cs
+@@ -1,4 +1,4 @@
+-namespace DesktopDlnaCast.Upnp.Discovery;
++namespace DesktopDlnaCast.Upnp.Description;
+ 
+ public static class SsdpUsn
+ {
+diff --git a/src/DesktopDlnaCast.Upnp/Discovery/SsdpResponseParser.cs b/src/DesktopDlnaCast.Upnp/Discovery/SsdpResponseParser.cs
+index 9102507..e78d1dc 100644
+--- a/src/DesktopDlnaCast.Upnp/Discovery/SsdpResponseParser.cs
++++ b/src/DesktopDlnaCast.Upnp/Discovery/SsdpResponseParser.cs
+@@ -1,4 +1,5 @@
+ using System.Text;
++using DesktopDlnaCast.Upnp.Description;
+ 
+ namespace DesktopDlnaCast.Upnp.Discovery;
+ 
+diff --git a/src/DesktopDlnaCast.Upnp/Http/UpnpHttpTransport.cs b/src/DesktopDlnaCast.Upnp/Http/UpnpHttpTransport.cs
+index 3b6ba6f..3b0f4cc 100644
+--- a/src/DesktopDlnaCast.Upnp/Http/UpnpHttpTransport.cs
++++ b/src/DesktopDlnaCast.Upnp/Http/UpnpHttpTransport.cs
+@@ -1,6 +1,4 @@
+ using System.Net;
+-using DesktopDlnaCast.Core.Configuration;
+-using Microsoft.Extensions.Options;
+ 
+ namespace DesktopDlnaCast.Upnp.Http;
+ 
+@@ -8,14 +6,13 @@ public sealed class UpnpHttpTransport : IDisposable
+ {
+     private readonly SocketsHttpHandler handler;
+ 
+-    public UpnpHttpTransport(IOptions<DesktopDlnaCastOptions> options)
++    public UpnpHttpTransport(TimeSpan connectTimeout)
+     {
+-        ArgumentNullException.ThrowIfNull(options);
+         handler = new()
+         {
+             AllowAutoRedirect = false,
+             AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
+-            ConnectTimeout = options.Value.NetworkTimeout,
++            ConnectTimeout = connectTimeout,
+             PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+             UseCookies = false,
+         };
+@@ -33,4 +30,3 @@ public sealed class UpnpHttpTransport : IDisposable
+         handler.Dispose();
+     }
+ }
+-
+diff --git a/src/DesktopDlnaCast.Upnp/Metadata/DidlStreamMetadataFactory.cs b/src/DesktopDlnaCast.Upnp/Metadata/DidlStreamMetadataFactory.cs
+index 1e5a352..b21bd24 100644
+--- a/src/DesktopDlnaCast.Upnp/Metadata/DidlStreamMetadataFactory.cs
++++ b/src/DesktopDlnaCast.Upnp/Metadata/DidlStreamMetadataFactory.cs
+@@ -1,5 +1,5 @@
+-using DesktopDlnaCast.Core.Abstractions;
+-using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Casting;
++using DesktopDlnaCast.Core.Models.Streaming;
+ 
+ namespace DesktopDlnaCast.Upnp.Metadata;
+ 
+diff --git a/tests/DesktopDlnaCast.Core.Tests/Casting/AudioCastProfileSelectorTests.cs b/tests/DesktopDlnaCast.Core.Tests/Casting/AudioCastProfileSelectorTests.cs
+index e1d575d..fa24e82 100644
+--- a/tests/DesktopDlnaCast.Core.Tests/Casting/AudioCastProfileSelectorTests.cs
++++ b/tests/DesktopDlnaCast.Core.Tests/Casting/AudioCastProfileSelectorTests.cs
+@@ -1,5 +1,5 @@
+ using DesktopDlnaCast.Core.Casting;
+-using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ using Xunit;
+ 
+ namespace DesktopDlnaCast.Core.Tests.Casting;
+diff --git a/tests/DesktopDlnaCast.Core.Tests/Casting/LiveCastSessionTests.cs b/tests/DesktopDlnaCast.Core.Tests/Casting/Sessions/LiveCastSessionTests.cs
+similarity index 98%
+rename from tests/DesktopDlnaCast.Core.Tests/Casting/LiveCastSessionTests.cs
+rename to tests/DesktopDlnaCast.Core.Tests/Casting/Sessions/LiveCastSessionTests.cs
+index ae18287..8b864a4 100644
+--- a/tests/DesktopDlnaCast.Core.Tests/Casting/LiveCastSessionTests.cs
++++ b/tests/DesktopDlnaCast.Core.Tests/Casting/Sessions/LiveCastSessionTests.cs
+@@ -1,12 +1,12 @@
+ using System.Net;
+ using System.Runtime.CompilerServices;
+-using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Casting;
+ using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ using Microsoft.Extensions.Logging.Abstractions;
+ using Xunit;
+ 
+-namespace DesktopDlnaCast.Core.Tests.Casting;
++namespace DesktopDlnaCast.Core.Tests.Casting.Sessions;
+ 
+ public sealed class LiveCastSessionTests
+ {
+@@ -446,12 +446,25 @@ public sealed class LiveCastSessionTests
+         int previous = -1;
+         foreach (string item in expected)
+         {
+-            int index = events.IndexOf(item, previous + 1);
++            int index = IndexOf(events, item, previous + 1);
+             Assert.True(index > previous, $"Expected {item} after index {previous}: {string.Join(", ", events)}");
+             previous = index;
+         }
+     }
+ 
++    private static int IndexOf(IReadOnlyList<string> values, string value, int startIndex)
++    {
++        for (int index = startIndex; index < values.Count; index++)
++        {
++            if (values[index] == value)
++            {
++                return index;
++            }
++        }
++
++        return -1;
++    }
++
+     private sealed class FakeMediaSession(List<string> events) : IMediaCaptureSession
+     {
+         private readonly TaskCompletionSource pumpFailure =
+@@ -682,19 +695,3 @@ public sealed class LiveCastSessionTests
+         public string CreateAudioItem(string title, StreamPublication publication) => "audio-metadata";
+     }
+ }
+-
+-internal static class ListSearchExtensions
+-{
+-    public static int IndexOf(this IReadOnlyList<string> values, string value, int startIndex)
+-    {
+-        for (int index = startIndex; index < values.Count; index++)
+-        {
+-            if (values[index] == value)
+-            {
+-                return index;
+-            }
+-        }
+-
+-        return -1;
+-    }
+-}
+diff --git a/tests/DesktopDlnaCast.Core.Tests/Casting/StaticMediaTestSessionTests.cs b/tests/DesktopDlnaCast.Core.Tests/Casting/Sessions/StaticMediaTestSessionTests.cs
+similarity index 98%
+rename from tests/DesktopDlnaCast.Core.Tests/Casting/StaticMediaTestSessionTests.cs
+rename to tests/DesktopDlnaCast.Core.Tests/Casting/Sessions/StaticMediaTestSessionTests.cs
+index fd3195f..0b80d25 100644
+--- a/tests/DesktopDlnaCast.Core.Tests/Casting/StaticMediaTestSessionTests.cs
++++ b/tests/DesktopDlnaCast.Core.Tests/Casting/Sessions/StaticMediaTestSessionTests.cs
+@@ -1,11 +1,11 @@
+ using System.Net;
+-using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Casting;
+ using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ using Microsoft.Extensions.Logging.Abstractions;
+ using Xunit;
+ 
+-namespace DesktopDlnaCast.Core.Tests.Casting;
++namespace DesktopDlnaCast.Core.Tests.Casting.Sessions;
+ 
+ public sealed class StaticMediaTestSessionTests
+ {
+diff --git a/tests/DesktopDlnaCast.IntegrationTests/MockRenderer/StaticMediaDlnaFlowTests.cs b/tests/DesktopDlnaCast.IntegrationTests/MockRenderer/StaticMediaDlnaFlowTests.cs
+index ac8d677..8ad03e3 100644
+--- a/tests/DesktopDlnaCast.IntegrationTests/MockRenderer/StaticMediaDlnaFlowTests.cs
++++ b/tests/DesktopDlnaCast.IntegrationTests/MockRenderer/StaticMediaDlnaFlowTests.cs
+@@ -4,8 +4,8 @@ using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Casting;
+ using DesktopDlnaCast.Core.DependencyInjection;
+ using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ using DesktopDlnaCast.MockRenderer;
+-using DesktopDlnaCast.MockRenderer.Diagnostics;
+ using DesktopDlnaCast.Streaming.Configuration;
+ using DesktopDlnaCast.Streaming.DependencyInjection;
+ using DesktopDlnaCast.Streaming.Publishing;
+diff --git a/tests/DesktopDlnaCast.IntegrationTests/StreamProbe/StreamProbeCliTests.cs b/tests/DesktopDlnaCast.IntegrationTests/StreamProbe/StreamProbeCliTests.cs
+index ec6a35d..a0a9818 100644
+--- a/tests/DesktopDlnaCast.IntegrationTests/StreamProbe/StreamProbeCliTests.cs
++++ b/tests/DesktopDlnaCast.IntegrationTests/StreamProbe/StreamProbeCliTests.cs
+@@ -3,6 +3,7 @@ using System.Net;
+ using System.Text.Json;
+ using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ using DesktopDlnaCast.Streaming.Configuration;
+ using DesktopDlnaCast.Streaming.Publishing;
+ using Microsoft.Extensions.Logging.Abstractions;
+diff --git a/tests/DesktopDlnaCast.Media.Interop.Tests/WindowsDisplayCaptureSourceProviderTests.cs b/tests/DesktopDlnaCast.Media.Interop.Tests/WindowsDisplayCaptureSourceProviderTests.cs
+index de16dc9..e412164 100644
+--- a/tests/DesktopDlnaCast.Media.Interop.Tests/WindowsDisplayCaptureSourceProviderTests.cs
++++ b/tests/DesktopDlnaCast.Media.Interop.Tests/WindowsDisplayCaptureSourceProviderTests.cs
+@@ -1,3 +1,4 @@
++using DesktopDlnaCast.Media.Interop.Displays;
+ using Xunit;
+ 
+ namespace DesktopDlnaCast.Media.Interop.Tests;
+diff --git a/tests/DesktopDlnaCast.Media.Interop.Tests/WindowsDisplayPreviewProviderTests.cs b/tests/DesktopDlnaCast.Media.Interop.Tests/WindowsDisplayPreviewProviderTests.cs
+index 949ff40..3b24505 100644
+--- a/tests/DesktopDlnaCast.Media.Interop.Tests/WindowsDisplayPreviewProviderTests.cs
++++ b/tests/DesktopDlnaCast.Media.Interop.Tests/WindowsDisplayPreviewProviderTests.cs
+@@ -1,4 +1,4 @@
+-using DesktopDlnaCast.Media.Interop;
++using DesktopDlnaCast.Media.Interop.Previews;
+ using Xunit;
+ 
+ namespace DesktopDlnaCast.Media.Interop.Tests;
+diff --git a/tests/DesktopDlnaCast.Streaming.Tests/Buffering/LiveStreamBufferTests.cs b/tests/DesktopDlnaCast.Streaming.Tests/Buffering/LiveStreamBufferTests.cs
+index 34c1fd8..75bf134 100644
+--- a/tests/DesktopDlnaCast.Streaming.Tests/Buffering/LiveStreamBufferTests.cs
++++ b/tests/DesktopDlnaCast.Streaming.Tests/Buffering/LiveStreamBufferTests.cs
+@@ -1,4 +1,4 @@
+-using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ using DesktopDlnaCast.Streaming.Buffering;
+ using Xunit;
+ 
+diff --git a/tests/DesktopDlnaCast.Streaming.Tests/Publishing/ContinuousMpegTsPublisherTests.cs b/tests/DesktopDlnaCast.Streaming.Tests/Publishing/ContinuousMpegTsPublisherTests.cs
+index 624c3ba..12adb81 100644
+--- a/tests/DesktopDlnaCast.Streaming.Tests/Publishing/ContinuousMpegTsPublisherTests.cs
++++ b/tests/DesktopDlnaCast.Streaming.Tests/Publishing/ContinuousMpegTsPublisherTests.cs
+@@ -1,6 +1,7 @@
+ using System.Net;
+ using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ using DesktopDlnaCast.Streaming.Configuration;
+ using DesktopDlnaCast.Streaming.Publishing;
+ using Microsoft.Extensions.Logging.Abstractions;
+diff --git a/tests/DesktopDlnaCast.Streaming.Tests/Publishing/StaticTestClipPublisherTests.cs b/tests/DesktopDlnaCast.Streaming.Tests/Publishing/StaticTestClipPublisherTests.cs
+index a74448a..a5fb531 100644
+--- a/tests/DesktopDlnaCast.Streaming.Tests/Publishing/StaticTestClipPublisherTests.cs
++++ b/tests/DesktopDlnaCast.Streaming.Tests/Publishing/StaticTestClipPublisherTests.cs
+@@ -1,6 +1,7 @@
+ using System.Net;
+ using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ using DesktopDlnaCast.Streaming.Configuration;
+ using DesktopDlnaCast.Streaming.Publishing;
+ using DesktopDlnaCast.Streaming.Security;
+diff --git a/tests/DesktopDlnaCast.Upnp.Tests/Capabilities/ConnectionManagerClientTests.cs b/tests/DesktopDlnaCast.Upnp.Tests/Capabilities/ConnectionManagerClientTests.cs
+index 84faf4e..43d3ad2 100644
+--- a/tests/DesktopDlnaCast.Upnp.Tests/Capabilities/ConnectionManagerClientTests.cs
++++ b/tests/DesktopDlnaCast.Upnp.Tests/Capabilities/ConnectionManagerClientTests.cs
+@@ -3,7 +3,6 @@ using DesktopDlnaCast.Upnp.Capabilities;
+ using DesktopDlnaCast.Upnp.Description;
+ using DesktopDlnaCast.Upnp.Services;
+ using DesktopDlnaCast.Upnp.Soap;
+-using DesktopDlnaCast.Upnp.Tests.Soap;
+ using Xunit;
+ 
+ namespace DesktopDlnaCast.Upnp.Tests.Capabilities;
+@@ -22,9 +21,9 @@ public sealed class ConnectionManagerClientTests
+         const string content =
+             "<Source></Source><Sink>http-get:*:video/mpeg:DLNA.ORG_PN=MPEG_TS_HD_NA_ISO</Sink>";
+         using HttpClient httpClient = new(new TestHttpMessageHandler((_, _) =>
+-            Task.FromResult(UpnpSoapClientTests.CreateResponse(
++            Task.FromResult(SoapResponseHelper.CreateResponse(
+                 HttpStatusCode.OK,
+-                UpnpSoapClientTests.CreateActionResponse("GetProtocolInfo", serviceType, content)))));
++                SoapResponseHelper.CreateActionResponse("GetProtocolInfo", serviceType, content)))));
+         ConnectionManagerClient client = new(new UpnpSoapClient(httpClient));
+ 
+         IReadOnlyList<ProtocolInfoEntry> entries = await client.GetSinkProtocolInfoAsync(
+diff --git a/tests/DesktopDlnaCast.Upnp.Tests/Discovery/SsdpDiscoveryServiceTests.cs b/tests/DesktopDlnaCast.Upnp.Tests/Discovery/Service/SsdpDiscoveryServiceTests.cs
+similarity index 99%
+rename from tests/DesktopDlnaCast.Upnp.Tests/Discovery/SsdpDiscoveryServiceTests.cs
+rename to tests/DesktopDlnaCast.Upnp.Tests/Discovery/Service/SsdpDiscoveryServiceTests.cs
+index dd03ccb..d60cb5b 100644
+--- a/tests/DesktopDlnaCast.Upnp.Tests/Discovery/SsdpDiscoveryServiceTests.cs
++++ b/tests/DesktopDlnaCast.Upnp.Tests/Discovery/Service/SsdpDiscoveryServiceTests.cs
+@@ -6,7 +6,7 @@ using DesktopDlnaCast.Upnp.Discovery;
+ using Microsoft.Extensions.Logging.Abstractions;
+ using Xunit;
+ 
+-namespace DesktopDlnaCast.Upnp.Tests.Discovery;
++namespace DesktopDlnaCast.Upnp.Tests.Discovery.Service;
+ 
+ public sealed class SsdpDiscoveryServiceTests
+ {
+diff --git a/tests/DesktopDlnaCast.Upnp.Tests/Discovery/SsdpResponseParserTests.cs b/tests/DesktopDlnaCast.Upnp.Tests/Discovery/SsdpResponseParserTests.cs
+index 9820363..660b445 100644
+--- a/tests/DesktopDlnaCast.Upnp.Tests/Discovery/SsdpResponseParserTests.cs
++++ b/tests/DesktopDlnaCast.Upnp.Tests/Discovery/SsdpResponseParserTests.cs
+@@ -1,4 +1,5 @@
+ using System.Text;
++using DesktopDlnaCast.Upnp.Description;
+ using DesktopDlnaCast.Upnp.Discovery;
+ using Xunit;
+ 
+diff --git a/tests/DesktopDlnaCast.Upnp.Tests/Rendering/RenderingControlClientTests.cs b/tests/DesktopDlnaCast.Upnp.Tests/Rendering/RenderingControlClientTests.cs
+index 644ffc0..e369de3 100644
+--- a/tests/DesktopDlnaCast.Upnp.Tests/Rendering/RenderingControlClientTests.cs
++++ b/tests/DesktopDlnaCast.Upnp.Tests/Rendering/RenderingControlClientTests.cs
+@@ -4,7 +4,6 @@ using DesktopDlnaCast.Upnp.Description;
+ using DesktopDlnaCast.Upnp.Rendering;
+ using DesktopDlnaCast.Upnp.Services;
+ using DesktopDlnaCast.Upnp.Soap;
+-using DesktopDlnaCast.Upnp.Tests.Soap;
+ using Xunit;
+ 
+ namespace DesktopDlnaCast.Upnp.Tests.Rendering;
+@@ -22,9 +21,9 @@ public sealed class RenderingControlClientTests
+     public async Task GetVolumeReadsCurrentVolume()
+     {
+         using HttpClient httpClient = new(new TestHttpMessageHandler((_, _) =>
+-            Task.FromResult(UpnpSoapClientTests.CreateResponse(
++            Task.FromResult(SoapResponseHelper.CreateResponse(
+                 HttpStatusCode.OK,
+-                UpnpSoapClientTests.CreateActionResponse(
++                SoapResponseHelper.CreateActionResponse(
+                     "GetVolume",
+                     ServiceType,
+                     "<CurrentVolume>37</CurrentVolume>")))));
+@@ -39,9 +38,9 @@ public sealed class RenderingControlClientTests
+     public async Task GetVolumeRejectsNonNumericCurrentVolume()
+     {
+         using HttpClient httpClient = new(new TestHttpMessageHandler((_, _) =>
+-            Task.FromResult(UpnpSoapClientTests.CreateResponse(
++            Task.FromResult(SoapResponseHelper.CreateResponse(
+                 HttpStatusCode.OK,
+-                UpnpSoapClientTests.CreateActionResponse(
++                SoapResponseHelper.CreateActionResponse(
+                     "GetVolume",
+                     ServiceType,
+                     "<CurrentVolume>loud</CurrentVolume>")))));
+@@ -58,9 +57,9 @@ public sealed class RenderingControlClientTests
+         using HttpClient httpClient = new(new TestHttpMessageHandler(async (request, cancellationToken) =>
+         {
+             observedBody = await request.Content!.ReadAsStringAsync(cancellationToken);
+-            return UpnpSoapClientTests.CreateResponse(
++            return SoapResponseHelper.CreateResponse(
+                 HttpStatusCode.OK,
+-                UpnpSoapClientTests.CreateActionResponse("SetVolume", ServiceType));
++                SoapResponseHelper.CreateActionResponse("SetVolume", ServiceType));
+         }));
+         RenderingControlClient client = new(new UpnpSoapClient(httpClient));
+ 
+diff --git a/tests/DesktopDlnaCast.Upnp.Tests/Soap/UpnpSoapClientTests.cs b/tests/DesktopDlnaCast.Upnp.Tests/Soap/UpnpSoapClientTests.cs
+index a178065..f598c91 100644
+--- a/tests/DesktopDlnaCast.Upnp.Tests/Soap/UpnpSoapClientTests.cs
++++ b/tests/DesktopDlnaCast.Upnp.Tests/Soap/UpnpSoapClientTests.cs
+@@ -1,8 +1,6 @@
+ using System.Net;
+-using System.Text;
+ using System.Xml.Linq;
+ using DesktopDlnaCast.Upnp.Description;
+-using DesktopDlnaCast.Upnp.Services;
+ using DesktopDlnaCast.Upnp.Soap;
+ using Xunit;
+ 
+@@ -25,7 +23,9 @@ public sealed class UpnpSoapClientTests
+         {
+             observedSoapAction = Assert.Single(request.Headers.GetValues("SOAPAction"));
+             observedBody = await request.Content!.ReadAsStringAsync(cancellationToken);
+-            return CreateResponse(HttpStatusCode.OK, CreateActionResponse("Play", AvTransport3.ServiceType));
++            return SoapResponseHelper.CreateResponse(
++                HttpStatusCode.OK,
++                SoapResponseHelper.CreateActionResponse("Play", AvTransport3.ServiceType));
+         }));
+         UpnpSoapClient client = new(httpClient);
+ 
+@@ -50,7 +50,7 @@ public sealed class UpnpSoapClientTests
+             "<errorDescription>Illegal MIME-type</errorDescription></UPnPError>" +
+             "</detail></s:Fault></s:Body></s:Envelope>";
+         using HttpClient httpClient = new(new TestHttpMessageHandler((_, _) =>
+-            Task.FromResult(CreateResponse(HttpStatusCode.InternalServerError, faultXml))));
++            Task.FromResult(SoapResponseHelper.CreateResponse(HttpStatusCode.InternalServerError, faultXml))));
+         UpnpSoapClient client = new(httpClient);
+ 
+         UpnpSoapException exception = await Assert.ThrowsAsync<UpnpSoapException>(() =>
+@@ -77,16 +77,5 @@ public sealed class UpnpSoapClientTests
+ 
+         Assert.IsType<InvalidDataException>(exception.InnerException);
+     }
+-
+-    internal static HttpResponseMessage CreateResponse(HttpStatusCode statusCode, string body) =>
+-        new(statusCode)
+-        {
+-            Content = new StringContent(body, Encoding.UTF8, "text/xml"),
+-        };
+-
+-    internal static string CreateActionResponse(string action, UpnpServiceType serviceType, string content = "") =>
+-        $"<s:Envelope xmlns:s='http://schemas.xmlsoap.org/soap/envelope/'><s:Body>" +
+-        $"<u:{action}Response xmlns:u='{serviceType}'>{content}</u:{action}Response>" +
+-        "</s:Body></s:Envelope>";
+ }
+ 
+diff --git a/tests/DesktopDlnaCast.Upnp.Tests/SoapResponseHelper.cs b/tests/DesktopDlnaCast.Upnp.Tests/SoapResponseHelper.cs
+new file mode 100644
+index 0000000..e242c8c
+--- /dev/null
++++ b/tests/DesktopDlnaCast.Upnp.Tests/SoapResponseHelper.cs
+@@ -0,0 +1,23 @@
++using System.Net;
++using System.Text;
++using DesktopDlnaCast.Upnp.Services;
++
++namespace DesktopDlnaCast.Upnp.Tests;
++
++/// <summary>
++/// Builds the SOAP HTTP responses that the UPnP client tests return from their
++/// <see cref="TestHttpMessageHandler"/>.
++/// </summary>
++internal static class SoapResponseHelper
++{
++    internal static HttpResponseMessage CreateResponse(HttpStatusCode statusCode, string body) =>
++        new(statusCode)
++        {
++            Content = new StringContent(body, Encoding.UTF8, "text/xml"),
++        };
++
++    internal static string CreateActionResponse(string action, UpnpServiceType serviceType, string content = "") =>
++        $"<s:Envelope xmlns:s='http://schemas.xmlsoap.org/soap/envelope/'><s:Body>" +
++        $"<u:{action}Response xmlns:u='{serviceType}'>{content}</u:{action}Response>" +
++        "</s:Body></s:Envelope>";
++}
+diff --git a/tests/DesktopDlnaCast.Upnp.Tests/Transport/AvTransportClientTests.cs b/tests/DesktopDlnaCast.Upnp.Tests/Transport/AvTransportClientTests.cs
+index f37c98e..1eb8feb 100644
+--- a/tests/DesktopDlnaCast.Upnp.Tests/Transport/AvTransportClientTests.cs
++++ b/tests/DesktopDlnaCast.Upnp.Tests/Transport/AvTransportClientTests.cs
+@@ -2,7 +2,6 @@ using System.Net;
+ using DesktopDlnaCast.Upnp.Description;
+ using DesktopDlnaCast.Upnp.Services;
+ using DesktopDlnaCast.Upnp.Soap;
+-using DesktopDlnaCast.Upnp.Tests.Soap;
+ using DesktopDlnaCast.Upnp.Transport;
+ using Xunit;
+ 
+@@ -25,9 +24,9 @@ public sealed class AvTransportClientTests
+             "<CurrentTransportStatus>OK</CurrentTransportStatus>" +
+             "<CurrentSpeed>1</CurrentSpeed>";
+         using HttpClient httpClient = new(new TestHttpMessageHandler((_, _) =>
+-            Task.FromResult(UpnpSoapClientTests.CreateResponse(
++            Task.FromResult(SoapResponseHelper.CreateResponse(
+                 HttpStatusCode.OK,
+-                UpnpSoapClientTests.CreateActionResponse("GetTransportInfo", ServiceType, content)))));
++                SoapResponseHelper.CreateActionResponse("GetTransportInfo", ServiceType, content)))));
+         AvTransportClient client = new(new UpnpSoapClient(httpClient));
+ 
+         RendererTransportInfo info = await client.GetTransportInfoAsync(Service, CancellationToken.None);
+diff --git a/tools/MockRenderer/Discovery/ISsdpEventRecorder.cs b/tools/MockRenderer/Discovery/ISsdpEventRecorder.cs
+new file mode 100644
+index 0000000..e014c31
+--- /dev/null
++++ b/tools/MockRenderer/Discovery/ISsdpEventRecorder.cs
+@@ -0,0 +1,10 @@
++namespace DesktopDlnaCast.MockRenderer.Discovery;
++
++/// <summary>
++/// Receives the observable events of the mock SSDP responder; the renderer host
++/// supplies its event store.
++/// </summary>
++internal interface ISsdpEventRecorder
++{
++    void Record(string type, params (string Key, string? Value)[] data);
++}
+diff --git a/tools/MockRenderer/Discovery/MockSsdpResponder.cs b/tools/MockRenderer/Discovery/MockSsdpResponder.cs
+index 823bd23..35f6d4b 100644
+--- a/tools/MockRenderer/Discovery/MockSsdpResponder.cs
++++ b/tools/MockRenderer/Discovery/MockSsdpResponder.cs
+@@ -1,7 +1,6 @@
+ using System.Net;
+ using System.Net.Sockets;
+ using System.Text;
+-using DesktopDlnaCast.MockRenderer.Diagnostics;
+ 
+ namespace DesktopDlnaCast.MockRenderer.Discovery;
+ 
+@@ -10,7 +9,7 @@ internal sealed class MockSsdpResponder(
+     int port,
+     string udn,
+     Uri descriptionUri,
+-    MockRendererEventStore events) : IAsyncDisposable
++    ISsdpEventRecorder events) : IAsyncDisposable
+ {
+     private readonly CancellationTokenSource lifetime = new();
+     private Socket? socket;
+diff --git a/tools/MockRenderer/Diagnostics/MockRendererEvent.cs b/tools/MockRenderer/MockRendererEvent.cs
+similarity index 74%
+rename from tools/MockRenderer/Diagnostics/MockRendererEvent.cs
+rename to tools/MockRenderer/MockRendererEvent.cs
+index d4323d7..c7e8863 100644
+--- a/tools/MockRenderer/Diagnostics/MockRendererEvent.cs
++++ b/tools/MockRenderer/MockRendererEvent.cs
+@@ -1,4 +1,4 @@
+-namespace DesktopDlnaCast.MockRenderer.Diagnostics;
++namespace DesktopDlnaCast.MockRenderer;
+ 
+ public sealed record MockRendererEvent(
+     long Sequence,
+diff --git a/tools/MockRenderer/Diagnostics/MockRendererEventStore.cs b/tools/MockRenderer/MockRendererEventStore.cs
+similarity index 85%
+rename from tools/MockRenderer/Diagnostics/MockRendererEventStore.cs
+rename to tools/MockRenderer/MockRendererEventStore.cs
+index d53f68a..af7f3bf 100644
+--- a/tools/MockRenderer/Diagnostics/MockRendererEventStore.cs
++++ b/tools/MockRenderer/MockRendererEventStore.cs
+@@ -1,8 +1,10 @@
+ using System.Collections.Concurrent;
++using DesktopDlnaCast.MockRenderer.Diagnostics;
++using DesktopDlnaCast.MockRenderer.Discovery;
+ 
+-namespace DesktopDlnaCast.MockRenderer.Diagnostics;
++namespace DesktopDlnaCast.MockRenderer;
+ 
+-public sealed class MockRendererEventStore
++public sealed class MockRendererEventStore : ISsdpEventRecorder
+ {
+     private const int MaximumEvents = 1000;
+     private const int MaximumValueLength = 4096;
+diff --git a/tools/NativeCaptureProbe/Program.cs b/tools/NativeCaptureProbe/Program.cs
+index 4e6e85f..c7ed814 100644
+--- a/tools/NativeCaptureProbe/Program.cs
++++ b/tools/NativeCaptureProbe/Program.cs
+@@ -2,6 +2,7 @@ using System.Globalization;
+ using System.Runtime.InteropServices;
+ using System.Text.Json;
+ using DesktopDlnaCast.Core.Models;
++using DesktopDlnaCast.Core.Models.Streaming;
+ using DesktopDlnaCast.Media.Interop;
+ 
+ namespace DesktopDlnaCast.NativeCaptureProbe;
+diff --git a/tools/NativeCastProbe/Program.cs b/tools/NativeCastProbe/Program.cs
+index b255970..db8184c 100644
+--- a/tools/NativeCastProbe/Program.cs
++++ b/tools/NativeCastProbe/Program.cs
+@@ -4,14 +4,12 @@ using System.Net;
+ using System.Runtime.InteropServices;
+ using System.Text.Json;
+ using System.Text.RegularExpressions;
+-using DesktopDlnaCast.Core.Abstractions;
+ using DesktopDlnaCast.Core.Casting;
+ using DesktopDlnaCast.Core.DependencyInjection;
+ using DesktopDlnaCast.Core.Models;
+ using DesktopDlnaCast.Media.Interop;
+ using DesktopDlnaCast.Media.Interop.DependencyInjection;
+ using DesktopDlnaCast.MockRenderer;
+-using DesktopDlnaCast.MockRenderer.Diagnostics;
+ using DesktopDlnaCast.Streaming.DependencyInjection;
+ using DesktopDlnaCast.Upnp.DependencyInjection;
+ using Microsoft.Extensions.Configuration;
