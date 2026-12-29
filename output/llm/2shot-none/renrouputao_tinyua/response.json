@@ -1,0 +1,363 @@
+{
+  "repo": "renrouputao/tinyua",
+  "commit": "dd04f61e461f5d4b80bafbe0412e2aa00f23ade3",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "prompt": "none",
+  "shots": 2,
+  "history": false,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0,
+    "inference_geo": "global",
+    "input_tokens": 490986,
+    "output_tokens": 23582,
+    "output_tokens_details": {
+      "thinking_tokens": 15967
+    },
+    "server_tool_use": null,
+    "service_tier": "batch",
+    "speed": "standard"
+  },
+  "smells": [
+    {
+      "smell": "Cyclic Dependency",
+      "project": "TinyUa.Core",
+      "namespace": "TinyUa.Core.Binary",
+      "description": "Cycle TinyUa.Core.Binary <-> TinyUa.Core.Types: the codecs (NodeIdCodec, VariantCodec, ExpandedNodeIdCodec) build and inspect NodeId, Variant, DataValue, ExtensionObject and UaException. In turn, NodeId, Header, DataValue, ExtensionObject, QualifiedName and LocalizedText encode themselves with BinaryEncoder/BinaryDecoder and call NodeIdCodec/VariantCodec.",
+      "participating_classes": [
+        "TinyUa.Core.Binary.NodeIdCodec",
+        "TinyUa.Core.Binary.VariantCodec",
+        "TinyUa.Core.Binary.ExpandedNodeIdCodec",
+        "TinyUa.Core.Binary.BinaryEncoder",
+        "TinyUa.Core.Binary.BinaryDecoder",
+        "TinyUa.Core.Types.NodeId",
+        "TinyUa.Core.Types.ExpandedNodeId",
+        "TinyUa.Core.Types.Variant",
+        "TinyUa.Core.Types.DataValue",
+        "TinyUa.Core.Types.ExtensionObject",
+        "TinyUa.Core.Types.QualifiedName",
+        "TinyUa.Core.Types.LocalizedText",
+        "TinyUa.Core.Types.Header",
+        "TinyUa.Core.Types.UaException"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "TinyUa.Core",
+      "namespace": "TinyUa.Core.Security",
+      "description": "Cycle TinyUa.Core.Security <-> TinyUa.Core.Security.Policies: SecurityPolicyFactory instantiates SecurityPolicyBase, Basic256Sha256Policy, Aes128Sha256RsaOaepPolicy and Aes256Sha256RsaPssPolicy. Those policies derive from SecurityPolicy and use MessageSecurityMode and ICryptography, which are declared in TinyUa.Core.Security.",
+      "participating_classes": [
+        "TinyUa.Core.Security.SecurityPolicyFactory",
+        "TinyUa.Core.Security.SecurityPolicy",
+        "TinyUa.Core.Security.ICryptography",
+        "TinyUa.Core.Security.MessageSecurityMode",
+        "TinyUa.Core.Security.Policies.SecurityPolicyBase",
+        "TinyUa.Core.Security.Policies.Basic256Sha256Policy",
+        "TinyUa.Core.Security.Policies.Aes128Sha256RsaOaepPolicy",
+        "TinyUa.Core.Security.Policies.Aes256Sha256RsaPssPolicy"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "TinyUa.Core",
+      "namespace": "TinyUa.Core.Security",
+      "description": "Cycle TinyUa.Core.Security -> TinyUa.Core.Security.Policies -> TinyUa.Core.Security.Cryptography -> TinyUa.Core.Security, distinct from the two-component cycle. SecurityPolicyFactory creates the policies, SecurityPolicyBase creates RsaCryptography and AesCryptography, and both cryptography classes implement ICryptography and use MessageSecurityMode from TinyUa.Core.Security.",
+      "participating_classes": [
+        "TinyUa.Core.Security.SecurityPolicyFactory",
+        "TinyUa.Core.Security.ICryptography",
+        "TinyUa.Core.Security.MessageSecurityMode",
+        "TinyUa.Core.Security.Policies.SecurityPolicyBase",
+        "TinyUa.Core.Security.Cryptography.AesCryptography",
+        "TinyUa.Core.Security.Cryptography.RsaCryptography"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "TinyUa.Client",
+      "namespace": "TinyUa.Client",
+      "description": "Cycle TinyUa.Client <-> TinyUa.Client.Connection: UaClient owns UaConnection, ConnectionOrchestrator, ReconnectEngine, KeepAliveManager and BackoffPolicy. The connection classes in turn use UaClientOptions, UaClient.IsConnectionError, UaConnectionException and the TaskExtensions helpers Forget/WithTimeout.",
+      "participating_classes": [
+        "TinyUa.Client.UaClient",
+        "TinyUa.Client.UaClientOptions",
+        "TinyUa.Client.UaConnectionException",
+        "TinyUa.Client.TaskExtensions",
+        "TinyUa.Client.Connection.UaConnection",
+        "TinyUa.Client.Connection.ConnectionOrchestrator",
+        "TinyUa.Client.Connection.ReconnectEngine",
+        "TinyUa.Client.Connection.KeepAliveManager",
+        "TinyUa.Client.Connection.UaSocketClient"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "TinyUa.Client",
+      "namespace": "TinyUa.Client",
+      "description": "Cycle TinyUa.Client <-> TinyUa.Client.Subscriptions: UaClient uses SubscriptionRegistry, SubscriptionRouter, SubscriptionManager and Subscription. PublishEngine and Subscription call UaClient.IsConnectionError and TaskExtensions.Forget, and SubscriptionManager and SubscriptionRouter throw UaConnectionException.",
+      "participating_classes": [
+        "TinyUa.Client.UaClient",
+        "TinyUa.Client.TaskExtensions",
+        "TinyUa.Client.UaConnectionException",
+        "TinyUa.Client.Subscriptions.SubscriptionRegistry",
+        "TinyUa.Client.Subscriptions.SubscriptionRouter",
+        "TinyUa.Client.Subscriptions.SubscriptionManager",
+        "TinyUa.Client.Subscriptions.Subscription",
+        "TinyUa.Client.Subscriptions.PublishEngine"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "TinyUa.Client",
+      "namespace": "TinyUa.Client",
+      "description": "Cycle TinyUa.Client <-> TinyUa.Client.Services: BinaryDecoderExtensions decodes ResponseHeader and DiagnosticInfo, and UaClient uses ReadResult, WriteValue and BrowseResult. Every service response in TinyUa.Client.Services calls the CheckServiceFault and SkipDiagnosticInfos extensions declared in TinyUa.Client.",
+      "participating_classes": [
+        "TinyUa.Client.BinaryDecoderExtensions",
+        "TinyUa.Client.UaClient",
+        "TinyUa.Client.Services.ResponseHeader",
+        "TinyUa.Client.Services.DiagnosticInfo",
+        "TinyUa.Client.Services.ReadResponse",
+        "TinyUa.Client.Services.BrowseResponse",
+        "TinyUa.Client.Services.CreateSessionResponse",
+        "TinyUa.Client.Services.PublishResponse",
+        "TinyUa.Client.Services.ReadResult"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "TinyUa.Client",
+      "namespace": "TinyUa.Client.Connection",
+      "description": "Cycle TinyUa.Client.Connection <-> TinyUa.Client.Subscriptions: ReconnectEngine drives recovery through SubscriptionRegistry and Subscription, and SubscriptionRouter wraps UaConnection to send all subscription services.",
+      "participating_classes": [
+        "TinyUa.Client.Connection.ReconnectEngine",
+        "TinyUa.Client.Connection.UaConnection",
+        "TinyUa.Client.Subscriptions.SubscriptionRouter",
+        "TinyUa.Client.Subscriptions.SubscriptionRegistry",
+        "TinyUa.Client.Subscriptions.Subscription"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "TinyUa.Client",
+      "namespace": "TinyUa.Client.Connection",
+      "description": "Cycle TinyUa.Client.Connection <-> TinyUa.Client.Security: UaConnection and ConnectionOrchestrator use ServerIdentity, ClientCertificateProvider and UserIdentityFactory, and ServerIdentity calls UaConnection.CheckSessionNonce.",
+      "participating_classes": [
+        "TinyUa.Client.Connection.UaConnection",
+        "TinyUa.Client.Connection.ConnectionOrchestrator",
+        "TinyUa.Client.Connection.ReconnectEngine",
+        "TinyUa.Client.Security.ServerIdentity",
+        "TinyUa.Client.Security.ClientCertificateProvider",
+        "TinyUa.Client.Security.UserIdentityFactory"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "TinyUa.Client",
+      "namespace": "TinyUa.Client",
+      "description": "Cycle TinyUa.Client -> TinyUa.Client.Connection -> TinyUa.Client.Security -> TinyUa.Client. UaClient uses UaConnection, UaConnection uses ServerIdentity, UserIdentityFactory and ClientCertificateProvider, and those read SecurityOptions, UserIdentityOptions and CertificateOptions from TinyUa.Client.",
+      "participating_classes": [
+        "TinyUa.Client.UaClient",
+        "TinyUa.Client.SecurityOptions",
+        "TinyUa.Client.UserIdentityOptions",
+        "TinyUa.Client.CertificateOptions",
+        "TinyUa.Client.Connection.UaConnection",
+        "TinyUa.Client.Security.ServerIdentity",
+        "TinyUa.Client.Security.UserIdentityFactory",
+        "TinyUa.Client.Security.ClientCertificateProvider"
+      ]
+    },
+    {
+      "smell": "Cyclic Dependency",
+      "project": "TinyUa.Explorer",
+      "namespace": "TinyUa.Explorer.ViewModels",
+      "description": "Cycle TinyUa.Explorer.ViewModels <-> TinyUa.Explorer.Views: MainViewModel opens SecuritySelectionDialog.Show, and SecuritySelectionDialog is built on SecuritySelectionViewModel and returns a SecuritySelectionResult from the ViewModels namespace.",
+      "participating_classes": [
+        "TinyUa.Explorer.ViewModels.MainViewModel",
+        "TinyUa.Explorer.ViewModels.SecuritySelectionViewModel",
+        "TinyUa.Explorer.ViewModels.SecuritySelectionResult",
+        "TinyUa.Explorer.Views.SecuritySelectionDialog"
+      ]
+    },
+    {
+      "smell": "Unstable Dependency",
+      "project": "TinyUa.Core",
+      "namespace": "TinyUa.Core.Security",
+      "description": "TinyUa.Core.Security is widely used by Transport, Client, tests, benchmarks and Explorer, so it is stable (I \u2248 0.2). It depends on the far less stable TinyUa.Core.Security.Policies (I = 5/6 \u2248 0.83: its types use 5 outside types, and only SecurityPolicyFactory uses its types).",
+      "participating_classes": [
+        "TinyUa.Core.Security.Policies.SecurityPolicyBase",
+        "TinyUa.Core.Security.Policies.Basic256Sha256Policy",
+        "TinyUa.Core.Security.Policies.Aes128Sha256RsaOaepPolicy",
+        "TinyUa.Core.Security.Policies.Aes256Sha256RsaPssPolicy"
+      ]
+    },
+    {
+      "smell": "God Component",
+      "project": "TinyUa.Client",
+      "namespace": "TinyUa.Client.Services",
+      "description": "TinyUa.Client.Services holds about 75 types in a single component. It contains every OPC UA service message and its encoding (Browse, Read, Write, Session, Subscription, Publish, Republish, Transfer, Delete, GetEndpoints, secure-channel requests), plus headers, enums and result types.",
+      "participating_classes": [
+        "TinyUa.Client.Services.BrowseDirection",
+        "TinyUa.Client.Services.TimestampsToReturn",
+        "TinyUa.Client.Services.ViewDescription",
+        "TinyUa.Client.Services.BrowseDescription",
+        "TinyUa.Client.Services.BrowseParameters",
+        "TinyUa.Client.Services.BrowseRequest",
+        "TinyUa.Client.Services.ReferenceDescription",
+        "TinyUa.Client.Services.BrowseResult",
+        "TinyUa.Client.Services.BrowseResponse",
+        "TinyUa.Client.Services.BrowseNextRequest",
+        "TinyUa.Client.Services.BrowseNextResponse",
+        "TinyUa.Client.Services.CloseSecureChannelRequest",
+        "TinyUa.Client.Services.DeleteMonitoredItemsParameters",
+        "TinyUa.Client.Services.DeleteMonitoredItemsRequest",
+        "TinyUa.Client.Services.DeleteMonitoredItemsResponse",
+        "TinyUa.Client.Services.DeleteSubscriptionsParameters",
+        "TinyUa.Client.Services.DeleteSubscriptionsRequest",
+        "TinyUa.Client.Services.DeleteSubscriptionsResponse",
+        "TinyUa.Client.Services.UserTokenPolicy",
+        "TinyUa.Client.Services.EndpointDescription",
+        "TinyUa.Client.Services.GetEndpointsRequest",
+        "TinyUa.Client.Services.GetEndpointsResponse",
+        "TinyUa.Client.Services.RequestHeader",
+        "TinyUa.Client.Services.ResponseHeader",
+        "TinyUa.Client.Services.DiagnosticInfo",
+        "TinyUa.Client.Services.OpenSecureChannelRequest",
+        "TinyUa.Client.Services.OpenSecureChannelResponse",
+        "TinyUa.Client.Services.SubscriptionAcknowledgement",
+        "TinyUa.Client.Services.PublishParameters",
+        "TinyUa.Client.Services.PublishRequest",
+        "TinyUa.Client.Services.MonitoredItemNotification",
+        "TinyUa.Client.Services.DataChangeNotificationData",
+        "TinyUa.Client.Services.NotificationMessage",
+        "TinyUa.Client.Services.PublishResult",
+        "TinyUa.Client.Services.PublishResponse",
+        "TinyUa.Client.Services.AttributeId",
+        "TinyUa.Client.Services.ReadValueId",
+        "TinyUa.Client.Services.ReadParameters",
+        "TinyUa.Client.Services.ReadRequest",
+        "TinyUa.Client.Services.ReadResponse",
+        "TinyUa.Client.Services.ReadResult",
+        "TinyUa.Client.Services.RepublishParameters",
+        "TinyUa.Client.Services.RepublishRequest",
+        "TinyUa.Client.Services.RepublishResponse",
+        "TinyUa.Client.Services.IServiceRequest",
+        "TinyUa.Client.Services.IServiceResponse",
+        "TinyUa.Client.Services.ApplicationType",
+        "TinyUa.Client.Services.ApplicationDescription",
+        "TinyUa.Client.Services.CreateSessionParameters",
+        "TinyUa.Client.Services.CreateSessionRequest",
+        "TinyUa.Client.Services.CreateSessionResponse",
+        "TinyUa.Client.Services.SignatureData",
+        "TinyUa.Client.Services.ActivateSessionParameters",
+        "TinyUa.Client.Services.ActivateSessionRequest",
+        "TinyUa.Client.Services.ActivateSessionResponse",
+        "TinyUa.Client.Services.CloseSessionRequest",
+        "TinyUa.Client.Services.CloseSessionResponse",
+        "TinyUa.Client.Services.MonitoringMode",
+        "TinyUa.Client.Services.MonitoringParameters",
+        "TinyUa.Client.Services.MonitoredItemCreateRequest",
+        "TinyUa.Client.Services.CreateSubscriptionParameters",
+        "TinyUa.Client.Services.CreateSubscriptionRequest",
+        "TinyUa.Client.Services.CreateSubscriptionResponse",
+        "TinyUa.Client.Services.CreateMonitoredItemsParameters",
+        "TinyUa.Client.Services.CreateMonitoredItemsRequest",
+        "TinyUa.Client.Services.MonitoredItemCreateResult",
+        "TinyUa.Client.Services.CreateMonitoredItemsResponse",
+        "TinyUa.Client.Services.TransferSubscriptionsRequest",
+        "TinyUa.Client.Services.TransferResult",
+        "TinyUa.Client.Services.TransferSubscriptionsResponse",
+        "TinyUa.Client.Services.WriteValue",
+        "TinyUa.Client.Services.WriteParameters",
+        "TinyUa.Client.Services.WriteRequest",
+        "TinyUa.Client.Services.WriteResponse",
+        "TinyUa.Client.Services.WriteResult"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "TinyUa.Client.Tests",
+      "namespace": "TinyUa.Client.Tests",
+      "description": "13 types fall into 11 groups that do not use each other. Only ConcurrencyTests and OpcUaClientTests share LiveServerFactAttribute; each remaining test class covers an unrelated feature: audit regressions, cancellation, extended data-change callbacks, keep-alive, reliability, server compatibility, standard mapping, dispatch, recovery and variant codecs.",
+      "participating_classes": [
+        "TinyUa.Client.Tests.AuditSubscriptionRegressionTests",
+        "TinyUa.Client.Tests.ConcurrencyTests",
+        "TinyUa.Client.Tests.ConnectionCancellationTests",
+        "TinyUa.Client.Tests.DataChangeHandlerExTests",
+        "TinyUa.Client.Tests.KeepAliveManagerTests",
+        "TinyUa.Client.Tests.LiveServerFactAttribute",
+        "TinyUa.Client.Tests.OpcUaClientTests",
+        "TinyUa.Client.Tests.ReliabilityFixTests",
+        "TinyUa.Client.Tests.ServerCompatibilityTests",
+        "TinyUa.Client.Tests.StandardMappingTests",
+        "TinyUa.Client.Tests.SubscriptionDispatchTests",
+        "TinyUa.Client.Tests.SubscriptionRecoveryTests",
+        "TinyUa.Client.Tests.VariantArrayCodecTests"
+      ]
+    },
+    {
+      "smell": "Feature Concentration",
+      "project": "TinyUa.Security.Tests",
+      "namespace": "TinyUa.Security.Tests",
+      "description": "The namespace splits into 9 groups that do not use each other. One group is built around OpcfSecureServerFixture/TestServer; the other 8 are standalone test classes for codecs, tools and logging, large byte strings, chunk negotiation, policy names, pooled transport, token renewal and user token policies.",
+      "participating_classes": [
+        "TinyUa.Security.Tests.OpcfSecureServerFixture",
+        "TinyUa.Security.Tests.TestServer",
+        "TinyUa.Security.Tests.SecureServerCollection",
+        "TinyUa.Security.Tests.AuditLifecycleRegressionTests",
+        "TinyUa.Security.Tests.CertValidationTests",
+        "TinyUa.Security.Tests.X509ExtensionCollectionExtensions",
+        "TinyUa.Security.Tests.HandshakeRetryTests",
+        "TinyUa.Security.Tests.OpcfClientCrossCheckTests",
+        "TinyUa.Security.Tests.OpnDecryptionTests",
+        "TinyUa.Security.Tests.OpnDiagnosticTests",
+        "TinyUa.Security.Tests.SecurityIntegrationTests",
+        "TinyUa.Security.Tests.StandardSessionTests",
+        "TinyUa.Security.Tests.AuditCodecRegressionTests",
+        "TinyUa.Security.Tests.AuditToolRegressionTests",
+        "TinyUa.Security.Tests.LargeByteStringTests",
+        "TinyUa.Security.Tests.NegotiatedChunkTests",
+        "TinyUa.Security.Tests.PolicyNameNormalizationTests",
+        "TinyUa.Security.Tests.PooledTransportTests",
+        "TinyUa.Security.Tests.TokenRenewalTests",
+        "TinyUa.Security.Tests.UserTokenPolicyTests"
+      ]
+    },
+    {
+      "smell": "Scattered Functionality",
+      "project": "TinyUa.Client",
+      "namespace": "TinyUa.Client",
+      "description": "The subscription-lifecycle-on-reconnect concern is scattered over TinyUa.Client.Connection and TinyUa.Client.Subscriptions. Several UaClient methods (the ReconnectStarting, ReconnectCompleted and ReconnectFailed handlers in ConnectInternalAsync, StopOwnedLifecycleAsync, CreateAndRegisterSubscriptionAsync) each call into ReconnectEngine/UaConnection and also into SubscriptionRegistry/Subscription, while ReconnectEngine holds the rest of the recovery logic.",
+      "participating_classes": [
+        "TinyUa.Client.UaClient",
+        "TinyUa.Client.Connection.ReconnectEngine",
+        "TinyUa.Client.Connection.UaConnection",
+        "TinyUa.Client.Subscriptions.SubscriptionRegistry",
+        "TinyUa.Client.Subscriptions.Subscription",
+        "TinyUa.Client.Subscriptions.SubscriptionManager"
+      ]
+    },
+    {
+      "smell": "Dense Structure",
+      "project": "<All projects included>",
+      "namespace": "<All namespaces included>",
+      "description": "The roughly 30 components form a dense dependency graph. The six TinyUa.Client namespaces depend on each other in many directions and form several cycles, the Core namespaces are cyclic, and the test and benchmark components each depend on about 10 to 15 other components.",
+      "participating_classes": [
+        "TinyUa.Client.UaClient",
+        "TinyUa.Client.Connection.UaConnection",
+        "TinyUa.Client.Connection.ReconnectEngine",
+        "TinyUa.Client.Subscriptions.Subscription",
+        "TinyUa.Client.Subscriptions.SubscriptionRouter",
+        "TinyUa.Client.Security.ServerIdentity",
+        "TinyUa.Client.BinaryDecoderExtensions",
+        "TinyUa.Core.Binary.VariantCodec",
+        "TinyUa.Core.Types.NodeId",
+        "TinyUa.Core.Security.SecurityPolicyFactory",
+        "TinyUa.Core.Security.Policies.SecurityPolicyBase",
+        "TinyUa.Transport.SecureConnection"
+      ]
+    }
+  ]
+}

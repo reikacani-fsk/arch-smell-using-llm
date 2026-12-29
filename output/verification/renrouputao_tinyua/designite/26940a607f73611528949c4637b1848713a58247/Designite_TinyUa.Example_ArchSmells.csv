@@ -1,0 +1,2 @@
+Smell,Project,Namespace,Description,Responsible classes,Participating classes
+Scattered Functionality,TinyUa.Example,OpcUa.Example,The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: TinyUa.Client' TinyUa.Client.Subscriptions,TinyUa.Client.ClientBuilder' TinyUa.Client.UaClient' TinyUa.Client.Subscriptions.Subscription,TinyUa.Client.ClientBuilder' TinyUa.Client.UaClient' TinyUa.Client.Subscriptions.Subscription

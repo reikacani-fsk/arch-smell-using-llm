@@ -1,0 +1,18 @@
+Designite Console (Version 5.3.0.0)
+(c) 2026 Designite. All rights reserved.
+Analyzing projects...
+Analyzing projects - Done.
+Exporting results in CSV files...
+Exporting results in CSV files - Done.
+--------Analysis summary--------
+Solution path: C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.verify\TinyUa.sln
+Total namespaces: 27	Total classes: 191
+Total methods: 855	Total lines of code: 13774
+Total architecture smells: 30
+Total design smells: 83
+Total implementation smells: 724
+Total testability smells: 123
+Total test smells: 0
+Total duplication: 0%
+--------------------------------
+Processing complete.
