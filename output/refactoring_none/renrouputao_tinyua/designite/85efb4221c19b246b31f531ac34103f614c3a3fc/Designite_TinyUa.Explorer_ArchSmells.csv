@@ -1,0 +1,2 @@
+Smell,Project,Namespace,Description,Responsible classes,Participating classes
+Scattered Functionality,TinyUa.Explorer,TinyUa.Explorer.ViewModels,The tool detected the smell in this component because a set of two or more components realizes the same high-level architectural concern. Following components realize the same concern: TinyUa.Client' TinyUa.Core.Types,TinyUa.Client.UaClient' TinyUa.Core.Types.NodeId' TinyUa.Core.Types.StatusCode,TinyUa.Client.UaClient' TinyUa.Core.Types.NodeId' TinyUa.Core.Types.StatusCode

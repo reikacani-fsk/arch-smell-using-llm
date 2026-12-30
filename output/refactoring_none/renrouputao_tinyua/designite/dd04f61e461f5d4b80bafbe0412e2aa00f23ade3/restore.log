@@ -1,10 +1,10 @@
   Determining projects to restore...
-  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.Client\TinyUa.Client.csproj (in 294 ms).
-  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.Core\TinyUa.Core.csproj (in 295 ms).
-  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.Transport\TinyUa.Transport.csproj (in 294 ms).
-  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.CertGen\TinyUa.CertGen.csproj (in 294 ms).
-  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.Explorer\TinyUa.Explorer.csproj (in 322 ms).
-  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.Example\TinyUa.Example.csproj (in 322 ms).
-  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.Benchmarks\TinyUa.Benchmarks.csproj (in 368 ms).
-  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.Security.Tests\TinyUa.Security.Tests.csproj (in 633 ms).
-  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.Client.Tests\TinyUa.Client.Tests.csproj (in 633 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.Transport\TinyUa.Transport.csproj (in 165 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.Core\TinyUa.Core.csproj (in 166 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.Client\TinyUa.Client.csproj (in 166 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.CertGen\TinyUa.CertGen.csproj (in 165 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.Explorer\TinyUa.Explorer.csproj (in 180 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.Example\TinyUa.Example.csproj (in 181 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.Benchmarks\TinyUa.Benchmarks.csproj (in 207 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.Security.Tests\TinyUa.Security.Tests.csproj (in 315 ms).
+  Restored C:\Users\reika\Downloads\master_thesis_demos\arch-smell-using-llm\repos\renrouputao_tinyua.refactor\TinyUa.Client.Tests\TinyUa.Client.Tests.csproj (in 315 ms).

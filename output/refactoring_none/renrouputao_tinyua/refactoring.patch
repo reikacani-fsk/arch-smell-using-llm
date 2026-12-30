@@ -1,86 +1,223 @@
-diff --git a/AGENTS.md b/AGENTS.md
-index 7b9156e..05f366d 100644
---- a/AGENTS.md
-+++ b/AGENTS.md
-@@ -69,8 +69,8 @@ Security.Tests to host an in-process reference server.
-   Session-level finite Publish-request credit window
- - [TinyUa.Client/Subscriptions/SubscriptionManager.cs](TinyUa.Client/Subscriptions/SubscriptionManager.cs) —
-   `DataChangeHandler`, `DataChangeHandlerEx`, `Subscription`, ordered callback worker, queue metrics
--- [TinyUa.Client/Subscriptions/SubscriptionDispatchOptions.cs](TinyUa.Client/Subscriptions/SubscriptionDispatchOptions.cs) —
--  Queue capacity and `Wait`/`DropOldest`/`DropNewest` policy
-+- [TinyUa.Client/SubscriptionDispatchOptions.cs](TinyUa.Client/SubscriptionDispatchOptions.cs) —
-+  Queue capacity and `Wait`/`DropOldest`/`DropNewest` policy (part of `UaClientOptions`)
- - [TinyUa.Core/Binary/BufferLease.cs](TinyUa.Core/Binary/BufferLease.cs) — Class-based ArrayPool
-   ownership, sensitive-buffer clearing, large-buffer bypass, and pool telemetry
- - [TinyUa.Core/Binary/BinaryEncoderPool.cs](TinyUa.Core/Binary/BinaryEncoderPool.cs) — Bounded encoder cache
-@@ -146,20 +146,19 @@ Security.Tests to host an in-process reference server.
- | Namespace | Project |
- |-----------|---------|
- | `TinyUa.Core` | Core interfaces and base protocol types |
--| `TinyUa.Core.Binary` | BinaryEncoder, BinaryDecoder, codecs, pools |
--| `TinyUa.Core.Types` | NodeId, Variant, StatusCode, DataValue |
-+| `TinyUa.Core.Binary` | BinaryEncoder, BinaryDecoder, pools |
-+| `TinyUa.Core.Types` | NodeId, Variant, StatusCode, DataValue and their codecs |
- | `TinyUa.Core.Logging` | ILogger, NullLogger, DelegateLogger, FileLogger |
--| `TinyUa.Core.Security` | Public security enums/options support and internal policy factory |
-+| `TinyUa.Core.Security` | Public security enums/options support, concrete security policies and the policy factory |
- | `TinyUa.Core.Security.Certificates` | Certificate generation/loading/validation |
--| `TinyUa.Core.Security.Cryptography` | AES, RSA, PSHA-256 |
--| `TinyUa.Core.Security.Policies` | Concrete security policies |
--| `TinyUa.Transport` | MessageChunk, SecureConnection |
--| `TinyUa.Client` | UaClient, ClientBuilder, UaClientOptions, lifecycle/errors |
--| `TinyUa.Client.Connection` | ConnectionOrchestrator, UaConnection, UaSocketClient, reconnect/keep-alive |
-+| `TinyUa.Core.Security.Cryptography` | ICryptography, AES, RSA, PSHA-256 |
-+| `TinyUa.Transport` | MessageChunk, SecureConnection, UA-TCP/secure-conversation headers (Header, Hello, Acknowledge, ...) |
-+| `TinyUa.Client` | UaClient, ClientBuilder, UaClientOptions (incl. subscription dispatch options), lifecycle/errors |
-+| `TinyUa.Client.Connection` | ConnectionOrchestrator, UaConnection, UaSocketClient, OpenSecureChannel messages, reconnect/keep-alive |
- | `TinyUa.Client.Discovery` | EndpointDiscoverer, DiscoveredEndpoint |
- | `TinyUa.Client.Security` | Client certificate and user-identity construction |
- | `TinyUa.Client.Services` | Read/Write/Browse/Session/Subscription service models |
--| `TinyUa.Client.Subscriptions` | PublishEngine, Subscription, routing, dispatch/backpressure |
-+| `TinyUa.Client.Subscriptions` | PublishEngine, Subscription, routing (via `ISubscriptionChannel`), dispatch/backpressure |
- 
- ## Testing
- 
 diff --git a/README.md b/README.md
-index 0b15ed1..1258ccf 100644
+index 0b15ed1..0f6901d 100644
 --- a/README.md
 +++ b/README.md
-@@ -244,7 +244,6 @@ subscriptions have independent workers. Configure the bounded dispatch queue on
+@@ -133,6 +133,7 @@ When stopping a paged browse early, call `await client.ReleaseContinuationPointA
+ 
+ ```csharp
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
+ using TinyUa.Core.Security;
+ 
+ // Connect with security and an existing PFX that contains its private key.
+@@ -404,7 +405,7 @@ The OPC Foundation SDK (`OPCFoundation.NetStandard.Opc.Ua`) is used **only by `T
  
  ```csharp
  using TinyUa.Client;
 -using TinyUa.Client.Subscriptions;
- 
- await using var client = await UaClient
-     .ConnectTo("opc.tcp://myserver:4840")
-@@ -404,7 +403,6 @@ The OPC Foundation SDK (`OPCFoundation.NetStandard.Opc.Ua`) is used **only by `T
- 
- ```csharp
- using TinyUa.Client;
--using TinyUa.Client.Subscriptions;
++using TinyUa.Client.Configuration;
  using TinyUa.Core.Security;
  
  var options = new UaClientOptions
-diff --git a/TinyUa.Benchmarks/SecurityBenchmarks.cs b/TinyUa.Benchmarks/SecurityBenchmarks.cs
-index e186af8..21519ba 100644
---- a/TinyUa.Benchmarks/SecurityBenchmarks.cs
-+++ b/TinyUa.Benchmarks/SecurityBenchmarks.cs
-@@ -239,7 +239,7 @@ internal static class SecurityBenchmarks
-             signatureKeySize: 32,
-             encryptionKeySize: encKeySize,
-             blockSize: 16,
--            mode: TinyUa.Core.Security.MessageSecurityMode.SignAndEncrypt);
-+            encrypt: true);
+diff --git a/TinyUa.Benchmarks/ConnectionDiagnostics.cs b/TinyUa.Benchmarks/ConnectionDiagnostics.cs
+index b1c77dc..b0672ea 100644
+--- a/TinyUa.Benchmarks/ConnectionDiagnostics.cs
++++ b/TinyUa.Benchmarks/ConnectionDiagnostics.cs
+@@ -1,4 +1,5 @@
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
+ using TinyUa.Core.Logging;
+ using TinyUa.Core.Security;
+ using TinyUa.Core.Types;
+diff --git a/TinyUa.Benchmarks/ConnectionFaultBenchmark.cs b/TinyUa.Benchmarks/ConnectionFaultBenchmark.cs
+index 8b84e25..4d70d7d 100644
+--- a/TinyUa.Benchmarks/ConnectionFaultBenchmark.cs
++++ b/TinyUa.Benchmarks/ConnectionFaultBenchmark.cs
+@@ -1,6 +1,8 @@
+ using System.Collections.Concurrent;
+ using System.Diagnostics;
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
++using TinyUa.Client.Errors;
+ using TinyUa.Client.Discovery;
+ using TinyUa.Core.Types;
+ using TinyUa.Testing;
+diff --git a/TinyUa.Benchmarks/KepwareSecurityBenchmark.cs b/TinyUa.Benchmarks/KepwareSecurityBenchmark.cs
+index ddfe663..25bb278 100644
+--- a/TinyUa.Benchmarks/KepwareSecurityBenchmark.cs
++++ b/TinyUa.Benchmarks/KepwareSecurityBenchmark.cs
+@@ -2,6 +2,8 @@ using System.Diagnostics;
+ using System.Security.Cryptography.X509Certificates;
+ using System.Threading.Channels;
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
++using TinyUa.Client.Errors;
+ using TinyUa.Client.Discovery;
+ using TinyUa.Core.Security;
+ using TinyUa.Core.Types;
+@@ -37,7 +39,7 @@ internal static class KepwareSecurityBenchmark
+         security.Certificate = new CertificateOptions { CertificatePath = client, AutoGenerate = false,
+             PrivateKeyPassword = Setting("TINYUA_CLIENT_CERT_PASSWORD") };
+         var supported = new[] { "Basic256Sha256", "Aes128Sha256RsaOaep", "Aes256Sha256RsaPss" };
+-        var first = endpoints.FirstOrDefault(ep => ep.IsSecure && supported.Any(p => SecurityPolicyFactory.NormalizePolicyUri(p) == ep.SecurityPolicyUri))
++        var first = endpoints.FirstOrDefault(ep => ep.IsSecure && supported.Any(p => SecurityPolicyUri.Normalize(p) == ep.SecurityPolicyUri))
+             ?? throw new InvalidOperationException("No supported secure endpoints.");
+         security.Policy = first.SecurityPolicyUri;
+         security.Mode = first.SecurityMode;
+@@ -65,7 +67,7 @@ internal static class KepwareSecurityBenchmark
+         foreach (var policy in supported)
+         foreach (var mode in new[] { MessageSecurityMode.Sign, MessageSecurityMode.SignAndEncrypt })
+         {
+-            var matches = endpoints.Where(e => e.SecurityPolicyUri == SecurityPolicyFactory.NormalizePolicyUri(policy)).ToList();
++            var matches = endpoints.Where(e => e.SecurityPolicyUri == SecurityPolicyUri.Normalize(policy)).ToList();
+             if (matches.Any(e => e.SecurityMode == mode)) continue;
+             security.Policy = policy;
+             security.Mode = mode;
+@@ -74,7 +76,7 @@ internal static class KepwareSecurityBenchmark
+         int passed = 0;
+         foreach (var ep in endpoints.Where(e => e.IsSecure))
+         {
+-            var policy = supported.FirstOrDefault(p => SecurityPolicyFactory.NormalizePolicyUri(p) == ep.SecurityPolicyUri);
++            var policy = supported.FirstOrDefault(p => SecurityPolicyUri.Normalize(p) == ep.SecurityPolicyUri);
+             security.Policy = policy ?? ep.SecurityPolicyUri;
+             security.Mode = ep.SecurityMode;
+             security.UserIdentity = new();
+diff --git a/TinyUa.Benchmarks/KepwareTest.cs b/TinyUa.Benchmarks/KepwareTest.cs
+index b32be59..9341b3a 100644
+--- a/TinyUa.Benchmarks/KepwareTest.cs
++++ b/TinyUa.Benchmarks/KepwareTest.cs
+@@ -1,5 +1,6 @@
+ using System.Threading;
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
+ using TinyUa.Client.Services;
+ using TinyUa.Core.Types;
  
-         var secret = new byte[32];
-         var seed = new byte[32];
+diff --git a/TinyUa.Benchmarks/LatencyBenchmarks.cs b/TinyUa.Benchmarks/LatencyBenchmarks.cs
+index 9532702..578040b 100644
+--- a/TinyUa.Benchmarks/LatencyBenchmarks.cs
++++ b/TinyUa.Benchmarks/LatencyBenchmarks.cs
+@@ -1,5 +1,6 @@
+ using System.Diagnostics;
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
+ using TinyUa.Client.Services;
+ using TinyUa.Core.Types;
+ 
+diff --git a/TinyUa.Benchmarks/MemoryKepwareBenchmark.cs b/TinyUa.Benchmarks/MemoryKepwareBenchmark.cs
+index 2639494..45acd7b 100644
+--- a/TinyUa.Benchmarks/MemoryKepwareBenchmark.cs
++++ b/TinyUa.Benchmarks/MemoryKepwareBenchmark.cs
+@@ -1,5 +1,6 @@
+ using System.Diagnostics;
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
+ using TinyUa.Client.Services;
+ using TinyUa.Core.Binary;
+ using TinyUa.Core.Types;
+diff --git a/TinyUa.Benchmarks/NoneKepwareBenchmark.cs b/TinyUa.Benchmarks/NoneKepwareBenchmark.cs
+index 6f7f8b7..e665033 100644
+--- a/TinyUa.Benchmarks/NoneKepwareBenchmark.cs
++++ b/TinyUa.Benchmarks/NoneKepwareBenchmark.cs
+@@ -1,6 +1,7 @@
+ using System.Collections.Concurrent;
+ using System.Diagnostics;
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
+ using TinyUa.Client.Services;
+ using TinyUa.Client.Subscriptions;
+ using TinyUa.Core.Types;
+diff --git a/TinyUa.Benchmarks/Program.cs b/TinyUa.Benchmarks/Program.cs
+index c0c4c7e..823b881 100644
+--- a/TinyUa.Benchmarks/Program.cs
++++ b/TinyUa.Benchmarks/Program.cs
+@@ -1,5 +1,6 @@
+ using System.Diagnostics;
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
+ using UaNodeId = TinyUa.Core.Types.NodeId;
+ 
+ namespace TinyUa.Benchmarks;
+diff --git a/TinyUa.Benchmarks/RenewStressBenchmark.cs b/TinyUa.Benchmarks/RenewStressBenchmark.cs
+index 862192f..3be8f17 100644
+--- a/TinyUa.Benchmarks/RenewStressBenchmark.cs
++++ b/TinyUa.Benchmarks/RenewStressBenchmark.cs
+@@ -1,5 +1,6 @@
+ using System.Diagnostics;
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
+ using TinyUa.Core.Logging;
+ using TinyUa.Core.Security;
+ 
+diff --git a/TinyUa.Benchmarks/SubscriptionStressBenchmark.cs b/TinyUa.Benchmarks/SubscriptionStressBenchmark.cs
+index 69b6294..caedbbb 100644
+--- a/TinyUa.Benchmarks/SubscriptionStressBenchmark.cs
++++ b/TinyUa.Benchmarks/SubscriptionStressBenchmark.cs
+@@ -1,4 +1,5 @@
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
+ using TinyUa.Client.Subscriptions;
+ 
+ namespace TinyUa.Benchmarks;
+diff --git a/TinyUa.Client.Tests/AuditSubscriptionRegressionTests.cs b/TinyUa.Client.Tests/AuditSubscriptionRegressionTests.cs
+index e6c6f03..e7edf28 100644
+--- a/TinyUa.Client.Tests/AuditSubscriptionRegressionTests.cs
++++ b/TinyUa.Client.Tests/AuditSubscriptionRegressionTests.cs
+@@ -1,3 +1,4 @@
++using TinyUa.Client.Configuration;
+ using TinyUa.Client.Connection;
+ using TinyUa.Client.Services;
+ using TinyUa.Client.Subscriptions;
+diff --git a/TinyUa.Client.Tests/ConcurrencyTests.cs b/TinyUa.Client.Tests/ConcurrencyTests.cs
+index 1a2d67b..aef4785 100644
+--- a/TinyUa.Client.Tests/ConcurrencyTests.cs
++++ b/TinyUa.Client.Tests/ConcurrencyTests.cs
+@@ -8,6 +8,7 @@ using System.Reflection;
+ using System.Threading;
+ using System.Threading.Tasks;
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
+ using TinyUa.Client.Connection;
+ using TinyUa.Client.Subscriptions;
+ using TinyUa.Core.Logging;
+diff --git a/TinyUa.Client.Tests/ConnectionCancellationTests.cs b/TinyUa.Client.Tests/ConnectionCancellationTests.cs
+index cc2e148..516f24f 100644
+--- a/TinyUa.Client.Tests/ConnectionCancellationTests.cs
++++ b/TinyUa.Client.Tests/ConnectionCancellationTests.cs
+@@ -1,6 +1,8 @@
+ using System.Net;
+ using System.Net.Sockets;
++using TinyUa.Client.Configuration;
+ using TinyUa.Client.Discovery;
++using TinyUa.Client.Errors;
+ using TinyUa.Core.Logging;
+ using TinyUa.Testing;
+ 
+diff --git a/TinyUa.Client.Tests/OpcUaClientRobustnessTests.cs b/TinyUa.Client.Tests/OpcUaClientRobustnessTests.cs
+index 6f3cf0e..49d92de 100644
+--- a/TinyUa.Client.Tests/OpcUaClientRobustnessTests.cs
++++ b/TinyUa.Client.Tests/OpcUaClientRobustnessTests.cs
+@@ -1,4 +1,6 @@
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
++using TinyUa.Client.Errors;
+ using TinyUa.Client.Services;
+ using TinyUa.Client.Subscriptions;
+ using TinyUa.Core.Types;
+diff --git a/TinyUa.Client.Tests/ServerCompatibilityTests.cs b/TinyUa.Client.Tests/ServerCompatibilityTests.cs
+index 36cec09..ef89734 100644
+--- a/TinyUa.Client.Tests/ServerCompatibilityTests.cs
++++ b/TinyUa.Client.Tests/ServerCompatibilityTests.cs
+@@ -1,3 +1,4 @@
++using TinyUa.Client.Configuration;
+ using TinyUa.Client.Security;
+ using TinyUa.Client.Services;
+ using TinyUa.Core;
 diff --git a/TinyUa.Client.Tests/StandardMappingTests.cs b/TinyUa.Client.Tests/StandardMappingTests.cs
-index cde25f3..d0baa33 100644
+index cde25f3..d142f04 100644
 --- a/TinyUa.Client.Tests/StandardMappingTests.cs
 +++ b/TinyUa.Client.Tests/StandardMappingTests.cs
-@@ -1,6 +1,8 @@
-+using TinyUa.Client.Connection;
+@@ -1,6 +1,7 @@
  using TinyUa.Client.Services;
  using TinyUa.Core.Binary;
  using TinyUa.Core.Types;
@@ -88,145 +225,181 @@ index cde25f3..d0baa33 100644
  
  namespace TinyUa.Client.Tests;
  
+diff --git a/TinyUa.Client.Tests/SubscriptionDispatchTests.cs b/TinyUa.Client.Tests/SubscriptionDispatchTests.cs
+index 5b8d50c..dcd7b5b 100644
+--- a/TinyUa.Client.Tests/SubscriptionDispatchTests.cs
++++ b/TinyUa.Client.Tests/SubscriptionDispatchTests.cs
+@@ -1,4 +1,5 @@
+ using System.Collections.Concurrent;
++using TinyUa.Client.Configuration;
+ using TinyUa.Client.Connection;
+ using TinyUa.Client.Services;
+ using TinyUa.Client.Subscriptions;
+diff --git a/TinyUa.Client.Tests/SubscriptionRecoveryTests.cs b/TinyUa.Client.Tests/SubscriptionRecoveryTests.cs
+index 9606d6f..b13315c 100644
+--- a/TinyUa.Client.Tests/SubscriptionRecoveryTests.cs
++++ b/TinyUa.Client.Tests/SubscriptionRecoveryTests.cs
+@@ -1,4 +1,5 @@
+ using System.Collections.Concurrent;
++using TinyUa.Client.Configuration;
+ using TinyUa.Client.Connection;
+ using TinyUa.Client.Services;
+ using TinyUa.Client.Subscriptions;
 diff --git a/TinyUa.Client/ClientBuilder.cs b/TinyUa.Client/ClientBuilder.cs
-index 8e2fca3..7e8c79c 100644
+index 8e2fca3..12e98e2 100644
 --- a/TinyUa.Client/ClientBuilder.cs
 +++ b/TinyUa.Client/ClientBuilder.cs
-@@ -2,7 +2,6 @@ using System;
+@@ -2,7 +2,7 @@ using System;
  using System.Threading.Tasks;
  using TinyUa.Core.Logging;
  using TinyUa.Core.Security;
 -using TinyUa.Client.Subscriptions;
++using TinyUa.Client.Configuration;
  
  namespace TinyUa.Client
  {
-diff --git a/TinyUa.Client/Connection/OpenSecureChannelService.cs b/TinyUa.Client/Connection/OpenSecureChannelService.cs
-new file mode 100644
-index 0000000..ddaa4e9
---- /dev/null
-+++ b/TinyUa.Client/Connection/OpenSecureChannelService.cs
-@@ -0,0 +1,94 @@
-+using TinyUa.Core;
-+using System;
-+using TinyUa.Core.Binary;
-+using TinyUa.Core.Types;
-+using TinyUa.Client.Services;
-+using TinyUa.Transport;
-+
-+namespace TinyUa.Client.Connection
-+{
-+    /// <summary>
-+    /// Represents the OpenSecureChannel service request used to establish or renew a secure channel.
-+    /// </summary>
-+    public class OpenSecureChannelRequest : IServiceRequest
-+    {
-+        /// <summary>Gets or sets the service request header.</summary>
-+        public RequestHeader RequestHeader { get; set; } = new();
-+
-+        /// <summary>Gets or sets the OpenSecureChannel parameters.</summary>
-+        public OpenSecureChannelParameters Parameters { get; set; } = new OpenSecureChannelParameters();
-+
-+        /// <summary>
-+        /// Encodes this request into the given <paramref name="encoder"/>.
-+        /// </summary>
-+        /// <param name="encoder">The <see cref="BinaryEncoder"/> to write to.</param>
-+        public void Encode(BinaryEncoder encoder)
-+        {
-+            NodeIdCodec.Encode(encoder, new NodeId(446, 0));
-+            RequestHeader.Encode(encoder);
-+            encoder.WriteUInt32(0);
-+            encoder.WriteUInt32((uint)Parameters.RequestType);
-+            encoder.WriteUInt32((uint)Parameters.SecurityMode);
-+            encoder.WriteByteString(Parameters.ClientNonce);
-+            encoder.WriteUInt32(Parameters.RequestedLifetime);
-+        }
-+
-+        /// <summary>
-+        /// Prints debug information about this request to the console.
-+        /// </summary>
-+        public void DebugPrint()
-+        {
-+            Console.WriteLine("[DEBUG] OpenSecureChannelRequest:");
-+            Console.WriteLine($"  TypeId: i=446");
-+            Console.WriteLine($"  RequestHeader.AuthenticationToken: {RequestHeader.AuthenticationToken}");
-+            Console.WriteLine($"  RequestHeader.Timestamp: {RequestHeader.Timestamp}");
-+            Console.WriteLine($"  RequestHeader.RequestHandle: {RequestHeader.RequestHandle}");
-+            Console.WriteLine($"  RequestHeader.ReturnDiagnostics: {RequestHeader.ReturnDiagnostics}");
-+            Console.WriteLine($"  RequestHeader.AuditEntryId: {RequestHeader.AuditEntryId ?? "null"}");
-+            Console.WriteLine($"  RequestHeader.TimeoutHint: {RequestHeader.TimeoutHint}");
-+            Console.WriteLine($"  ClientProtocolVersion: 0");
-+            Console.WriteLine($"  RequestType: {Parameters.RequestType} ({(int)Parameters.RequestType})");
-+            Console.WriteLine($"  SecurityMode: {Parameters.SecurityMode} ({(int)Parameters.SecurityMode})");
-+            Console.WriteLine($"  ClientNonce: {(Parameters.ClientNonce?.Length ?? -1)} bytes");
-+            Console.WriteLine($"  RequestedLifetime: {Parameters.RequestedLifetime}");
-+        }
-+    }
-+
-+    /// <summary>
-+    /// Represents the OpenSecureChannel service response returned by the server.
-+    /// </summary>
-+    public class OpenSecureChannelResponse : IDecodable<OpenSecureChannelResponse>, IServiceResponse
-+    {
-+        /// <summary>Gets or sets the service response header.</summary>
-+        public ResponseHeader ResponseHeader { get; set; } = null!;
-+
-+        /// <summary>Gets or sets the OpenSecureChannel result containing the security token.</summary>
-+        public OpenSecureChannelResult Parameters { get; set; } = null!;
-+
-+        /// <summary>
-+        /// Decodes an <see cref="OpenSecureChannelResponse"/> from the given <paramref name="decoder"/>.
-+        /// </summary>
-+        /// <param name="decoder">The <see cref="BinaryDecoder"/> to read from.</param>
-+        /// <returns>The decoded <see cref="OpenSecureChannelResponse"/>.</returns>
-+        public static OpenSecureChannelResponse Decode(BinaryDecoder decoder)
-+        {
-+            decoder.CheckServiceFault();
-+            return new OpenSecureChannelResponse
-+            {
-+                ResponseHeader = ResponseHeader.Decode(decoder),
-+                Parameters = new OpenSecureChannelResult
-+                {
-+                    ServerProtocolVersion = decoder.ReadUInt32(),
-+                    SecurityToken = new ChannelSecurityToken
-+                    {
-+                        ChannelId = decoder.ReadUInt32(),
-+                        TokenId = decoder.ReadUInt32(),
-+                        CreatedAt = decoder.ReadDateTime(),
-+                        RevisedLifetime = decoder.ReadUInt32()
-+                    },
-+                    ServerNonce = decoder.ReadByteString()
-+                }
-+            };
-+        }
-+    }
-+}
+@@ -85,7 +85,7 @@ namespace TinyUa.Client
+             {
+                 ArgumentException.ThrowIfNullOrWhiteSpace(policy);
+                 _options.Security.Policy = policy;
+-                _options.Security.Mode = SecurityPolicyFactory.IsSecurePolicy(policy)
++                _options.Security.Mode = SecurityPolicyUri.IsSecure(policy)
+                     ? MessageSecurityMode.SignAndEncrypt : MessageSecurityMode.None;
+                 return this;
+             }
+diff --git a/TinyUa.Client/Subscriptions/SubscriptionDispatchOptions.cs b/TinyUa.Client/Configuration/SubscriptionDispatchOptions.cs
+similarity index 98%
+rename from TinyUa.Client/Subscriptions/SubscriptionDispatchOptions.cs
+rename to TinyUa.Client/Configuration/SubscriptionDispatchOptions.cs
+index fd62d5b..53c9b14 100644
+--- a/TinyUa.Client/Subscriptions/SubscriptionDispatchOptions.cs
++++ b/TinyUa.Client/Configuration/SubscriptionDispatchOptions.cs
+@@ -1,4 +1,4 @@
+-namespace TinyUa.Client.Subscriptions
++namespace TinyUa.Client.Configuration
+ {
+     /// <summary>
+     /// Action to take when a subscription's notification dispatch queue is full.
+diff --git a/TinyUa.Client/UaClientOptions.cs b/TinyUa.Client/Configuration/UaClientOptions.cs
+similarity index 99%
+rename from TinyUa.Client/UaClientOptions.cs
+rename to TinyUa.Client/Configuration/UaClientOptions.cs
+index d3b8724..9cabaac 100644
+--- a/TinyUa.Client/UaClientOptions.cs
++++ b/TinyUa.Client/Configuration/UaClientOptions.cs
+@@ -1,8 +1,6 @@
+-using TinyUa.Core;
+ using TinyUa.Core.Security;
+-using TinyUa.Client.Subscriptions;
+ 
+-namespace TinyUa.Client
++namespace TinyUa.Client.Configuration
+ {
+     /// <summary>
+     /// Defines how the client handles operation failures.
+@@ -72,7 +70,7 @@ namespace TinyUa.Client
+         /// Zero selects the 64 MiB maximum. Hello also advertises the 1024-chunk limit.</summary>
+         public uint MaxMessageSize { get; set; } = 0;
+ 
+-        /// <summary>Error handling strategy for failed operations. Default <see cref="Client.ErrorMode.Throw"/>.</summary>
++        /// <summary>Error handling strategy for failed operations. Default <see cref="Configuration.ErrorMode.Throw"/>.</summary>
+         public ErrorMode ErrorMode { get; set; } = ErrorMode.Throw;
+ 
+         /// <summary>Maximum reconnect attempts. Default -1 (infinite). Set to 0 to disable reconnect (equivalent to <c>WithoutReconnect()</c>).</summary>
+diff --git a/TinyUa.Client/Connection/ConnectionOrchestrator.cs b/TinyUa.Client/Connection/ConnectionOrchestrator.cs
+index 86b8cab..b0177b6 100644
+--- a/TinyUa.Client/Connection/ConnectionOrchestrator.cs
++++ b/TinyUa.Client/Connection/ConnectionOrchestrator.cs
+@@ -9,6 +9,8 @@ using TinyUa.Core;
+ using TinyUa.Core.Logging;
+ using TinyUa.Core.Security;
+ using TinyUa.Core.Security.Certificates;
++using TinyUa.Core.Security.Policies;
++using TinyUa.Client.Configuration;
+ using TinyUa.Core.Types;
+ using TinyUa.Transport;
+ 
+@@ -79,7 +81,7 @@ namespace TinyUa.Client.Connection
+             var port = ReconnectEngine.ResolvePort(uri);
+ 
+             var security = _options.Security;
+-            var isSecure = SecurityPolicyFactory.IsSecurePolicy(security.Policy);
++            var isSecure = SecurityPolicyUri.IsSecure(security.Policy);
+             _logger.LogDebug("Connect stage: client certificate");
+ 
+             X509Certificate2? localCert = null;
+@@ -122,7 +124,7 @@ namespace TinyUa.Client.Connection
+                     selected = SelectEndpoint(endpoints, security.Policy, security.Mode);
+                     if (selected == null)
+                     {
+-                        var hasPolicy = endpoints?.Any(e => e.SecurityPolicyUri == SecurityPolicyFactory.NormalizePolicyUri(security.Policy)) == true;
++                        var hasPolicy = endpoints?.Any(e => e.SecurityPolicyUri == SecurityPolicyUri.Normalize(security.Policy)) == true;
+                         throw new UaException(hasPolicy ? 0x80540000u : 0x80550000u,
+                             $"No server endpoint matches policy '{security.Policy}' with mode '{security.Mode}'.");
+                     }
+@@ -230,7 +232,7 @@ namespace TinyUa.Client.Connection
+             if (endpoints == null || endpoints.Length == 0)
+                 return null;
+ 
+-            var policyUri = SecurityPolicyFactory.NormalizePolicyUri(policyName);
++            var policyUri = SecurityPolicyUri.Normalize(policyName);
+             EndpointDescription? bestExact = null;
+             foreach (var ep in endpoints)
+             {
+diff --git a/TinyUa.Client/Connection/KeepAliveManager.cs b/TinyUa.Client/Connection/KeepAliveManager.cs
+index c64c5f9..47670bf 100644
+--- a/TinyUa.Client/Connection/KeepAliveManager.cs
++++ b/TinyUa.Client/Connection/KeepAliveManager.cs
+@@ -1,4 +1,5 @@
+ using TinyUa.Core.Logging;
++using TinyUa.Client.Extensions;
+ using TinyUa.Core.Types;
+ using TinyUa.Client.Services;
+ 
 diff --git a/TinyUa.Client/Connection/ReconnectEngine.cs b/TinyUa.Client/Connection/ReconnectEngine.cs
-index 8185004..abaa2fe 100644
+index 8185004..2c0dad6 100644
 --- a/TinyUa.Client/Connection/ReconnectEngine.cs
 +++ b/TinyUa.Client/Connection/ReconnectEngine.cs
-@@ -304,7 +304,7 @@ namespace TinyUa.Client.Connection
+@@ -3,6 +3,8 @@ using System;
+ using System.Threading;
+ using System.Threading.Tasks;
+ using TinyUa.Core.Logging;
++using TinyUa.Client.Errors;
++using TinyUa.Client.Configuration;
+ using TinyUa.Core.Types;
+ using TinyUa.Client.Security;
+ using TinyUa.Client.Services;
+@@ -304,7 +306,7 @@ namespace TinyUa.Client.Connection
                      size = count / 2;
                      continue;
                  }
 -                catch (UaException ex) when (ex.Code != 0x800A0000 && !UaClient.IsConnectionError(ex) && _connection.IsAlive)
-+                catch (UaException ex) when (ex.Code != 0x800A0000 && !ConnectionErrors.IsConnectionError(ex) && _connection.IsAlive)
++                catch (UaException ex) when (ex.Code != 0x800A0000 && !UaConnectionException.IsConnectionError(ex) && _connection.IsAlive)
                  {
                      _logger.LogWarning(ex, "TransferSubscriptions rejected, rebuilding remaining subscriptions.");
                      rebuild.AddRange(candidates.Skip(offset));
-@@ -355,7 +355,7 @@ namespace TinyUa.Client.Connection
+@@ -355,7 +357,7 @@ namespace TinyUa.Client.Connection
                          await sub.EnqueueRefreshAsync(null, cancellationToken).ConfigureAwait(false);
                      return !sub.HasNotificationGap;
                  }
 -                catch (UaException ex) when (ex.Code is not (0x80280000 or 0x800A0000) && !UaClient.IsConnectionError(ex)
-+                catch (UaException ex) when (ex.Code is not (0x80280000 or 0x800A0000) && !ConnectionErrors.IsConnectionError(ex)
++                catch (UaException ex) when (ex.Code is not (0x80280000 or 0x800A0000) && !UaConnectionException.IsConnectionError(ex)
                      && _connection.IsAlive && !cancellationToken.IsCancellationRequested)
                  {
                      _logger.LogWarning(ex, $"Reconnect: Republish failed for sub {sub.SubscriptionId} seq {sequence}");
 diff --git a/TinyUa.Client/Connection/UaConnection.cs b/TinyUa.Client/Connection/UaConnection.cs
-index 5c74b2f..0c25bc8 100644
+index 5c74b2f..9472c1d 100644
 --- a/TinyUa.Client/Connection/UaConnection.cs
 +++ b/TinyUa.Client/Connection/UaConnection.cs
-@@ -10,12 +10,13 @@ using TinyUa.Transport;
+@@ -4,18 +4,21 @@ using System.Security.Cryptography;
+ using System.Threading;
+ using System.Threading.Tasks;
+ using TinyUa.Core.Logging;
++using TinyUa.Client.Extensions;
++using TinyUa.Client.Configuration;
+ using TinyUa.Core.Binary;
+ using TinyUa.Core.Security;
+ using TinyUa.Transport;
  using TinyUa.Core.Types;
  using TinyUa.Client.Services;
  using TinyUa.Client.Security;
@@ -237,123 +410,87 @@ index 5c74b2f..0c25bc8 100644
  {
  
 -    internal class UaConnection : IDisposable, IAsyncDisposable
-+    internal class UaConnection : IDisposable, IAsyncDisposable, ISubscriptionChannel
++    internal class UaConnection : ISubscriptionSession, IDisposable, IAsyncDisposable
      {
          private readonly int _timeout;
          private readonly ILogger _logger;
-@@ -41,12 +42,6 @@ namespace TinyUa.Client.Connection
-             return _clientCertificate = loaded.Certificate ?? throw new CryptographicException("Client certificate required.");
+@@ -42,11 +45,7 @@ namespace TinyUa.Client.Connection
          }
  
--        internal static void CheckSessionNonce(byte[]? nonce, bool required, byte[]? previous = null)
+         internal static void CheckSessionNonce(byte[]? nonce, bool required, byte[]? previous = null)
 -        {
 -            if (!required && nonce is not { Length: > 0 }) return;
 -            if (nonce is not { Length: >= 32 and <= 128 } || previous != null && nonce.AsSpan().SequenceEqual(previous))
 -                throw new UaException(0x80240000, "Invalid or repeated server session nonce.");
 -        }
++            => Security.ServerIdentity.CheckSessionNonce(nonce, required, previous);
          internal double RevisedSessionTimeout { get; private set; }
          internal UserIdentityToken BuildIdentity(UserIdentityOptions options, string endpointUrl)
          {
-@@ -175,6 +170,39 @@ namespace TinyUa.Client.Connection
-             return response.Endpoints;
-         }
+@@ -485,6 +484,24 @@ namespace TinyUa.Client.Connection
+         internal Task SendRequestNoWaitAsync<T>(T request, Func<byte[], Task>? callback = null, Action<Exception>? onError = null, TimeSpan? responseTimeout = null) where T : IEncodable
+             => _socket!.SendRequestNoWait(request, callback, null, onError, responseTimeout);
  
-+        /// <summary>
-+        /// Opens a short-lived connection over an unsecured channel, calls GetEndpoints and
-+        /// disconnects again. Used for endpoint discovery before a secure connection is set up.
-+        /// </summary>
-+        internal static async Task<EndpointDescription[]?> FetchEndpointsAsync(string endpointUrl, int timeoutMs,
-+            CancellationToken cancellationToken = default)
-+        {
-+            var uri = new Uri(endpointUrl);
-+            var host = uri.DnsSafeHost;
-+            var port = uri.Port <= 0 ? 4840 : uri.Port;
++        NodeId? ISubscriptionSession.SessionId => SessionId;
 +
-+            using var conn = new UaConnection(timeoutMs, NullLogger.Instance);
-+            await conn.ConnectAsync(host, port, cancellationToken).ConfigureAwait(false);
-+            try
-+            {
-+                await conn.SendHelloAsync(endpointUrl, 0, cancellationToken).ConfigureAwait(false);
-+                await conn.OpenSecureChannelAsync(new OpenSecureChannelParameters
-+                {
-+                    RequestType = SecurityTokenRequestType.Issue,
-+                    SecurityMode = MessageSecurityMode.None,
-+                    ClientNonce = null,
-+                    RequestedLifetime = 60000
-+                }, cancellationToken).ConfigureAwait(false);
++        void ISubscriptionSession.ReportConnectionFailure(Exception exception) => ReportConnectionFailure(exception);
 +
-+                return await conn.GetEndpointsAsync(endpointUrl, cancellationToken).ConfigureAwait(false);
-+            }
-+            finally
-+            {
-+                try { await conn.DisconnectAsync().ConfigureAwait(false); }
-+                catch { }
-+            }
-+        }
++        Task<NotificationMessage> ISubscriptionSession.RepublishAsync(uint subscriptionId, uint sequenceNumber,
++            CancellationToken cancellationToken) => RepublishAsync(subscriptionId, sequenceNumber, cancellationToken);
 +
-         internal async Task<OpenSecureChannelResult> OpenSecureChannelAsync(OpenSecureChannelParameters parameters,
-             CancellationToken cancellationToken = default)
-             => await _socket!.OpenSecureChannelAsync(parameters, cancellationToken,
-@@ -257,7 +285,7 @@ namespace TinyUa.Client.Connection
-             try
-             {
-                 VerifyServerSignature(response.ServerSignature, _securityPolicy.SenderCertificate, clientNonce);
--                CheckSessionNonce(response.ServerNonce, _securityPolicy.NonceLength != 0);
-+                Security.ServerIdentity.CheckSessionNonce(response.ServerNonce, _securityPolicy.NonceLength != 0);
-                 ServerIdentity?.CheckSession(response, _securityPolicy);
-             }
-             catch
-@@ -288,7 +316,7 @@ namespace TinyUa.Client.Connection
- 
-             var request = new ActivateSessionRequest { Parameters = parameters };
-             var response = await InvokeAsync<ActivateSessionRequest, ActivateSessionResponse>(request, cancellationToken).ConfigureAwait(false);
--            CheckSessionNonce(response.ServerNonce, _securityPolicy.NonceLength != 0 ||
-+            Security.ServerIdentity.CheckSessionNonce(response.ServerNonce, _securityPolicy.NonceLength != 0 ||
-                 userIdentity?.EncryptionAlgorithm != null || userIdentity?.TokenType == UserTokenType.Certificate, _serverNonce);
-             _serverNonce = response.ServerNonce;
-             _socket!.SessionRequestLimit = _sessionResponse?.MaxRequestMessageSize ?? 0;
-@@ -509,6 +537,24 @@ namespace TinyUa.Client.Connection
-             return response.Results!;
-         }
- 
-+        NodeId? ISubscriptionChannel.SessionId => SessionId;
++        Task<ReadResult[]?> ISubscriptionSession.ReadAsync(NodeId[] nodeIds, CancellationToken cancellationToken)
++            => ReadAsync(nodeIds, cancellationToken: cancellationToken);
 +
-+        void ISubscriptionChannel.ReportConnectionFailure(Exception exception) => ReportConnectionFailure(exception);
-+
-+        Task<NotificationMessage> ISubscriptionChannel.RepublishAsync(uint subscriptionId, uint sequenceNumber, CancellationToken cancellationToken)
-+            => RepublishAsync(subscriptionId, sequenceNumber, cancellationToken);
-+
-+        Task<ReadResult[]?> ISubscriptionChannel.ReadAsync(NodeId[] nodeIds, AttributeId attributeId, CancellationToken cancellationToken)
-+            => ReadAsync(nodeIds, attributeId, cancellationToken);
-+
-+        Task<TResponse> ISubscriptionChannel.InvokeAsync<TRequest, TResponse>(TRequest request, CancellationToken cancellationToken)
++        Task<TResponse> ISubscriptionSession.InvokeAsync<TRequest, TResponse>(TRequest request, CancellationToken cancellationToken)
 +            => InvokeAsync<TRequest, TResponse>(request, cancellationToken);
 +
-+        RequestHeader ISubscriptionChannel.CreateRequestHeader(uint timeoutHint) => CreateRequestHeader(timeoutHint);
++        RequestHeader ISubscriptionSession.CreateRequestHeader(uint timeoutHint) => CreateRequestHeader(timeoutHint);
 +
-+        Task ISubscriptionChannel.SendRequestNoWaitAsync<T>(T request, Func<byte[], Task>? callback, Action<Exception>? onError, TimeSpan? responseTimeout)
-+            => SendRequestNoWaitAsync(request, callback, onError, responseTimeout);
++        Task ISubscriptionSession.SendRequestNoWaitAsync<T>(T request, Func<byte[], Task>? callback, Action<Exception>? onError,
++            TimeSpan? responseTimeout) => SendRequestNoWaitAsync(request, callback, onError, responseTimeout);
 +
-         public void Dispose()
+         internal byte[] PrepareEncodedReadRequest(NodeId[] nodeIds, AttributeId attributeId = AttributeId.Value)
          {
-             DisposeAsync().AsTask().Forget(_logger, "Dispose connection");
-diff --git a/TinyUa.Client/ConnectionErrors.cs b/TinyUa.Client/ConnectionErrors.cs
-new file mode 100644
-index 0000000..0287f23
---- /dev/null
-+++ b/TinyUa.Client/ConnectionErrors.cs
-@@ -0,0 +1,25 @@
-+using System;
+             var nodesToRead = new ReadValueId[nodeIds.Length];
+diff --git a/TinyUa.Client/Connection/UaSocketClient.cs b/TinyUa.Client/Connection/UaSocketClient.cs
+index f5fc9b2..f7b1bd3 100644
+--- a/TinyUa.Client/Connection/UaSocketClient.cs
++++ b/TinyUa.Client/Connection/UaSocketClient.cs
+@@ -6,6 +6,7 @@ using System.Net.Sockets;
+ using System.Threading;
+ using System.Threading.Tasks;
+ using TinyUa.Core.Logging;
++using TinyUa.Client.Extensions;
+ using TinyUa.Core.Binary;
+ using TinyUa.Core.Security;
+ using TinyUa.Transport;
+diff --git a/TinyUa.Client/UaConnectionException.cs b/TinyUa.Client/Errors/UaConnectionException.cs
+similarity index 57%
+rename from TinyUa.Client/UaConnectionException.cs
+rename to TinyUa.Client/Errors/UaConnectionException.cs
+index 0e60731..111aca1 100644
+--- a/TinyUa.Client/UaConnectionException.cs
++++ b/TinyUa.Client/Errors/UaConnectionException.cs
+@@ -1,7 +1,7 @@
+-using TinyUa.Core;
+ using System;
 +using TinyUa.Core.Types;
+ 
+-namespace TinyUa.Client
++namespace TinyUa.Client.Errors
+ {
+     /// <summary>
+     /// Represents errors that occur during UA connection operations.
+@@ -23,5 +23,23 @@ namespace TinyUa.Client
+         /// <param name="innerException">The exception that is the cause of the current exception,
+         /// or a null reference if no inner exception is specified.</param>
+         public UaConnectionException(string message, Exception innerException) : base(message, innerException) { }
 +
-+namespace TinyUa.Client
-+{
-+    /// <summary>
-+    /// Classifies failures that mean the connection or session is gone, so that callers
-+    /// reconnect instead of reporting an operation error.
-+    /// </summary>
-+    internal static class ConnectionErrors
-+    {
++        /// <summary>
++        /// Determines whether <paramref name="ex"/> means the connection or session was lost
++        /// (socket and I/O failures, and the channel/session status codes that require a reconnect).
++        /// Shared by the client facade, the reconnect engine and the publish pipeline.
++        /// </summary>
 +        internal static bool IsConnectionError(Exception ex)
 +        {
 +            if (ex is System.Net.Sockets.SocketException) return true;
@@ -366,84 +503,65 @@ index 0000000..0287f23
 +            }
 +            return false;
 +        }
-+    }
-+}
-diff --git a/TinyUa.Client/Discovery/EndpointDiscoverer.cs b/TinyUa.Client/Discovery/EndpointDiscoverer.cs
-index b4f8cc6..bde1474 100644
---- a/TinyUa.Client/Discovery/EndpointDiscoverer.cs
-+++ b/TinyUa.Client/Discovery/EndpointDiscoverer.cs
-@@ -5,9 +5,6 @@ using System.Threading;
+     }
+ }
+diff --git a/TinyUa.Client/Extensions/TaskExtensions.cs b/TinyUa.Client/Extensions/TaskExtensions.cs
+index 5b9888d..ed1e21b 100644
+--- a/TinyUa.Client/Extensions/TaskExtensions.cs
++++ b/TinyUa.Client/Extensions/TaskExtensions.cs
+@@ -1,10 +1,9 @@
+-using TinyUa.Core;
+ using System;
+ using System.Threading;
  using System.Threading.Tasks;
- using TinyUa.Client.Connection;
- using TinyUa.Client.Services;
--using TinyUa.Core.Logging;
--using TinyUa.Core.Security;
--using TinyUa.Transport;
+ using TinyUa.Core.Logging;
  
- namespace TinyUa.Client.Discovery
+-namespace TinyUa.Client
++namespace TinyUa.Client.Extensions
  {
-@@ -35,33 +32,7 @@ namespace TinyUa.Client.Discovery
-                 throw new ArgumentException("Endpoint URL must not be empty.", nameof(endpointUrl));
-             cancellationToken.ThrowIfCancellationRequested();
+     /// <summary>
+     /// Provides extension methods for <see cref="Task"/> and <see cref="Task{TResult}"/> instances.
+diff --git a/TinyUa.Client/Security/ClientCertificateProvider.cs b/TinyUa.Client/Security/ClientCertificateProvider.cs
+index ea53fd1..6c25481 100644
+--- a/TinyUa.Client/Security/ClientCertificateProvider.cs
++++ b/TinyUa.Client/Security/ClientCertificateProvider.cs
+@@ -1,4 +1,5 @@
+ using System.Security.Cryptography.X509Certificates;
++using TinyUa.Client.Configuration;
+ using TinyUa.Core.Logging;
+ using TinyUa.Core.Security.Certificates;
  
--            var uri = new Uri(endpointUrl);
--            var host = uri.DnsSafeHost;
--            var port = uri.Port <= 0 ? 4840 : uri.Port;
--
--            EndpointDescription[]? endpoints;
--            using (var conn = new UaConnection(timeoutMs, NullLogger.Instance))
--            {
--                await conn.ConnectAsync(host, port, cancellationToken).ConfigureAwait(false);
--                try
--                {
--                    await conn.SendHelloAsync(endpointUrl, 0, cancellationToken).ConfigureAwait(false);
--                    await conn.OpenSecureChannelAsync(new OpenSecureChannelParameters
--                    {
--                        RequestType = SecurityTokenRequestType.Issue,
--                        SecurityMode = MessageSecurityMode.None,
--                        ClientNonce = null,
--                        RequestedLifetime = 60000
--                    }, cancellationToken).ConfigureAwait(false);
--
--                    endpoints = await conn.GetEndpointsAsync(endpointUrl, cancellationToken).ConfigureAwait(false);
--                }
--                finally
--                {
--                    try { await conn.DisconnectAsync().ConfigureAwait(false); }
--                    catch { }
--                }
--            }
-+            var endpoints = await UaConnection.FetchEndpointsAsync(endpointUrl, timeoutMs, cancellationToken).ConfigureAwait(false);
- 
-             if (endpoints == null || endpoints.Length == 0)
-                 return Array.Empty<DiscoveredEndpoint>();
 diff --git a/TinyUa.Client/Security/ServerIdentity.cs b/TinyUa.Client/Security/ServerIdentity.cs
-index a461412..a0eb38b 100644
+index a461412..f935a51 100644
 --- a/TinyUa.Client/Security/ServerIdentity.cs
 +++ b/TinyUa.Client/Security/ServerIdentity.cs
-@@ -1,6 +1,5 @@
+@@ -1,6 +1,6 @@
  using System.Security.Cryptography;
  using System.Security.Cryptography.X509Certificates;
 -using TinyUa.Client.Connection;
++using TinyUa.Client.Configuration;
  using TinyUa.Client.Services;
  using TinyUa.Core.Logging;
  using TinyUa.Core.Security;
-@@ -83,7 +82,7 @@ internal sealed class ServerIdentity(SecurityOptions options, string endpointUrl
+@@ -81,9 +81,9 @@ internal sealed class ServerIdentity(SecurityOptions options, string endpointUrl
+         bool usesCertificate = secure || options.UserIdentity.Type == UserTokenType.Certificate ||
+             options.UserIdentity.Type == UserTokenType.UserName && matching.SelectMany(ep => ep.UserIdentityTokens ?? []).Any(t =>
                  t.TokenType == UserTokenType.UserName && !string.IsNullOrEmpty(t.SecurityPolicyUri)
-                 && SecurityPolicyFactory.IsSecurePolicy(t.SecurityPolicyUri));
+-                && SecurityPolicyFactory.IsSecurePolicy(t.SecurityPolicyUri));
++                && SecurityPolicyUri.IsSecure(t.SecurityPolicyUri));
          if (!usesCertificate) return;
 -        UaConnection.CheckSessionNonce(response.ServerNonce, true);
 +        CheckSessionNonce(response.ServerNonce, true);
          string? serverUri = endpoint?.ServerDescription?.ApplicationUri;
          if (string.IsNullOrEmpty(serverUri) || _applicationUri != null && _applicationUri != serverUri)
              throw new UaException(0x80170000, "CreateSession returned an inconsistent server ApplicationUri.");
-@@ -100,6 +99,17 @@ internal sealed class ServerIdentity(SecurityOptions options, string endpointUrl
+@@ -100,6 +100,17 @@ internal sealed class ServerIdentity(SecurityOptions options, string endpointUrl
          }
      }
  
 +    /// <summary>
-+    /// Validates a server session nonce: when present (or required) it must be 32 to 128 bytes
-+    /// long and must differ from the previous nonce.
++    /// Rejects a server session nonce that is missing (when required), outside the 32..128 byte
++    /// range, or repeated from the previous exchange.
 +    /// </summary>
 +    internal static void CheckSessionNonce(byte[]? nonce, bool required, byte[]? previous = null)
 +    {
@@ -455,14 +573,45 @@ index a461412..a0eb38b 100644
      internal static void CheckEndpoints(EndpointDescription[] discovered, EndpointDescription[] returned, string? profile)
      {
          static bool SameTokens(UserTokenPolicy[]? left, UserTokenPolicy[]? right)
+diff --git a/TinyUa.Client/Security/UserIdentityFactory.cs b/TinyUa.Client/Security/UserIdentityFactory.cs
+index e246481..00c4277 100644
+--- a/TinyUa.Client/Security/UserIdentityFactory.cs
++++ b/TinyUa.Client/Security/UserIdentityFactory.cs
+@@ -1,3 +1,4 @@
++using TinyUa.Client.Configuration;
+ using TinyUa.Client.Services;
+ using TinyUa.Core.Security;
+ using TinyUa.Core.Security.Certificates;
+@@ -38,7 +39,7 @@ namespace TinyUa.Client.Security
+ 
+             if (identityOptions.Type == UserTokenType.UserName)
+             {
+-                if (SecurityPolicyFactory.IsSecurePolicy(tokenSecurityPolicy) &&
++                if (SecurityPolicyUri.IsSecure(tokenSecurityPolicy) &&
+                     (createResponse.ServerNonce is not { Length: >= 32 and <= 128 } ||
+                      createResponse.ServerCertificate is not { Length: > 0 }))
+                     throw new InvalidOperationException("Server nonce and certificate are required to encrypt the user identity token.");
+@@ -60,9 +61,9 @@ namespace TinyUa.Client.Security
+                     ?? throw new InvalidOperationException("The user certificate requires an RSA private key.");
+                 if (createResponse.ServerCertificate is not { Length: > 0 } || createResponse.ServerNonce is not { Length: >= 32 and <= 128 })
+                     throw new InvalidOperationException("Server certificate and nonce are required for X509 identity.");
+-                var signaturePolicy = SecurityPolicyFactory.IsSecurePolicy(tokenSecurityPolicy)
++                var signaturePolicy = SecurityPolicyUri.IsSecure(tokenSecurityPolicy)
+                     ? tokenSecurityPolicy : policy.Uri;
+-                if (!SecurityPolicyFactory.IsSecurePolicy(signaturePolicy))
++                if (!SecurityPolicyUri.IsSecure(signaturePolicy))
+                     throw new InvalidOperationException("X509 identity requires a signature security policy.");
+                 bool pss = signaturePolicy.EndsWith("#Aes256_Sha256_RsaPss", StringComparison.Ordinal);
+                 var signedData = new byte[createResponse.ServerCertificate.Length + createResponse.ServerNonce.Length];
 diff --git a/TinyUa.Client/Extensions/BinaryDecoderExtensions.cs b/TinyUa.Client/Services/BinaryDecoderExtensions.cs
 similarity index 98%
 rename from TinyUa.Client/Extensions/BinaryDecoderExtensions.cs
 rename to TinyUa.Client/Services/BinaryDecoderExtensions.cs
-index 6210f30..4e0177c 100644
+index 6210f30..f8a1eb1 100644
 --- a/TinyUa.Client/Extensions/BinaryDecoderExtensions.cs
 +++ b/TinyUa.Client/Services/BinaryDecoderExtensions.cs
-@@ -2,9 +2,8 @@ using TinyUa.Core;
+@@ -1,10 +1,8 @@
+-using TinyUa.Core;
  using System;
  using TinyUa.Core.Binary;
  using TinyUa.Core.Types;
@@ -473,209 +622,176 @@ index 6210f30..4e0177c 100644
  {
      /// <summary>
      /// Provides convenience extension methods for the <see cref="BinaryDecoder"/> class.
-diff --git a/TinyUa.Client/Services/ProtocolTypes.cs b/TinyUa.Client/Services/ProtocolTypes.cs
-index 95d42f0..c4da4e9 100644
---- a/TinyUa.Client/Services/ProtocolTypes.cs
-+++ b/TinyUa.Client/Services/ProtocolTypes.cs
-@@ -1,7 +1,6 @@
- using TinyUa.Core;
- using System;
- using TinyUa.Core.Binary;
--using TinyUa.Transport;
- using TinyUa.Core.Types;
+diff --git a/TinyUa.Client/Services/BrowseService.cs b/TinyUa.Client/Services/BrowseService.cs
+index 30877ac..75d797c 100644
+--- a/TinyUa.Client/Services/BrowseService.cs
++++ b/TinyUa.Client/Services/BrowseService.cs
+@@ -20,6 +20,32 @@ namespace TinyUa.Client.Services
+         Invalid = 3
+     }
+ 
++    /// <summary>
++    /// Enumerates the OPC UA node classes, used to describe the kind of a node in the address space.
++    /// Values may be combined as flags.
++    /// </summary>
++    public enum NodeClass
++    {
++        /// <summary>Unspecified node class.</summary>
++        Unspecified = 0,
++        /// <summary>An Object node.</summary>
++        Object = 1,
++        /// <summary>A Variable node.</summary>
++        Variable = 2,
++        /// <summary>A Method node.</summary>
++        Method = 4,
++        /// <summary>An ObjectType node.</summary>
++        ObjectType = 8,
++        /// <summary>A VariableType node.</summary>
++        VariableType = 16,
++        /// <summary>A ReferenceType node.</summary>
++        ReferenceType = 32,
++        /// <summary>A DataType node.</summary>
++        DataType = 64,
++        /// <summary>A View node.</summary>
++        View = 128
++    }
++
+     /// <summary>
+     /// Specifies which timestamps to return in a read or browse response.
+     /// </summary>
+diff --git a/TinyUa.Client/Services/ServiceInterfaces.cs b/TinyUa.Client/Services/ServiceInterfaces.cs
+index 50d6398..542bd4d 100644
+--- a/TinyUa.Client/Services/ServiceInterfaces.cs
++++ b/TinyUa.Client/Services/ServiceInterfaces.cs
+@@ -1,4 +1,4 @@
+-using TinyUa.Core;
++using TinyUa.Core.Binary;
  
  namespace TinyUa.Client.Services
-@@ -143,89 +142,4 @@ namespace TinyUa.Client.Services
-             return result;
-         }
-     }
--
--    /// <summary>
--    /// Represents the OpenSecureChannel service request used to establish or renew a secure channel.
--    /// </summary>
--    public class OpenSecureChannelRequest : IServiceRequest
--    {
--        /// <summary>Gets or sets the service request header.</summary>
--        public RequestHeader RequestHeader { get; set; } = new();
--
--        /// <summary>Gets or sets the OpenSecureChannel parameters.</summary>
--        public OpenSecureChannelParameters Parameters { get; set; } = new OpenSecureChannelParameters();
--
--        /// <summary>
--        /// Encodes this request into the given <paramref name="encoder"/>.
--        /// </summary>
--        /// <param name="encoder">The <see cref="BinaryEncoder"/> to write to.</param>
--        public void Encode(BinaryEncoder encoder)
--        {
--            NodeIdCodec.Encode(encoder, new NodeId(446, 0));
--            RequestHeader.Encode(encoder);
--            encoder.WriteUInt32(0);
--            encoder.WriteUInt32((uint)Parameters.RequestType);
--            encoder.WriteUInt32((uint)Parameters.SecurityMode);
--            encoder.WriteByteString(Parameters.ClientNonce);
--            encoder.WriteUInt32(Parameters.RequestedLifetime);
--        }
--
--        /// <summary>
--        /// Prints debug information about this request to the console.
--        /// </summary>
--        public void DebugPrint()
--        {
--            Console.WriteLine("[DEBUG] OpenSecureChannelRequest:");
--            Console.WriteLine($"  TypeId: i=446");
--            Console.WriteLine($"  RequestHeader.AuthenticationToken: {RequestHeader.AuthenticationToken}");
--            Console.WriteLine($"  RequestHeader.Timestamp: {RequestHeader.Timestamp}");
--            Console.WriteLine($"  RequestHeader.RequestHandle: {RequestHeader.RequestHandle}");
--            Console.WriteLine($"  RequestHeader.ReturnDiagnostics: {RequestHeader.ReturnDiagnostics}");
--            Console.WriteLine($"  RequestHeader.AuditEntryId: {RequestHeader.AuditEntryId ?? "null"}");
--            Console.WriteLine($"  RequestHeader.TimeoutHint: {RequestHeader.TimeoutHint}");
--            Console.WriteLine($"  ClientProtocolVersion: 0");
--            Console.WriteLine($"  RequestType: {Parameters.RequestType} ({(int)Parameters.RequestType})");
--            Console.WriteLine($"  SecurityMode: {Parameters.SecurityMode} ({(int)Parameters.SecurityMode})");
--            Console.WriteLine($"  ClientNonce: {(Parameters.ClientNonce?.Length ?? -1)} bytes");
--            Console.WriteLine($"  RequestedLifetime: {Parameters.RequestedLifetime}");
--        }
--    }
--
--    /// <summary>
--    /// Represents the OpenSecureChannel service response returned by the server.
--    /// </summary>
--    public class OpenSecureChannelResponse : IDecodable<OpenSecureChannelResponse>, IServiceResponse
--    {
--        /// <summary>Gets or sets the service response header.</summary>
--        public ResponseHeader ResponseHeader { get; set; } = null!;
--
--        /// <summary>Gets or sets the OpenSecureChannel result containing the security token.</summary>
--        public OpenSecureChannelResult Parameters { get; set; } = null!;
--
--        /// <summary>
--        /// Decodes an <see cref="OpenSecureChannelResponse"/> from the given <paramref name="decoder"/>.
--        /// </summary>
--        /// <param name="decoder">The <see cref="BinaryDecoder"/> to read from.</param>
--        /// <returns>The decoded <see cref="OpenSecureChannelResponse"/>.</returns>
--        public static OpenSecureChannelResponse Decode(BinaryDecoder decoder)
--        {
--            decoder.CheckServiceFault();
--            return new OpenSecureChannelResponse
--            {
--                ResponseHeader = ResponseHeader.Decode(decoder),
--                Parameters = new OpenSecureChannelResult
--                {
--                    ServerProtocolVersion = decoder.ReadUInt32(),
--                    SecurityToken = new ChannelSecurityToken
--                    {
--                        ChannelId = decoder.ReadUInt32(),
--                        TokenId = decoder.ReadUInt32(),
--                        CreatedAt = decoder.ReadDateTime(),
--                        RevisedLifetime = decoder.ReadUInt32()
--                    },
--                    ServerNonce = decoder.ReadByteString()
--                }
--            };
--        }
--    }
- }
-diff --git a/TinyUa.Client/Subscriptions/SubscriptionDispatchOptions.cs b/TinyUa.Client/SubscriptionDispatchOptions.cs
-similarity index 98%
-rename from TinyUa.Client/Subscriptions/SubscriptionDispatchOptions.cs
-rename to TinyUa.Client/SubscriptionDispatchOptions.cs
-index fd62d5b..68f441f 100644
---- a/TinyUa.Client/Subscriptions/SubscriptionDispatchOptions.cs
-+++ b/TinyUa.Client/SubscriptionDispatchOptions.cs
-@@ -1,4 +1,4 @@
--namespace TinyUa.Client.Subscriptions
-+namespace TinyUa.Client
  {
-     /// <summary>
-     /// Action to take when a subscription's notification dispatch queue is full.
-diff --git a/TinyUa.Client/Subscriptions/ISubscriptionChannel.cs b/TinyUa.Client/Subscriptions/ISubscriptionChannel.cs
+diff --git a/TinyUa.Client/Subscriptions/ISubscriptionSession.cs b/TinyUa.Client/Subscriptions/ISubscriptionSession.cs
 new file mode 100644
-index 0000000..1bf761c
+index 0000000..7be57f2
 --- /dev/null
-+++ b/TinyUa.Client/Subscriptions/ISubscriptionChannel.cs
-@@ -0,0 +1,41 @@
++++ b/TinyUa.Client/Subscriptions/ISubscriptionSession.cs
+@@ -0,0 +1,42 @@
 +using System;
 +using System.Threading;
 +using System.Threading.Tasks;
-+using TinyUa.Core;
-+using TinyUa.Core.Types;
 +using TinyUa.Client.Services;
++using TinyUa.Core.Binary;
++using TinyUa.Core.Types;
 +
 +namespace TinyUa.Client.Subscriptions
 +{
 +    /// <summary>
-+    /// The session services the subscription layer needs from a connection. Owned by the
-+    /// subscription layer and implemented by the connection, so that subscriptions do not
-+    /// depend on the concrete connection type.
++    /// The session services the subscription layer needs: subscription and monitored-item
++    /// calls, the Publish long poll, and the Republish/Read calls of recovery. Owned by the
++    /// subscription layer and implemented by the connection layer, so subscriptions do not
++    /// depend on the concrete connection.
 +    /// </summary>
-+    internal interface ISubscriptionChannel
++    internal interface ISubscriptionSession
 +    {
-+        /// <summary>The current session id, or <c>null</c> when no session is active.</summary>
++        /// <summary>The current session id, or <c>null</c> while no session is active.</summary>
 +        NodeId? SessionId { get; }
 +
-+        /// <summary>Reports a transport failure detected by the subscription layer.</summary>
++        /// <summary>Reports a failure that means the connection or session was lost.</summary>
 +        void ReportConnectionFailure(Exception exception);
 +
-+        /// <summary>Requests the retransmission of a notification message.</summary>
++        /// <summary>Requests the retransmission of one notification message.</summary>
 +        Task<NotificationMessage> RepublishAsync(uint subscriptionId, uint sequenceNumber, CancellationToken cancellationToken);
 +
-+        /// <summary>Reads the given attribute of the given nodes.</summary>
-+        Task<ReadResult[]?> ReadAsync(NodeId[] nodeIds, AttributeId attributeId, CancellationToken cancellationToken);
++        /// <summary>Reads the current values of <paramref name="nodeIds"/>; <c>null</c> when no response arrived.</summary>
++        Task<ReadResult[]?> ReadAsync(NodeId[] nodeIds, CancellationToken cancellationToken);
 +
-+        /// <summary>Sends a session service request and returns its checked response.</summary>
++        /// <summary>Sends a session-level service request and returns its checked response.</summary>
 +        Task<TResponse> InvokeAsync<TRequest, TResponse>(TRequest request, CancellationToken cancellationToken)
 +            where TRequest : IServiceRequest
 +            where TResponse : IDecodable<TResponse>, IServiceResponse;
 +
-+        /// <summary>Creates a request header for the current session.</summary>
++        /// <summary>Builds a request header for the current session.</summary>
 +        RequestHeader CreateRequestHeader(uint timeoutHint);
 +
-+        /// <summary>Sends a request without waiting; the response or error is reported through the callbacks.</summary>
-+        Task SendRequestNoWaitAsync<T>(T request, Func<byte[], Task>? callback, Action<Exception>? onError, TimeSpan? responseTimeout)
-+            where T : IEncodable;
++        /// <summary>Sends a request without waiting; exactly one callback fires unless the send throws.</summary>
++        Task SendRequestNoWaitAsync<T>(T request, Func<byte[], Task>? callback, Action<Exception>? onError,
++            TimeSpan? responseTimeout) where T : IEncodable;
 +    }
 +}
 diff --git a/TinyUa.Client/Subscriptions/PublishEngine.cs b/TinyUa.Client/Subscriptions/PublishEngine.cs
-index 1bb06b6..892cfb2 100644
+index 1bb06b6..17845a0 100644
 --- a/TinyUa.Client/Subscriptions/PublishEngine.cs
 +++ b/TinyUa.Client/Subscriptions/PublishEngine.cs
-@@ -172,7 +172,7 @@ namespace TinyUa.Client.Subscriptions
+@@ -4,6 +4,8 @@ using System.Threading;
+ using System.Threading.Tasks;
+ using TinyUa.Core.Binary;
+ using TinyUa.Core.Logging;
++using TinyUa.Client.Extensions;
++using TinyUa.Client.Errors;
+ using TinyUa.Core.Types;
+ using TinyUa.Client.Services;
+ 
+@@ -172,7 +174,7 @@ namespace TinyUa.Client.Subscriptions
          {
              ReleaseCredit(epoch);
              _logger.LogDebug(ex, "PublishEngine: publish request faulted");
 -            if (epoch == Volatile.Read(ref _epoch) && _running && (ex is TimeoutException || UaClient.IsConnectionError(ex)))
-+            if (epoch == Volatile.Read(ref _epoch) && _running && (ex is TimeoutException || ConnectionErrors.IsConnectionError(ex)))
++            if (epoch == Volatile.Read(ref _epoch) && _running && (ex is TimeoutException || UaConnectionException.IsConnectionError(ex)))
                  _router.ReportConnectionFailure(ex);
          }
  
-@@ -256,7 +256,7 @@ namespace TinyUa.Client.Subscriptions
+@@ -256,7 +258,7 @@ namespace TinyUa.Client.Subscriptions
              {
                  FinishAcknowledgements(acknowledgements, null, epoch);
                  if (epoch == Volatile.Read(ref _epoch) && _running &&
 -                    (UaClient.IsConnectionError(ex) || ex is UaException { Code: 0x80790000 }))
-+                    (ConnectionErrors.IsConnectionError(ex) || ex is UaException { Code: 0x80790000 }))
++                    (UaConnectionException.IsConnectionError(ex) || ex is UaException { Code: 0x80790000 }))
                      _router.ReportConnectionFailure(ex);
                  // After Detach, in-flight publishes commonly complete with BadNoSubscription /
                  // BadSessionClosed service faults — expected teardown noise, not a warning.
+diff --git a/TinyUa.Client/Subscriptions/Subscription.Lifecycle.cs b/TinyUa.Client/Subscriptions/Subscription.Lifecycle.cs
+index f85cd99..df236bf 100644
+--- a/TinyUa.Client/Subscriptions/Subscription.Lifecycle.cs
++++ b/TinyUa.Client/Subscriptions/Subscription.Lifecycle.cs
+@@ -1,6 +1,7 @@
+ using TinyUa.Core;
+ using TinyUa.Core.Types;
+ using TinyUa.Core.Logging;
++using TinyUa.Client.Extensions;
+ using TinyUa.Client.Services;
+ 
+ namespace TinyUa.Client.Subscriptions;
 diff --git a/TinyUa.Client/Subscriptions/Subscription.Recovery.cs b/TinyUa.Client/Subscriptions/Subscription.Recovery.cs
-index 04602c7..ab7b2d8 100644
+index 04602c7..0dead10 100644
 --- a/TinyUa.Client/Subscriptions/Subscription.Recovery.cs
 +++ b/TinyUa.Client/Subscriptions/Subscription.Recovery.cs
-@@ -148,7 +148,7 @@ public partial class Subscription
+@@ -1,5 +1,7 @@
+ using TinyUa.Client.Services;
+ using TinyUa.Core.Logging;
++using TinyUa.Client.Errors;
++using TinyUa.Client.Configuration;
+ using TinyUa.Core.Types;
+ 
+ namespace TinyUa.Client.Subscriptions;
+@@ -148,7 +150,7 @@ public partial class Subscription
          {
              await RefreshCurrentValuesAsync(item.Generation, true, lifetime.Token).ConfigureAwait(false);
          }
 -        catch (UaException ex) when (ex.Code != 0x800A0000 && !UaClient.IsConnectionError(ex))
-+        catch (UaException ex) when (ex.Code != 0x800A0000 && !ConnectionErrors.IsConnectionError(ex))
++        catch (UaException ex) when (ex.Code != 0x800A0000 && !UaConnectionException.IsConnectionError(ex))
          {
              // A rejected Read must not trap an otherwise usable session in a reconnect loop.
              // Keep the remaining handles pending for the next live response.
 diff --git a/TinyUa.Client/Subscriptions/SubscriptionManager.cs b/TinyUa.Client/Subscriptions/SubscriptionManager.cs
-index b0ca152..4a5f9eb 100644
+index b0ca152..bba2297 100644
 --- a/TinyUa.Client/Subscriptions/SubscriptionManager.cs
 +++ b/TinyUa.Client/Subscriptions/SubscriptionManager.cs
-@@ -7,7 +7,6 @@ using System.Threading.Channels;
+@@ -5,9 +5,11 @@ using System.Threading;
+ using System.Threading.Tasks;
+ using System.Threading.Channels;
  using TinyUa.Core.Logging;
++using TinyUa.Client.Extensions;
++using TinyUa.Client.Errors;
++using TinyUa.Client.Configuration;
  using TinyUa.Core.Binary;
  using TinyUa.Core.Types;
 -using TinyUa.Client.Connection;
@@ -683,58 +799,60 @@ index b0ca152..4a5f9eb 100644
  
  namespace TinyUa.Client.Subscriptions
 diff --git a/TinyUa.Client/Subscriptions/SubscriptionRouter.cs b/TinyUa.Client/Subscriptions/SubscriptionRouter.cs
-index bf4e135..3520ed9 100644
+index bf4e135..ae34f54 100644
 --- a/TinyUa.Client/Subscriptions/SubscriptionRouter.cs
 +++ b/TinyUa.Client/Subscriptions/SubscriptionRouter.cs
-@@ -3,7 +3,6 @@ using System;
+@@ -3,7 +3,7 @@ using System;
  using System.Collections.Concurrent;
  using System.Threading.Tasks;
  using TinyUa.Core.Types;
 -using TinyUa.Client.Connection;
++using TinyUa.Client.Errors;
  using TinyUa.Client.Services;
  
  namespace TinyUa.Client.Subscriptions
-@@ -11,7 +10,7 @@ namespace TinyUa.Client.Subscriptions
+@@ -11,7 +11,7 @@ namespace TinyUa.Client.Subscriptions
  
      internal class SubscriptionRouter
      {
 -        private readonly UaConnection _connection;
-+        private readonly ISubscriptionChannel _connection;
++        private readonly ISubscriptionSession _connection;
          private readonly SemaphoreSlim _recoveryRequests;
          private readonly ConcurrentDictionary<uint, Subscription> _registry = new();
  
-@@ -19,7 +18,7 @@ namespace TinyUa.Client.Subscriptions
+@@ -19,7 +19,7 @@ namespace TinyUa.Client.Subscriptions
          internal PublishEngine Engine { get; }
          internal NodeId? SessionId => _connection.SessionId;
  
 -        internal SubscriptionRouter(UaConnection connection, TinyUa.Core.Logging.ILogger? logger = null,
-+        internal SubscriptionRouter(ISubscriptionChannel connection, TinyUa.Core.Logging.ILogger? logger = null,
++        internal SubscriptionRouter(ISubscriptionSession connection, TinyUa.Core.Logging.ILogger? logger = null,
              int maxRepublishConcurrency = 8)
          {
              _connection = connection ?? throw new ArgumentNullException(nameof(connection));
-@@ -51,7 +50,7 @@ namespace TinyUa.Client.Subscriptions
+@@ -51,7 +51,7 @@ namespace TinyUa.Client.Subscriptions
              await _recoveryRequests.WaitAsync(ct).ConfigureAwait(false);
              try
              {
 -                return await _connection.ReadAsync(nodes, cancellationToken: ct).ConfigureAwait(false)
-+                return await _connection.ReadAsync(nodes, AttributeId.Value, ct).ConfigureAwait(false)
++                return await _connection.ReadAsync(nodes, ct).ConfigureAwait(false)
                      ?? throw new UaConnectionException("No response to subscription refresh.");
              }
              finally { _recoveryRequests.Release(); }
-@@ -140,7 +139,7 @@ namespace TinyUa.Client.Subscriptions
-             var request = new PublishRequest
-             {
-                 // TimeoutHint 0: Publish is a long poll — the server holds it until data is due.
--                RequestHeader = _connection.CreateRequestHeader(timeoutHint: 0),
-+                RequestHeader = _connection.CreateRequestHeader(0),
-                 Parameters = new PublishParameters { SubscriptionAcknowledgements = acknowledgements }
-             };
-             return _connection.SendRequestNoWaitAsync(request, onResponse, onError, responseTimeout);
 diff --git a/TinyUa.Client/UaClient.cs b/TinyUa.Client/UaClient.cs
-index ec64200..53bad41 100644
+index ec64200..4ad4666 100644
 --- a/TinyUa.Client/UaClient.cs
 +++ b/TinyUa.Client/UaClient.cs
-@@ -569,18 +569,7 @@ namespace TinyUa.Client
+@@ -3,6 +3,9 @@ using System;
+ using System.Threading;
+ using System.Threading.Tasks;
+ using TinyUa.Core.Logging;
++using TinyUa.Client.Extensions;
++using TinyUa.Client.Errors;
++using TinyUa.Client.Configuration;
+ using TinyUa.Core.Types;
+ using TinyUa.Client.Services;
+ using TinyUa.Client.Connection;
+@@ -569,18 +572,7 @@ namespace TinyUa.Client
              throw new UaConnectionException("Reconnect failed. See the connection log for the cause.");
          }
  
@@ -750,244 +868,294 @@ index ec64200..53bad41 100644
 -            }
 -            return false;
 -        }
-+        internal static bool IsConnectionError(Exception ex) => ConnectionErrors.IsConnectionError(ex);
++        internal static bool IsConnectionError(Exception ex) => UaConnectionException.IsConnectionError(ex);
  
          private async Task<T?> ExecuteWithRetryAsync<T>(string operationName, Func<Task<T?>> operation, CancellationToken cancellationToken = default) where T : class
          {
-diff --git a/TinyUa.Client/UaClientOptions.cs b/TinyUa.Client/UaClientOptions.cs
-index d3b8724..700dc63 100644
---- a/TinyUa.Client/UaClientOptions.cs
-+++ b/TinyUa.Client/UaClientOptions.cs
-@@ -1,6 +1,5 @@
- using TinyUa.Core;
- using TinyUa.Core.Security;
--using TinyUa.Client.Subscriptions;
- 
- namespace TinyUa.Client
+diff --git a/TinyUa.Core/IDecodable.cs b/TinyUa.Core/Binary/IDecodable.cs
+similarity index 92%
+rename from TinyUa.Core/IDecodable.cs
+rename to TinyUa.Core/Binary/IDecodable.cs
+index c4c9b05..999bab8 100644
+--- a/TinyUa.Core/IDecodable.cs
++++ b/TinyUa.Core/Binary/IDecodable.cs
+@@ -1,6 +1,4 @@
+-using TinyUa.Core.Binary;
+-
+-namespace TinyUa.Core
++namespace TinyUa.Core.Binary
  {
-diff --git a/TinyUa.Core/Security/Policies/Aes128Sha256RsaOaepPolicy.cs b/TinyUa.Core/Security/Aes128Sha256RsaOaepPolicy.cs
-similarity index 94%
-rename from TinyUa.Core/Security/Policies/Aes128Sha256RsaOaepPolicy.cs
-rename to TinyUa.Core/Security/Aes128Sha256RsaOaepPolicy.cs
-index 2698724..0d89610 100644
---- a/TinyUa.Core/Security/Policies/Aes128Sha256RsaOaepPolicy.cs
-+++ b/TinyUa.Core/Security/Aes128Sha256RsaOaepPolicy.cs
-@@ -1,7 +1,7 @@
- using System.Security.Cryptography;
- using TinyUa.Core.Security.Cryptography;
- 
--namespace TinyUa.Core.Security.Policies
-+namespace TinyUa.Core.Security
+     /// <summary>
+     /// Defines a type that can be decoded from a <see cref="BinaryDecoder"/>.
+diff --git a/TinyUa.Core/IEncodable.cs b/TinyUa.Core/Binary/IEncodable.cs
+similarity index 89%
+rename from TinyUa.Core/IEncodable.cs
+rename to TinyUa.Core/Binary/IEncodable.cs
+index 4fc2788..925de8b 100644
+--- a/TinyUa.Core/IEncodable.cs
++++ b/TinyUa.Core/Binary/IEncodable.cs
+@@ -1,6 +1,4 @@
+-using TinyUa.Core.Binary;
+-
+-namespace TinyUa.Core
++namespace TinyUa.Core.Binary
  {
-     internal sealed class Aes128Sha256RsaOaepPolicy : SecurityPolicyBase
-     {
-diff --git a/TinyUa.Core/Security/Policies/Aes256Sha256RsaPssPolicy.cs b/TinyUa.Core/Security/Aes256Sha256RsaPssPolicy.cs
-similarity index 94%
-rename from TinyUa.Core/Security/Policies/Aes256Sha256RsaPssPolicy.cs
-rename to TinyUa.Core/Security/Aes256Sha256RsaPssPolicy.cs
-index 5755777..83091f0 100644
---- a/TinyUa.Core/Security/Policies/Aes256Sha256RsaPssPolicy.cs
-+++ b/TinyUa.Core/Security/Aes256Sha256RsaPssPolicy.cs
-@@ -1,7 +1,7 @@
- using System.Security.Cryptography;
- using TinyUa.Core.Security.Cryptography;
- 
--namespace TinyUa.Core.Security.Policies
-+namespace TinyUa.Core.Security
- {
-     internal sealed class Aes256Sha256RsaPssPolicy : SecurityPolicyBase
-     {
-diff --git a/TinyUa.Core/Security/Policies/Basic256Sha256Policy.cs b/TinyUa.Core/Security/Basic256Sha256Policy.cs
-similarity index 94%
-rename from TinyUa.Core/Security/Policies/Basic256Sha256Policy.cs
-rename to TinyUa.Core/Security/Basic256Sha256Policy.cs
-index 1e026f4..07ecc09 100644
---- a/TinyUa.Core/Security/Policies/Basic256Sha256Policy.cs
-+++ b/TinyUa.Core/Security/Basic256Sha256Policy.cs
-@@ -1,7 +1,7 @@
- using System.Security.Cryptography;
- using TinyUa.Core.Security.Cryptography;
- 
--namespace TinyUa.Core.Security.Policies
-+namespace TinyUa.Core.Security
- {
-     internal sealed class Basic256Sha256Policy : SecurityPolicyBase
-     {
-diff --git a/TinyUa.Core/Security/Cryptography/AesCryptography.cs b/TinyUa.Core/Security/Cryptography/AesCryptography.cs
-index a951ad5..ad2fd63 100644
---- a/TinyUa.Core/Security/Cryptography/AesCryptography.cs
-+++ b/TinyUa.Core/Security/Cryptography/AesCryptography.cs
-@@ -51,12 +51,15 @@ namespace TinyUa.Core.Security.Cryptography
-             public void Dispose() { Aes.Dispose(); CryptographicOperations.ZeroMemory(Iv); }
-         }
- 
--        internal AesCryptography(int signatureKeySize, int encryptionKeySize, int blockSize, MessageSecurityMode mode)
-+        /// <param name="encrypt">
-+        /// <c>true</c> when message bodies are encrypted (SignAndEncrypt); <c>false</c> for sign-only.
-+        /// </param>
-+        internal AesCryptography(int signatureKeySize, int encryptionKeySize, int blockSize, bool encrypt)
-         {
-             _signatureKeySize = signatureKeySize;
-             _encryptionKeySize = encryptionKeySize;
-             _blockSize = blockSize;
--            _isEncrypted = mode == MessageSecurityMode.SignAndEncrypt;
-+            _isEncrypted = encrypt;
-         }
- 
-         public int PlainBlockSize => _isEncrypted ? _blockSize : 1;
-diff --git a/TinyUa.Core/Security/Cryptography/ICryptography.cs b/TinyUa.Core/Security/Cryptography/ICryptography.cs
+     /// <summary>
+     /// Defines a type that can be encoded into a <see cref="BinaryEncoder"/>.
+diff --git a/TinyUa.Core/Security/Policies/SecurityPolicyFactory.cs b/TinyUa.Core/Security/Policies/SecurityPolicyFactory.cs
 new file mode 100644
-index 0000000..205d0af
+index 0000000..c8a3cc2
 --- /dev/null
-+++ b/TinyUa.Core/Security/Cryptography/ICryptography.cs
-@@ -0,0 +1,48 @@
++++ b/TinyUa.Core/Security/Policies/SecurityPolicyFactory.cs
+@@ -0,0 +1,57 @@
 +using System;
++using System.Security.Cryptography.X509Certificates;
++using TinyUa.Core.Logging;
 +
-+namespace TinyUa.Core.Security.Cryptography
++namespace TinyUa.Core.Security.Policies
 +{
-+    internal interface ICryptography
++    internal static class SecurityPolicyFactory
 +    {
-+        int PlainBlockSize { get; }
-+        int EncryptedBlockSize { get; }
-+        int SignatureSize { get; }
-+        int RemoteSignatureSize { get; }
-+        int MinPaddingSize { get; }
++        internal static string NormalizePolicyUri(string policy) => SecurityPolicyUri.Normalize(policy);
 +
-+        byte[] Padding(int dataSize);
-+        byte[] Sign(byte[] data);
++        internal static SecurityPolicy Create(
++            string policyUri,
++            X509Certificate2? localCert,
++            X509Certificate2? remoteCert,
++            MessageSecurityMode mode)
++        {
++            var uri = SecurityPolicyUri.Normalize(policyUri);
 +
-+        /// <summary>Signs three protocol segments without materializing their concatenation.</summary>
-+        byte[] Sign(ReadOnlySpan<byte> header, ReadOnlySpan<byte> securityHeader, ReadOnlySpan<byte> body);
++            if (uri == SecurityPolicyUri.None)
++            {
++                SecurityDebugLogger.LogStage("SecurityPolicyFactory.Create",
++                    ("policyUri", uri),
++                    ("mode", mode),
++                    ("result", "NoneSecurityPolicy"));
++                return new NoneSecurityPolicy();
++            }
 +
-+        /// <summary>
-+        /// Verifies a signature over arbitrary data using the remote party's public key.
-+        /// Used for CreateSession ServerSignature verification (OPC UA Part 4 §5.6.2).
-+        /// Returns true if the signature is valid, false otherwise. None-policy implementations
-+        /// return true (no signature to verify).
-+        /// </summary>
-+        bool VerifyData(byte[] data, ReadOnlySpan<byte> signature);
++            if (mode != MessageSecurityMode.Sign && mode != MessageSecurityMode.SignAndEncrypt)
++                throw new ArgumentException(
++                    $"Security mode must be Sign or SignAndEncrypt for policy '{policyUri}', " +
++                    $"but was {mode}.", nameof(mode));
 +
-+        /// <summary>
-+        /// Verifies the remote signature computed over the concatenation
-+        /// header | securityHeader | body, without requiring the caller to materialize it.
-+        /// </summary>
-+        void Verify(ReadOnlySpan<byte> header, ReadOnlySpan<byte> securityHeader,
-+            ReadOnlySpan<byte> body, ReadOnlySpan<byte> signature);
++            SecurityPolicyBase policy = uri switch
++            {
++                var u when u == SecurityPolicyUri.Prefix + "Basic256Sha256" => new Basic256Sha256Policy(),
++                var u when u == SecurityPolicyUri.Prefix + "Aes128_Sha256_RsaOaep" => new Aes128Sha256RsaOaepPolicy(),
++                var u when u == SecurityPolicyUri.Prefix + "Aes256_Sha256_RsaPss" => new Aes256Sha256RsaPssPolicy(),
++                _ => throw new ArgumentException($"Unsupported security policy: '{policyUri}'", nameof(policyUri))
++            };
 +
-+        byte[] Encrypt(byte[] data);
++            policy.Initialize(localCert, remoteCert, mode);
 +
-+        /// <summary>Attempts to encrypt a complete protocol payload in place.</summary>
-+        bool TryEncryptInPlace(byte[] data);
-+        bool TryEncryptInPlace(Span<byte> data) => false;
-+        byte[] Decrypt(ReadOnlySpan<byte> data);
++            SecurityDebugLogger.LogStage("SecurityPolicyFactory.Create",
++                ("policyUri", uri),
++                ("mode", mode),
++                ("localCertThumbprint", localCert?.Thumbprint),
++                ("remoteCertThumbprint", remoteCert?.Thumbprint),
++                ("symKeySize", policy.SymmetricKeySize),
++                ("asymSigSize", policy.AsymmetricSignatureSize),
++                ("nonceLength", policy.NonceLength));
 +
-+        /// <summary>
-+        /// Returns the number of trailing padding bytes (including the padding-size field) in the
-+        /// decrypted plaintext, or 0 when the mode does not add padding. Callers slice the
-+        /// plaintext instead of allocating an unpadded copy.
-+        /// </summary>
-+        int GetPaddingSize(ReadOnlySpan<byte> data);
++            return policy;
++        }
++
++        internal static bool IsSecurePolicy(string policyUri) => SecurityPolicyUri.IsSecure(policyUri);
 +    }
 +}
 diff --git a/TinyUa.Core/Security/SecurityPolicy.cs b/TinyUa.Core/Security/SecurityPolicy.cs
-index 4e52e2e..9a122ae 100644
+index 4e52e2e..7de5b82 100644
 --- a/TinyUa.Core/Security/SecurityPolicy.cs
 +++ b/TinyUa.Core/Security/SecurityPolicy.cs
-@@ -1,4 +1,5 @@
- using System;
-+using TinyUa.Core.Security.Cryptography;
- 
- namespace TinyUa.Core.Security
- {
-@@ -42,50 +43,6 @@ namespace TinyUa.Core.Security
-         public virtual void Dispose() { }
-     }
- 
--    internal interface ICryptography
--    {
--        int PlainBlockSize { get; }
--        int EncryptedBlockSize { get; }
--        int SignatureSize { get; }
--        int RemoteSignatureSize { get; }
--        int MinPaddingSize { get; }
--
--        byte[] Padding(int dataSize);
--        byte[] Sign(byte[] data);
--
--        /// <summary>Signs three protocol segments without materializing their concatenation.</summary>
--        byte[] Sign(ReadOnlySpan<byte> header, ReadOnlySpan<byte> securityHeader, ReadOnlySpan<byte> body);
--
--        /// <summary>
--        /// Verifies a signature over arbitrary data using the remote party's public key.
--        /// Used for CreateSession ServerSignature verification (OPC UA Part 4 §5.6.2).
--        /// Returns true if the signature is valid, false otherwise. None-policy implementations
--        /// return true (no signature to verify).
--        /// </summary>
--        bool VerifyData(byte[] data, ReadOnlySpan<byte> signature);
--
--        /// <summary>
--        /// Verifies the remote signature computed over the concatenation
--        /// header | securityHeader | body, without requiring the caller to materialize it.
--        /// </summary>
--        void Verify(ReadOnlySpan<byte> header, ReadOnlySpan<byte> securityHeader,
--            ReadOnlySpan<byte> body, ReadOnlySpan<byte> signature);
--
--        byte[] Encrypt(byte[] data);
--
--        /// <summary>Attempts to encrypt a complete protocol payload in place.</summary>
--        bool TryEncryptInPlace(byte[] data);
--        bool TryEncryptInPlace(Span<byte> data) => false;
--        byte[] Decrypt(ReadOnlySpan<byte> data);
--
--        /// <summary>
--        /// Returns the number of trailing padding bytes (including the padding-size field) in the
--        /// decrypted plaintext, or 0 when the mode does not add padding. Callers slice the
--        /// plaintext instead of allocating an unpadded copy.
--        /// </summary>
--        int GetPaddingSize(ReadOnlySpan<byte> data);
--    }
--
-     internal class NoneCryptography : ICryptography
+@@ -111,8 +111,7 @@ namespace TinyUa.Core.Security
      {
-         public int PlainBlockSize => 1;
-diff --git a/TinyUa.Core/Security/Policies/SecurityPolicyBase.cs b/TinyUa.Core/Security/SecurityPolicyBase.cs
-similarity index 96%
-rename from TinyUa.Core/Security/Policies/SecurityPolicyBase.cs
-rename to TinyUa.Core/Security/SecurityPolicyBase.cs
-index f15dc50..6590b2f 100644
---- a/TinyUa.Core/Security/Policies/SecurityPolicyBase.cs
-+++ b/TinyUa.Core/Security/SecurityPolicyBase.cs
-@@ -3,7 +3,7 @@ using System.Security.Cryptography;
- using System.Security.Cryptography.X509Certificates;
- using TinyUa.Core.Security.Cryptography;
+         private readonly NoneCryptography _cryptography = new NoneCryptography();
  
--namespace TinyUa.Core.Security.Policies
-+namespace TinyUa.Core.Security
- {
-     internal abstract class SecurityPolicyBase : SecurityPolicy
-     {
-@@ -63,7 +63,8 @@ namespace TinyUa.Core.Security.Policies
-                     throw new CryptographicException("The selected security policy requires RSA keys of 2048 to 4096 bits.");
-                 _asymmetricSignatureSize = localPrivate.KeySize / 8;
-                 _asymmetric = CreateAsymmetricCryptography(localPrivate, remotePublic);
--                _symmetric = new AesCryptography(SignatureKeySize, SymmetricKeySize, 16, mode);
-+                _symmetric = new AesCryptography(SignatureKeySize, SymmetricKeySize, 16,
-+                    encrypt: mode == MessageSecurityMode.SignAndEncrypt);
-             }
-             catch { localPrivate.Dispose(); remotePublic?.Dispose(); throw; }
-         }
+-        private const string NoneUri = "http://opcfoundation.org/UA/SecurityPolicy#None";
+-        public override string Uri => NoneUri;
++        public override string Uri => SecurityPolicyUri.None;
+         public override int SignatureKeySize => 0;
+         public override int SymmetricKeySize => 0;
+         public override int AsymmetricSignatureSize => 0;
 diff --git a/TinyUa.Core/Security/SecurityPolicyFactory.cs b/TinyUa.Core/Security/SecurityPolicyFactory.cs
-index 1834b66..bc83ead 100644
+deleted file mode 100644
+index 1834b66..0000000
 --- a/TinyUa.Core/Security/SecurityPolicyFactory.cs
-+++ b/TinyUa.Core/Security/SecurityPolicyFactory.cs
-@@ -1,7 +1,6 @@
- using System;
- using System.Security.Cryptography.X509Certificates;
- using TinyUa.Core.Logging;
++++ /dev/null
+@@ -1,89 +0,0 @@
+-using System;
+-using System.Security.Cryptography.X509Certificates;
+-using TinyUa.Core.Logging;
 -using TinyUa.Core.Security.Policies;
+-
+-namespace TinyUa.Core.Security
+-{
+-    internal static class SecurityPolicyFactory
+-    {
+-        private const string PolicyUriPrefix = "http://opcfoundation.org/UA/SecurityPolicy#";
+-
+-        internal static string NormalizePolicyUri(string policy)
+-        {
+-            if (string.IsNullOrEmpty(policy))
+-                return PolicyUriPrefix + "None";
+-
+-            if (policy.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+-                return policy;
+-
+-            return PolicyUriPrefix + CanonicalPolicyName(policy);
+-        }
+-
+-        /// <summary>
+-        /// Maps a caller-supplied short policy name to the canonical OPC UA suffix. Accepts both the
+-        /// compact spelling used in the docs/README ("Aes128Sha256RsaOaep") and the underscored
+-        /// spec suffix ("Aes128_Sha256_RsaOaep") so neither yields a "no matching endpoint" failure.
+-        /// Unknown names pass through unchanged.
+-        /// </summary>
+-        private static string CanonicalPolicyName(string policy)
+-        {
+-            return policy switch
+-            {
+-                "Aes128Sha256RsaOaep" or "Aes128_Sha256_RsaOaep" => "Aes128_Sha256_RsaOaep",
+-                "Aes256Sha256RsaPss" or "Aes256_Sha256_RsaPss" => "Aes256_Sha256_RsaPss",
+-                _ => policy
+-            };
+-        }
+-
+-        internal static SecurityPolicy Create(
+-            string policyUri,
+-            X509Certificate2? localCert,
+-            X509Certificate2? remoteCert,
+-            MessageSecurityMode mode)
+-        {
+-            var uri = NormalizePolicyUri(policyUri);
+-
+-            if (uri == PolicyUriPrefix + "None")
+-            {
+-                SecurityDebugLogger.LogStage("SecurityPolicyFactory.Create",
+-                    ("policyUri", uri),
+-                    ("mode", mode),
+-                    ("result", "NoneSecurityPolicy"));
+-                return new NoneSecurityPolicy();
+-            }
+-
+-            if (mode != MessageSecurityMode.Sign && mode != MessageSecurityMode.SignAndEncrypt)
+-                throw new ArgumentException(
+-                    $"Security mode must be Sign or SignAndEncrypt for policy '{policyUri}', " +
+-                    $"but was {mode}.", nameof(mode));
+-
+-            SecurityPolicyBase policy = uri switch
+-            {
+-                var u when u == PolicyUriPrefix + "Basic256Sha256" => new Basic256Sha256Policy(),
+-                var u when u == PolicyUriPrefix + "Aes128_Sha256_RsaOaep" => new Aes128Sha256RsaOaepPolicy(),
+-                var u when u == PolicyUriPrefix + "Aes256_Sha256_RsaPss" => new Aes256Sha256RsaPssPolicy(),
+-                _ => throw new ArgumentException($"Unsupported security policy: '{policyUri}'", nameof(policyUri))
+-            };
+-
+-            policy.Initialize(localCert, remoteCert, mode);
+-
+-            SecurityDebugLogger.LogStage("SecurityPolicyFactory.Create",
+-                ("policyUri", uri),
+-                ("mode", mode),
+-                ("localCertThumbprint", localCert?.Thumbprint),
+-                ("remoteCertThumbprint", remoteCert?.Thumbprint),
+-                ("symKeySize", policy.SymmetricKeySize),
+-                ("asymSigSize", policy.AsymmetricSignatureSize),
+-                ("nonceLength", policy.NonceLength));
+-
+-            return policy;
+-        }
+-
+-        internal static bool IsSecurePolicy(string policyUri)
+-        {
+-            var uri = NormalizePolicyUri(policyUri);
+-            return uri != PolicyUriPrefix + "None";
+-        }
+-    }
+-}
+diff --git a/TinyUa.Core/Security/SecurityPolicyUri.cs b/TinyUa.Core/Security/SecurityPolicyUri.cs
+new file mode 100644
+index 0000000..439122b
+--- /dev/null
++++ b/TinyUa.Core/Security/SecurityPolicyUri.cs
+@@ -0,0 +1,46 @@
++using System;
++
++namespace TinyUa.Core.Security
++{
++    /// <summary>
++    /// Maps security policy short names to their canonical OPC UA policy URIs. Pure naming rules,
++    /// independent of the policy implementations, so identity tokens and configuration can
++    /// reason about policies without instantiating them.
++    /// </summary>
++    internal static class SecurityPolicyUri
++    {
++        internal const string Prefix = "http://opcfoundation.org/UA/SecurityPolicy#";
++
++        internal const string None = Prefix + "None";
++
++        internal static string Normalize(string policy)
++        {
++            if (string.IsNullOrEmpty(policy))
++                return None;
++
++            if (policy.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
++                return policy;
++
++            return Prefix + CanonicalPolicyName(policy);
++        }
++
++        /// <summary>
++        /// Maps a caller-supplied short policy name to the canonical OPC UA suffix. Accepts both the
++        /// compact spelling used in the docs/README ("Aes128Sha256RsaOaep") and the underscored
++        /// spec suffix ("Aes128_Sha256_RsaOaep") so neither yields a "no matching endpoint" failure.
++        /// Unknown names pass through unchanged.
++        /// </summary>
++        private static string CanonicalPolicyName(string policy)
++        {
++            return policy switch
++            {
++                "Aes128Sha256RsaOaep" or "Aes128_Sha256_RsaOaep" => "Aes128_Sha256_RsaOaep",
++                "Aes256Sha256RsaPss" or "Aes256_Sha256_RsaPss" => "Aes256_Sha256_RsaPss",
++                _ => policy
++            };
++        }
++
++        internal static bool IsSecure(string policyUri)
++            => Normalize(policyUri) != None;
++    }
++}
+diff --git a/TinyUa.Core/Security/UserIdentityToken.cs b/TinyUa.Core/Security/UserIdentityToken.cs
+index 70d07c2..052faa5 100644
+--- a/TinyUa.Core/Security/UserIdentityToken.cs
++++ b/TinyUa.Core/Security/UserIdentityToken.cs
+@@ -119,14 +119,14 @@ namespace TinyUa.Core.Security
+                 SecurityPolicyUri = securityPolicyUri
+             };
  
- namespace TinyUa.Core.Security
- {
+-            if (string.IsNullOrEmpty(securityPolicyUri) || !SecurityPolicyFactory.IsSecurePolicy(securityPolicyUri))
++            if (string.IsNullOrEmpty(securityPolicyUri) || !Security.SecurityPolicyUri.IsSecure(securityPolicyUri))
+                 return token;
+             try
+             {
+                 if (serverNonce is not { Length: >= 32 and <= 128 } || serverCertificate is not { Length: > 0 })
+                     throw new CryptographicException("A valid session nonce and server certificate are required.");
+                 (token.Password, token.EncryptionAlgorithm) =
+-                    EncryptPassword(passwordBytes, serverNonce, serverCertificate, SecurityPolicyFactory.NormalizePolicyUri(securityPolicyUri));
++                    EncryptPassword(passwordBytes, serverNonce, serverCertificate, Security.SecurityPolicyUri.Normalize(securityPolicyUri));
+                 return token;
+             }
+             finally { CryptographicOperations.ZeroMemory(passwordBytes); }
+@@ -201,7 +201,7 @@ namespace TinyUa.Core.Security
+                 var encrypted = aes.EncryptCbc(payload.GetBuffer().AsSpan(), iv, PaddingMode.None);
+ 
+                 using var message = new BinaryEncoder();
+-                NodeIdCodec.Encode(message, new NodeId(17545u));
++                new NodeId(17545u).Encode(message);
+                 message.WriteByte(1);
+                 int lengthOffset = message.Length;
+                 message.WriteInt32(0);
 diff --git a/TinyUa.Core/Binary/Codecs.cs b/TinyUa.Core/Types/Codecs.cs
 similarity index 99%
 rename from TinyUa.Core/Binary/Codecs.cs
@@ -1006,8 +1174,75 @@ index 7c24eee..93a83e3 100644
  {
      /// <summary>
      /// Provides binary encoding and decoding for <see cref="NodeId"/> values according to the OPC UA Binary Encoding specification.
+diff --git a/TinyUa.Core/Types/NodeId.cs b/TinyUa.Core/Types/NodeId.cs
+index 62b3e64..e22a3d8 100644
+--- a/TinyUa.Core/Types/NodeId.cs
++++ b/TinyUa.Core/Types/NodeId.cs
+@@ -59,6 +59,13 @@ namespace TinyUa.Core.Types
+ 
+         internal void EncodeByteString(BinaryEncoder encoder) => encoder.WriteByteString((byte[])_reference!);
+ 
++        /// <summary>
++        /// Encodes this NodeId into the given <paramref name="encoder"/> using the OPC UA binary
++        /// encoding, like the other built-in types (<see cref="QualifiedName.Encode"/>, <see cref="LocalizedText.Encode"/>).
++        /// </summary>
++        /// <param name="encoder">The <see cref="BinaryEncoder"/> to write to.</param>
++        public void Encode(BinaryEncoder encoder) => NodeIdCodec.Encode(encoder, this);
++
+         /// <summary>
+         /// Gets or sets the resolved namespace URI. Can be set externally via namespace table lookup.
+         /// </summary>
+diff --git a/TinyUa.Core/Types/UaTypes.cs b/TinyUa.Core/Types/UaTypes.cs
+index c26ffd9..6098af3 100644
+--- a/TinyUa.Core/Types/UaTypes.cs
++++ b/TinyUa.Core/Types/UaTypes.cs
+@@ -4,32 +4,6 @@ using TinyUa.Core.Binary;
+ 
+ namespace TinyUa.Core.Types
+ {
+-    /// <summary>
+-    /// Enumerates the OPC UA node classes, used to describe the kind of a node in the address space.
+-    /// Values may be combined as flags.
+-    /// </summary>
+-    public enum NodeClass
+-    {
+-        /// <summary>Unspecified node class.</summary>
+-        Unspecified = 0,
+-        /// <summary>An Object node.</summary>
+-        Object = 1,
+-        /// <summary>A Variable node.</summary>
+-        Variable = 2,
+-        /// <summary>A Method node.</summary>
+-        Method = 4,
+-        /// <summary>An ObjectType node.</summary>
+-        ObjectType = 8,
+-        /// <summary>A VariableType node.</summary>
+-        VariableType = 16,
+-        /// <summary>A ReferenceType node.</summary>
+-        ReferenceType = 32,
+-        /// <summary>A DataType node.</summary>
+-        DataType = 64,
+-        /// <summary>A View node.</summary>
+-        View = 128
+-    }
+-
+     /// <summary>
+     /// Represents an OPC UA StatusCode, a 32-bit value carrying quality and diagnostic information.
+     /// </summary>
+diff --git a/TinyUa.Example/Program.cs b/TinyUa.Example/Program.cs
+index b4b05e6..244e8be 100644
+--- a/TinyUa.Example/Program.cs
++++ b/TinyUa.Example/Program.cs
+@@ -2,6 +2,7 @@ using Opc.Ua;
+ using Opc.Ua.Configuration;
+ using Opc.Ua.Server;
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
+ using TinyUa.Client.Services;
+ using TinyUa.Core.Types;
+ using NodeId = TinyUa.Core.Types.NodeId;
 diff --git a/TinyUa.Explorer/MainWindow.xaml.cs b/TinyUa.Explorer/MainWindow.xaml.cs
-index fbaff68..0d08172 100644
+index fbaff68..1389502 100644
 --- a/TinyUa.Explorer/MainWindow.xaml.cs
 +++ b/TinyUa.Explorer/MainWindow.xaml.cs
 @@ -3,18 +3,20 @@ using System.Windows.Controls;
@@ -1020,7 +1255,7 @@ index fbaff68..0d08172 100644
  namespace TinyUa.Explorer;
  
 -public partial class MainWindow : FluentWindow
-+public partial class MainWindow : FluentWindow, ISecuritySelectionPrompt
++public partial class MainWindow : FluentWindow, ISecuritySelectionDialog
  {
 -    private readonly MainViewModel _viewModel = new();
 +    private readonly MainViewModel _viewModel;
@@ -1033,12 +1268,11 @@ index fbaff68..0d08172 100644
          InitializeComponent();
          DataContext = _viewModel;
          Closed += MainWindow_Closed;
-@@ -179,6 +181,10 @@ public partial class MainWindow : FluentWindow
+@@ -179,6 +181,9 @@ public partial class MainWindow : FluentWindow
          return window.ShowDialog() == true ? textBox.Text : null;
      }
  
-+    /// <inheritdoc />
-+    public SecuritySelectionResult? Prompt(string url, StoredSecuritySettings? saved)
++    public SecuritySelectionResult? SelectSecurity(string url, StoredSecuritySettings? saved)
 +        => SecuritySelectionDialog.Show(url, saved, Application.Current.MainWindow);
 +
      private void MainWindow_Closed(object? sender, EventArgs e)
@@ -1058,10 +1292,10 @@ index ea0f2ee..878c944 100644
                   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                   xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
 diff --git a/TinyUa.Explorer/Views/SecuritySelectionDialog.xaml.cs b/TinyUa.Explorer/SecuritySelectionDialog.xaml.cs
-similarity index 95%
+similarity index 96%
 rename from TinyUa.Explorer/Views/SecuritySelectionDialog.xaml.cs
 rename to TinyUa.Explorer/SecuritySelectionDialog.xaml.cs
-index be7a306..f457daa 100644
+index be7a306..60d3ad6 100644
 --- a/TinyUa.Explorer/Views/SecuritySelectionDialog.xaml.cs
 +++ b/TinyUa.Explorer/SecuritySelectionDialog.xaml.cs
 @@ -4,12 +4,13 @@ using Wpf.Ui.Controls;
@@ -1076,38 +1310,44 @@ index be7a306..f457daa 100644
      /// (which cannot two-way bind its password) to <see cref="SecuritySelectionViewModel.Password"/>,
 -    /// and provides the static <see cref="Show"/> entry point used by MainViewModel.
 +    /// and provides the static <see cref="Show"/> entry point used by <see cref="MainWindow"/>
-+    /// to answer the view model's <see cref="ISecuritySelectionPrompt"/>.
++    /// to implement <see cref="ISecuritySelectionDialog"/>.
      /// </summary>
      public partial class SecuritySelectionDialog : FluentWindow
      {
-diff --git a/TinyUa.Explorer/ViewModels/ISecuritySelectionPrompt.cs b/TinyUa.Explorer/ViewModels/ISecuritySelectionPrompt.cs
+diff --git a/TinyUa.Explorer/ViewModels/ISecuritySelectionDialog.cs b/TinyUa.Explorer/ViewModels/ISecuritySelectionDialog.cs
 new file mode 100644
-index 0000000..e3c2a57
+index 0000000..fc6bbda
 --- /dev/null
-+++ b/TinyUa.Explorer/ViewModels/ISecuritySelectionPrompt.cs
++++ b/TinyUa.Explorer/ViewModels/ISecuritySelectionDialog.cs
 @@ -0,0 +1,17 @@
 +using TinyUa.Explorer.Services;
 +
 +namespace TinyUa.Explorer.ViewModels
 +{
 +    /// <summary>
-+    /// Asks the user to choose the endpoint security settings. Owned by the view models and
-+    /// implemented by the application window, so that view models do not depend on views.
++    /// Lets the user pick the security settings for an endpoint. Owned by the view models and
++    /// implemented by the view layer, so view models never reference concrete windows.
 +    /// </summary>
-+    public interface ISecuritySelectionPrompt
++    public interface ISecuritySelectionDialog
 +    {
 +        /// <summary>
 +        /// Shows the security selection for <paramref name="url"/>, pre-populated with
 +        /// <paramref name="saved"/>. Returns the user's selection, or null if cancelled.
 +        /// </summary>
-+        SecuritySelectionResult? Prompt(string url, StoredSecuritySettings? saved);
++        SecuritySelectionResult? SelectSecurity(string url, StoredSecuritySettings? saved);
 +    }
 +}
 diff --git a/TinyUa.Explorer/ViewModels/MainViewModel.cs b/TinyUa.Explorer/ViewModels/MainViewModel.cs
-index c257284..fe36d06 100644
+index c257284..156d539 100644
 --- a/TinyUa.Explorer/ViewModels/MainViewModel.cs
 +++ b/TinyUa.Explorer/ViewModels/MainViewModel.cs
-@@ -15,7 +15,6 @@ using TinyUa.Client.Subscriptions;
+@@ -10,12 +10,12 @@ using System.Windows;
+ using CommunityToolkit.Mvvm.ComponentModel;
+ using CommunityToolkit.Mvvm.Input;
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
+ using TinyUa.Client.Services;
+ using TinyUa.Client.Subscriptions;
  using TinyUa.Core.Security;
  using TinyUa.Core.Types;
  using TinyUa.Explorer.Services;
@@ -1115,68 +1355,161 @@ index c257284..fe36d06 100644
  
  namespace TinyUa.Explorer.ViewModels;
  
-@@ -25,6 +24,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
+@@ -25,6 +25,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
      private readonly SynchronizationContext _syncContext;
      private CancellationTokenSource? _connectCts;
      private readonly SecuritySettingsStore _securityStore = new();
-+    private readonly ISecuritySelectionPrompt _securityPrompt;
++    private readonly ISecuritySelectionDialog _securityDialog;
      private StoredSecuritySettings? _currentSecurity;
  
      private static readonly string HistoryFilePath = Path.Combine(
-@@ -75,8 +75,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
+@@ -75,8 +76,9 @@ public partial class MainViewModel : ObservableObject, IDisposable
      public ObservableCollection<SubscriptionRow> Subscriptions { get; } = new();
      public ObservableCollection<string> EndpointHistory { get; } = new();
  
 -    public MainViewModel()
-+    public MainViewModel(ISecuritySelectionPrompt securityPrompt)
++    public MainViewModel(ISecuritySelectionDialog securityDialog)
      {
-+        _securityPrompt = securityPrompt ?? throw new ArgumentNullException(nameof(securityPrompt));
++        _securityDialog = securityDialog ?? throw new ArgumentNullException(nameof(securityDialog));
          _syncContext = SynchronizationContext.Current ?? new SynchronizationContext();
          LoadEndpointHistory();
          ApplySavedSecurityIfAny();
-@@ -139,7 +140,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
+@@ -139,7 +141,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
      [RelayCommand(CanExecute = nameof(CanEditSecurity))]
      private void Security()
      {
 -        var result = SecuritySelectionDialog.Show(EndpointUrl, _securityStore.Load(EndpointUrl), Application.Current.MainWindow);
-+        var result = _securityPrompt.Prompt(EndpointUrl, _securityStore.Load(EndpointUrl));
++        var result = _securityDialog.SelectSecurity(EndpointUrl, _securityStore.Load(EndpointUrl));
          if (result == null) return;
  
          _currentSecurity = new StoredSecuritySettings
-diff --git a/TinyUa.Security.Tests/StandardSessionTests.cs b/TinyUa.Security.Tests/StandardSessionTests.cs
-index 88f1ca0..8cfd0d5 100644
---- a/TinyUa.Security.Tests/StandardSessionTests.cs
-+++ b/TinyUa.Security.Tests/StandardSessionTests.cs
-@@ -131,12 +131,12 @@ public class StandardSessionTests(OpcfSecureServerFixture server)
-     [Fact]
-     public void SessionNonceBoundariesAndReplay()
-     {
--        UaConnection.CheckSessionNonce(null, false);
--        UaConnection.CheckSessionNonce(new byte[32], true);
--        UaConnection.CheckSessionNonce(new byte[128], true);
-+        ServerIdentity.CheckSessionNonce(null, false);
-+        ServerIdentity.CheckSessionNonce(new byte[32], true);
-+        ServerIdentity.CheckSessionNonce(new byte[128], true);
-         foreach (int length in new[] { 0, 31, 129 })
--            Assert.Throws<UaException>(() => UaConnection.CheckSessionNonce(new byte[length], true));
--        Assert.Throws<UaException>(() => UaConnection.CheckSessionNonce(new byte[32], true, new byte[32]));
-+            Assert.Throws<UaException>(() => ServerIdentity.CheckSessionNonce(new byte[length], true));
-+        Assert.Throws<UaException>(() => ServerIdentity.CheckSessionNonce(new byte[32], true, new byte[32]));
-     }
- 
-     [Fact]
-diff --git a/TinyUa.Transport/OpnDiagnostics.cs b/TinyUa.Transport/OpnDiagnostics.cs
-index fd7826a..cfddc63 100644
---- a/TinyUa.Transport/OpnDiagnostics.cs
-+++ b/TinyUa.Transport/OpnDiagnostics.cs
-@@ -3,6 +3,7 @@ using System.Security.Cryptography;
+diff --git a/TinyUa.Security.Tests/AuditLifecycleRegressionTests.cs b/TinyUa.Security.Tests/AuditLifecycleRegressionTests.cs
+index aaca031..41fe199 100644
+--- a/TinyUa.Security.Tests/AuditLifecycleRegressionTests.cs
++++ b/TinyUa.Security.Tests/AuditLifecycleRegressionTests.cs
+@@ -3,6 +3,8 @@ using System.Reflection;
+ using System.Security.Cryptography;
  using System.Security.Cryptography.X509Certificates;
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
++using TinyUa.Client.Errors;
+ using TinyUa.Client.Connection;
+ using TinyUa.Client.Security;
+ using TinyUa.Client.Services;
+diff --git a/TinyUa.Security.Tests/HandshakeRetryTests.cs b/TinyUa.Security.Tests/HandshakeRetryTests.cs
+index ab77517..543cb0a 100644
+--- a/TinyUa.Security.Tests/HandshakeRetryTests.cs
++++ b/TinyUa.Security.Tests/HandshakeRetryTests.cs
+@@ -1,4 +1,6 @@
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
++using TinyUa.Client.Errors;
+ using TinyUa.Client.Connection;
  using TinyUa.Core.Logging;
  using TinyUa.Core.Security;
-+using TinyUa.Core.Security.Cryptography;
+diff --git a/TinyUa.Security.Tests/LargeByteStringTests.cs b/TinyUa.Security.Tests/LargeByteStringTests.cs
+index 0dd78df..35c6a31 100644
+--- a/TinyUa.Security.Tests/LargeByteStringTests.cs
++++ b/TinyUa.Security.Tests/LargeByteStringTests.cs
+@@ -4,6 +4,7 @@ using TinyUa.Client.Services;
+ using TinyUa.Core.Binary;
+ using TinyUa.Core.Security;
+ using TinyUa.Core.Security.Certificates;
++using TinyUa.Core.Security.Policies;
  using TinyUa.Core.Types;
+ using TinyUa.Transport;
  
- namespace TinyUa.Transport
+diff --git a/TinyUa.Security.Tests/OpnDecryptionTests.cs b/TinyUa.Security.Tests/OpnDecryptionTests.cs
+index d84d7d4..43cdafb 100644
+--- a/TinyUa.Security.Tests/OpnDecryptionTests.cs
++++ b/TinyUa.Security.Tests/OpnDecryptionTests.cs
+@@ -7,6 +7,7 @@ using TinyUa.Core.Binary;
+ using TinyUa.Core.Logging;
+ using TinyUa.Core.Security;
+ using TinyUa.Core.Security.Certificates;
++using TinyUa.Core.Security.Policies;
+ using TinyUa.Transport;
+ using TinyUa.Core.Types;
+ using Xunit;
+diff --git a/TinyUa.Security.Tests/OpnDiagnosticTests.cs b/TinyUa.Security.Tests/OpnDiagnosticTests.cs
+index aa8e1d5..264c1d2 100644
+--- a/TinyUa.Security.Tests/OpnDiagnosticTests.cs
++++ b/TinyUa.Security.Tests/OpnDiagnosticTests.cs
+@@ -2,6 +2,7 @@ using System.Diagnostics;
+ using System.Text;
+ using System.Threading.Tasks;
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
+ using TinyUa.Core.Logging;
+ using TinyUa.Core.Security;
+ using TinyUa.Core.Types;
+diff --git a/TinyUa.Security.Tests/PolicyNameNormalizationTests.cs b/TinyUa.Security.Tests/PolicyNameNormalizationTests.cs
+index 18e9968..e0c2fc6 100644
+--- a/TinyUa.Security.Tests/PolicyNameNormalizationTests.cs
++++ b/TinyUa.Security.Tests/PolicyNameNormalizationTests.cs
+@@ -1,4 +1,5 @@
+ using TinyUa.Core.Security;
++using TinyUa.Core.Security.Policies;
+ using Xunit;
+ 
+ namespace TinyUa.Security.Tests;
+diff --git a/TinyUa.Security.Tests/SecurityIntegrationTests.cs b/TinyUa.Security.Tests/SecurityIntegrationTests.cs
+index 4224a16..7994ee7 100644
+--- a/TinyUa.Security.Tests/SecurityIntegrationTests.cs
++++ b/TinyUa.Security.Tests/SecurityIntegrationTests.cs
+@@ -1,6 +1,7 @@
+ using System.Threading;
+ using System.Threading.Tasks;
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
+ using TinyUa.Core.Logging;
+ using TinyUa.Core.Security;
+ using TinyUa.Core.Types;
+diff --git a/TinyUa.Security.Tests/StandardSessionTests.cs b/TinyUa.Security.Tests/StandardSessionTests.cs
+index 88f1ca0..40a1aa9 100644
+--- a/TinyUa.Security.Tests/StandardSessionTests.cs
++++ b/TinyUa.Security.Tests/StandardSessionTests.cs
+@@ -2,6 +2,8 @@ using System.Security.Cryptography;
+ using System.Security.Cryptography.X509Certificates;
+ using System.Text;
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
++using TinyUa.Client.Errors;
+ using TinyUa.Client.Connection;
+ using TinyUa.Client.Security;
+ using TinyUa.Client.Services;
+@@ -9,6 +11,7 @@ using TinyUa.Client.Subscriptions;
+ using TinyUa.Core.Binary;
+ using TinyUa.Core.Logging;
+ using TinyUa.Core.Security;
++using TinyUa.Core.Security.Policies;
+ using TinyUa.Core.Types;
+ using TinyUa.Transport;
+ 
+diff --git a/TinyUa.Security.Tests/TokenRenewalTests.cs b/TinyUa.Security.Tests/TokenRenewalTests.cs
+index 5fdc1f9..3369804 100644
+--- a/TinyUa.Security.Tests/TokenRenewalTests.cs
++++ b/TinyUa.Security.Tests/TokenRenewalTests.cs
+@@ -1,6 +1,7 @@
+ using TinyUa.Core.Binary;
+ using TinyUa.Core.Security;
+ using TinyUa.Core.Security.Certificates;
++using TinyUa.Core.Security.Policies;
+ using TinyUa.Core.Types;
+ using TinyUa.Transport;
+ 
+diff --git a/TinyUa.Security.Tests/UserTokenPolicyTests.cs b/TinyUa.Security.Tests/UserTokenPolicyTests.cs
+index ec7cb1e..474da54 100644
+--- a/TinyUa.Security.Tests/UserTokenPolicyTests.cs
++++ b/TinyUa.Security.Tests/UserTokenPolicyTests.cs
+@@ -3,6 +3,7 @@ using System.Security.Cryptography;
+ using System.Security.Cryptography.X509Certificates;
+ using System.Text;
+ using TinyUa.Client;
++using TinyUa.Client.Configuration;
+ using TinyUa.Client.Security;
+ using TinyUa.Client.Services;
+ using TinyUa.Core.Security;
 diff --git a/TinyUa.Core/Types/ProtocolTypes.cs b/TinyUa.Transport/ProtocolTypes.cs
 similarity index 95%
 rename from TinyUa.Core/Types/ProtocolTypes.cs
