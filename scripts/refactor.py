@@ -5,13 +5,16 @@ same time, but Designite only one at a time. Finished repos are skipped; delete 
   2. The agent gets every smell and Designite's namespace dependency graph; the system prompt
      (prompts/refactor_smell.md) has Designite's rules from prompts/arch_smells.md, unless --prompt none. It reads and
      edits the code, can build and test it, but cannot run Designite, and ends with submit_refactoring.
-  3. The submitted version is committed and checked with dotnet build, dotnet test and Designite. The first version is
-     the result without feedback. Only then does the agent learn what the checks found (prompts/refactor_feedback.md):
-     it improves its code and submits again, up to ROUNDS times, until no smell is left or it changes nothing more. Its
-     best version (the fewest smells, builds, passes the tests) is the result with feedback. The verdict of a smell is
-     fixed, not_fixed, renamed (Designite finds it only under other names: not fixed) or, for all smells of the repo,
-     broken_build, tests_fail (but passed before), unverifiable (Designite failed) or no_answer (the session failed).
-     A smell found only after the refactoring, and not an old one renamed, is a new_smell.
+  3. The submitted code is committed and checked with dotnet build and dotnet test. If they fail, it is not a version
+     yet: the agent only learns what fails (prompts/refactor_failed.md) and submits again. After ATTEMPTS failed
+     submissions in a row, the last one is the version and ends the session.
+  4. Designite checks the version. The first version is the result without feedback. Only then does the agent learn
+     which smells Designite finds (prompts/refactor_feedback.md): it improves its code and submits again, up to ROUNDS
+     versions more, until no smell is left or it changes nothing more. Its best version (the fewest smells, builds,
+     passes the tests) is the result with feedback.
+The verdict of a smell is fixed, not_fixed, renamed (Designite finds it only under other names: not fixed) or, for all
+smells of the repo, broken_build, tests_fail (but passed before), unverifiable (Designite failed) or no_answer (the
+session failed). A smell found only after the refactoring, and not an old one renamed, is a new_smell.
 Needs:   Windows (Designite), the .NET SDK, tools/designite/DesigniteConsole.dll, repos and Designite results from
          scripts/analyze.sh, and ANTHROPIC_API_KEY in .env
 Usage:   python scripts/refactor.py                     all repos with Designite results
@@ -21,8 +24,9 @@ Output:  output/refactoring/<owner>_<repo>/             the first version, witho
          output/refactoring_feedback/<owner>_<repo>/    the best version, with feedback
          output/refactoring_none[_feedback]/            the same for --prompt none
            refactoring.csv      one row per smell, and one per new smell (without id), see COLUMNS
-           refactorings.json    the smells with the LLM's answers and verdicts, and the session (the smells and test
-                                results of each version, the tests before, steps, token usage)
+           refactorings.json    the smells with the LLM's answers and verdicts, and the session (the smells, test
+                                results and earlier failed submissions of each version, the tests before, steps,
+                                token usage)
            refactorings.md      the same, readable
            refactoring.patch    the code changes
            done                 the analyzed commit, written when the session has ended without an error
@@ -54,6 +58,7 @@ OUT = {"exact": [ROOT / "output" / "refactoring", ROOT / "output" / "refactoring
        "none": [ROOT / "output" / "refactoring_none", ROOT / "output" / "refactoring_none_feedback"]}
 RULES = DEFINITIONS[DEFINITIONS.index("# Unit of analysis"):DEFINITIONS.index("# Reporting rules")].strip()
 ROUNDS = 3                  # how often the agent can improve its refactoring after the first version
+ATTEMPTS = 3                # how many submissions in a row can fail the build or the tests until the session ends
 PARALLEL = 4                # how many repos run at the same time
 SLOTS = threading.Semaphore(PARALLEL)
 LOCK = threading.Lock()     # the repos run in parallel, but Designite and the generation of a .sln one at a time
@@ -404,9 +409,8 @@ def smells_now(smells, before, after):
                      + [line for k, d in after.items() for line in smell_lines(ids.get(was.get(k, k), "new"), d)])
 
 
-def check_version(answer, worktree, sln, commit, smells, before, tests_before, cache):
-    """Commits and checks the version of the code that the agent submitted with `answer`. Its "result" is what the agent
-    can improve, or None if there is nothing."""
+def test_submission(worktree, sln, tests_before):
+    """Commits, builds and tests the submitted code. Its "problem" is what fails, or "" if nothing."""
     sha = commit_changes(worktree, "Refactor the architectural smells")
     checkout(worktree, sha)
     builds, build_output = dotnet(worktree, "build", sln)
@@ -414,24 +418,29 @@ def check_version(answer, worktree, sln, commit, smells, before, tests_before, c
     tests = run_tests(worktree, sln) if comparable else None
     worse = regressions(tests_before, tests) if comparable else ""
     tests_pass = ("no_tests" if not tests_before else "failing_before" if not comparable else "no" if worse else "yes")
+    checkout(worktree, sha)   # without build output, for the agent's next changes or Designite
+    return {"commit": sha, "builds": "yes" if builds else "no", "tests_pass": tests_pass, "tests": test_result(tests),
+            "problem": "The build fails:\n" + errors(build_output) if not builds else
+                       "The tests fail:\n" + worse if worse else ""}
+
+
+def check_version(answer, tested, worktree, commit, smells, before, cache):
+    """Checks the code submitted with `answer` with Designite; `tested` is its test_submission(). Its "result" is what
+    the agent can improve, or None if there is nothing or the version is not usable."""
+    sha = tested["commit"]
     after = smells_of(worktree, sha, cache)
     checkout(worktree, sha)   # for the agent's next changes
 
     answers = {a["smell_id"]: {"answer": a} for a in answer["smells"]}
     smells = [{**s, **answers.get(s["id"], {})} for s in smells]
-    rows = check(smells, before, after, "yes" if builds else "no", tests_pass)
-    if not builds:
-        result = "The build fails:\n" + errors(build_output)
-    elif worse:
-        result = "The tests fail:\n" + worse
-    else:
-        result = smells_now(smells, before, after) if after else None
+    rows = check(smells, before, after, tested["builds"], tested["tests_pass"])
+    usable = not tested["problem"] and after is not None
     verdicts = Counter(r["verdict"] for r in rows)
-    return {"summary": answer["summary"], "smells": smells, "rows": rows, "result": result,
+    return {"summary": answer["summary"], "smells": smells, "rows": rows,
+            "result": smells_now(smells, before, after) if usable and after else None,
             "patch": git(worktree, "diff", commit, sha),
-            "counts": {"commit": sha, "usable": builds and not worse and after is not None, "fixed": verdicts["fixed"],
-                       "new": verdicts["new_smell"], "smells": len(rows) - verdicts["fixed"],
-                       "tests": test_result(tests)}}
+            "counts": {"commit": sha, "usable": usable, "fixed": verdicts["fixed"], "new": verdicts["new_smell"],
+                       "smells": len(rows) - verdicts["fixed"], "tests": tested["tests"]}}
 
 
 def best(versions):
@@ -501,11 +510,22 @@ def refactor(client, repo, commit, repo_dir, worktree, sln, prompt, out, out_fee
     text = first_message(smells, sln.relative_to(worktree).as_posix(), tests_before, dependency_graph(out.name))
     (out / "prompt.md").write_text(text + "\n", encoding="utf-8")
 
-    versions = []
+    versions, failed = [], []   # failed: the submissions since the last version that fail the build or the tests
 
     def submitted(answer, steps, usage, context):
-        """Checks and saves a version. Returns the feedback for the agent, or None to end the session."""
-        versions.append(check_version(answer, worktree, sln, commit, smells, before, tests_before, out / "designite"))
+        """Checks a submission and saves it if it is a version. Returns the feedback for the agent, or None to end the
+        session."""
+        tested = test_submission(worktree, sln, tests_before)
+        attempts = 0 if context["submit_requested_from_step"] else ATTEMPTS - 1 - len(failed)   # 0 near the limits
+        if tested["problem"] and attempts:
+            failed.append({k: tested[k] for k in ("commit", "builds", "tests")})
+            say("not a version yet: " + " ".join(tested["problem"].splitlines()[:3])[:500])
+            return (prompt_text("refactor_failed.md", prompt).replace("{attempts}", str(attempts))
+                    .replace("{result}", tested["problem"]))
+
+        versions.append(check_version(answer, tested, worktree, commit, smells, before, out / "designite"))
+        versions[-1]["counts"]["failed_submissions"] = failed.copy()
+        failed.clear()
         counts = [v["counts"] for v in versions]
         session = {"tests_before": test_result(tests_before), "versions": counts, "steps": steps, "usage": usage,
                    "context": context}
@@ -515,7 +535,7 @@ def refactor(client, repo, commit, repo_dir, worktree, sln, prompt, out, out_fee
         c = counts[-1]
         say(f"version {len(versions)}: " + (f"{c['fixed']} fixed, {c['smells']} smells left, {c['new']} of them new"
                                             if c["usable"] else "the build, the tests or Designite fail"))
-        unchanged = len(versions) > 1 and c["commit"] == counts[-2]["commit"]
+        unchanged = len(versions) > 1 and versions[-1]["patch"] == versions[-2]["patch"]
         if unchanged or len(versions) > ROUNDS or not versions[-1]["result"]:
             return None
         return (prompt_text("refactor_feedback.md", prompt).replace("{rounds}", str(ROUNDS + 1 - len(versions)))

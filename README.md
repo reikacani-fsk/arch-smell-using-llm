@@ -164,16 +164,19 @@ worktree:
    they passed and failed on identical code.
 2. **Session:** the agent gets Designite's smells and dependency graph. It can read and
    change the code, build it and run the tests, but not Designite.
-3. **Checks:** its submission is checked with the build, the tests and Designite. This is the
-   result **without feedback**.
-4. **Feedback:** the agent learns what the checks found and can improve its
-   code up to 3 times. The version with the fewest smells that builds and passes the tests is
-   the result **with feedback**.
+3. **Build and tests:** its submission only counts as a version once it builds and all tests
+   pass that passed before. Until then, the agent only learns what fails and submits again.
+   After 3 failed submissions in a row the session ends.
+4. **Designite** checks the first version. This is the result **without feedback**.
+5. **Feedback:** the agent learns which smells Designite finds and can improve its code in up
+   to 3 more versions, each again with step 3. The version with the fewest smells is the result
+   **with feedback**.
 
 Each smell is `fixed`, `not_fixed` or `renamed` (Designite finds it under another name, with at
-least half of its classes from the old one; it counts as not fixed). If the build or the tests
-fail, that is the verdict of all smells. A smell found only afterwards is a `new_smell`.
+least half of its classes from the old one; it counts as not fixed). If no version builds
+and passes the tests, all smells are `broken_build` or `tests_fail`. A smell found only
+afterwards is a `new_smell`.
 
-Both results come from the same session, so they differ only by the feedback. The
+Both results come from the same session, so they differ only by Designite's feedback. The
 agent is judged by the tool that gives the feedback: fewer smells do not have to mean a better
 design.
