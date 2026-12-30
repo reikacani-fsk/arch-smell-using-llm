@@ -160,7 +160,8 @@ worktree:
 1. **Baseline:** Designite, the build and the tests run on the unchanged code. If Designite or
    the build fails, the repo is skipped. If a repo needs extra options to build, they are in
    `BUILD_OPTIONS`: so far only for dlna-screen-cast, to skip its check for a C++ DLL, as its
-   own CI does.
+   own CI does. `TEST_OPTIONS` skips two of tinyua's 307 tests everywhere in RQ3, because
+   they passed and failed on identical code.
 2. **Session:** the agent gets Designite's smells and dependency graph. It can read and
    change the code, build it and run the tests, but not Designite.
 3. **Checks:** its submission is checked with the build, the tests and Designite. This is the

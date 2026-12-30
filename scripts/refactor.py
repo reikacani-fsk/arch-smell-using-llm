@@ -63,6 +63,14 @@ BUILD_OPTIONS = {
     # its build checks for a C++ DLL that only the running app needs, not the compiler or tests; its CI skips this too
     "liyafe1997_dlna-screen-cast": ["-p:ValidateDesktopDlnaCastNativeRuntime=false"],
 }
+# Options a repo needs only for dotnet test
+TEST_OPTIONS = {
+    # skips two flaky tests, which passed and failed on identical code: the first depends on timing, the second on
+    # counters that tests running at the same time change
+    "renrouputao_tinyua": [
+        "--filter", "FullyQualifiedName!~PublishWindowShrinksOnOverloadAndContinuesAfterNormalReply"
+                    "&FullyQualifiedName!~EncodeFailureReturnsPoolLeaseAndCredentialsNeverEnterLogs"],
+}
 TEST_PROJECT = re.compile(r"Microsoft\.NET\.Test\.Sdk|<IsTestProject>\s*true|xunit|nunit|mstest", re.I)
 # "  Failed A.B.Test [4 ms]" (VSTest) or "failed A.B.Test (4ms)" (Microsoft.Testing.Platform)
 FAILED_TEST = re.compile(r"^(?:  Failed (.+?)(?: \[[^]]*\])?(?=\n  Error Message:)|failed (.+) \([\w ]+\)$)", re.M)
@@ -149,12 +157,13 @@ def dotnet(worktree, command, sln):
     """Runs `dotnet build` or `dotnet test` on the C# projects of the solution. Returns (succeeded, output). They are
     given as a solution filter, since dotnet cannot build the others (e.g. C++). Options are environment variables,
     since the Microsoft.Testing.Platform test runner rejects MSBuild options; without node reuse no MSBuild process
-    stays behind and keeps files of the worktree open. The output is in English for run_tests(). Only BUILD_OPTIONS are
-    on the command line, since a .csproj overrides environment variables."""
+    stays behind and keeps files of the worktree open. The output is in English for run_tests(). Only BUILD_OPTIONS and
+    TEST_OPTIONS are on the command line, since a .csproj overrides environment variables."""
     slnf = sln.with_name("refactor.slnf")
     slnf.write_text(json.dumps({"solution": {"path": sln.name, "projects": csprojs(sln)}}), encoding="utf-8")
     try:
-        options = BUILD_OPTIONS.get(worktree.name.removesuffix(".refactor"), [])
+        name = worktree.name.removesuffix(".refactor")
+        options = BUILD_OPTIONS.get(name, []) + (TEST_OPTIONS.get(name, []) if command == "test" else [])
         done = subprocess.run(["dotnet", command, str(slnf), *options], cwd=worktree, capture_output=True, text=True,
                               encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=DOTNET_TIMEOUT,
                               env={**os.environ, "MSBUILDDISABLENODEREUSE": "1", "DOTNET_NOLOGO": "1",
